@@ -15,9 +15,10 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   the next turn. The event reaches the thread that placed the page or, when the user placed the
   page, the thread that published the widget. With neither, no thread hears it.
 - saved-layout: the assistant saves a layout under a name, and puts it back later.
-- widget-row: on `/screens`, search by widget or instance name. Open a widget to inspect its files
+- widget-row: on `/widgets`, search by widget or instance name. Open a widget to inspect its files
   and check each instance's inputs and where it appears.
-- forget: a retired widget has "Forget", then "Forget it for good".
+- preview: the user can draw a static picture of a revision without changing any display.
+- forget: the user can erase a retired widget, its instances and its private previews.
 - site: by default, nixie asks for approval when the assistant publishes a widget that fetches from
   a site and again when it places the widget. Each card shows the address and, for a private source,
   the network range.
@@ -28,8 +29,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## How a user reaches it
 
-- Look at a wall display or open "Screen" in Tinker.
-- In Tinker, open "Screens". Under "Widgets", search for an instance and open its widget.
+- Look at a wall display or open "This screen" in Tinker.
+- Open "Widgets" in Tinker or follow "Widgets" from "Screens".
 
 ## How to drive it
 
@@ -46,9 +47,14 @@ bun verify browser goto /my-screen
 bun verify browser snapshot --until-text 'North'
 ```
 
-To check the saved widget, open `/screens`. In "Search widgets", type `Harbour`. Open "Tides", then
-"index.html". Check that the file contains the refresh button. Return to `/my-screen` before the tap
-check.
+Open `/widgets`. In "Search widgets", type `Harbour`. Open "Tides" and check its placement. Open
+"index.html" to read the source of the refresh button. When the formatting changes, use "Show
+original" to compare it with the text you wrote.
+
+Opening a widget leaves it undrawn. Choose "Harbour" under "Preview inputs" and press "Preview".
+Without a renderer, look for the reason the picture is missing. With a renderer, check the picture
+for the port name. Change the inputs and check that the previous picture disappears. Return to
+`/my-screen` before the tap check.
 
 Queue the reply to the tap before you press "Refresh" in the page, by its ref, because no other
 locator looks inside a page. Read what the assistant heard with `model input`. To change the open
@@ -105,11 +111,16 @@ Read what came of it with `bun verify model input`. Then preview a widget whose 
 calls `tideInk(element, text)`.
 
 To forget the widget, queue calls that clear the layout with `screens_set_layout` and
-`"clear":true`, then retire the instance and the widget with `screens_retire`. Open `/screens`,
-press the widget's name, "Forget", then "Forget it for good".
+`"clear":true`, then retire the instance and the widget with `screens_retire`. Open the widget on
+`/widgets`. Choose "Forget" from its three-dot menu. Check the instance names before pressing
+"Forget it for good".
 
 ## Gotchas
 
+- Each successful "Preview" or "Redraw" saves a private PNG with the widget, outside Files and
+  Images. "Retry picture" reopens the same file. The widget can't fetch live data in a preview.
+- When a newer draft exists, choose "Draft" or "Published" before previewing. The selection applies
+  to both the picture and the source files.
 - The skill `screens:widgets` starts on. If the assistant tries to write or edit a widget before
   reading the skill, nixie shows the instructions and the assistant must retry the call.
 - An approval starts a turn of its own. Queue a reply for it, and wait for that turn before you send

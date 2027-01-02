@@ -12,7 +12,7 @@ export async function readPasskeyNote(nixie: NixieClient): Promise<ReactNode> {
     <div className={pageStyles.stack}>
       <p>Use your recovery code in Vault to open locked secrets with this passkey.</p>
       <div>
-        <a className={pageStyles.sectionLink} href="/vault">
+        <a className={pageStyles.sectionLink} href="/vault#locked-secrets-heading">
           Open Vault
         </a>
       </div>

@@ -29,16 +29,31 @@ place a page in a region for a set time while the tablet is offline, the timer s
 reconnects. If you switched the screen off, switch it back on before asking the assistant to show
 something there. When the tablet has been away for 30 days, sign it in again.
 
-To check a display, open "Screens" in Tinker. After rotating the tablet, press "Refresh" under "Your
-displays". Under "Widgets", search by widget or instance name. Open the matching widget to see where
-each instance appears.
+## Check a display
 
-To take the screen away, find it on the "Screens" page and press "Remove", then "Remove it".
+In Tinker, open "Screens". After rotating the tablet, press "Refresh" beside "Your displays". "This
+browser" marks the display you're using. To fill its window, press "Open this browser’s screen",
+then "Full window". Press "Close" to return.
+
+To remove a display, open its three-dot menu on "Screens" and choose "Remove". Check which saved
+layouts you'll lose before pressing "Remove it".
+
+## Inspect a widget
 
 Ask the assistant to write a page for the screen with the example in
 [Things to ask for](examples/requests.md). The skill `screens:widgets` starts on, and the assistant
 reads it before writing its first widget. If you switched the skill off, turn it back on in "Skills"
 to use the included instructions.
+
+In Tinker, open "Widgets" and search by widget or instance name. Open the widget to see each
+instance's inputs and where it appears. If you have a newer draft, choose "Draft" to inspect it
+before publishing. Open a text file to read its source. When nixie formats it, press "Show original"
+to see the exact text.
+
+If your installation has a renderer, choose an instance under "Preview inputs" or leave the inputs
+empty. Press "Preview" to draw the selected revision without changing any display. The widget can't
+fetch live data in a preview. Each drawing saves a private PNG with the widget. It stays out of
+Files and Images. Forgetting the widget erases its previews too.
 
 To make a widget that reads from a device on your private network, give the assistant its address.
 For a host name, give the private network range too. By default, approve one card to publish the

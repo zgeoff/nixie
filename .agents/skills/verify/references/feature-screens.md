@@ -26,12 +26,14 @@ out. Each browser the user is signed in to is a screen too.
 ## How a user reaches it
 
 - In Tinker, open "Screens". Press "Get a code" to add a wall display.
-- To see the user's screen, press "Open my screen". To fill the window, press "Full window".
+- In Tinker, open "This screen" for the current browser or "Widgets" to
+  [inspect a widget](feature-widgets.md).
 
 ## How to drive it
 
-On `/screens`, press "Full window". On an active screen, press Tab to reveal the controls. Press
-"Close" to return to the conversation. Return to `/screens` to add a wall display.
+On `/screens`, find the display marked "This browser". Press "Open this browser’s screen" and check
+the name on `/my-screen`. Press "Full window". On an active screen, press Tab to reveal the
+controls. Press "Close" to return to `/my-screen`, then "Screens" to add a wall display.
 
 The browser holds one session at a time, so use it as the user first, and then as the wall screen.
 Get a code and read it:
@@ -71,17 +73,16 @@ bun verify action script-reply --text 'The picture is on your page.' --tool-call
 bun verify action post-message --text 'Keep a picture of my screen.'
 bun verify browser goto '/images?all=true'
 bun verify browser snapshot --until-text 'Imported file'
-bun verify browser click --role link --name 'Open <short_id>'
-bun verify browser screenshot
 ```
 
-Replace `<short_id>` with the ID in the snapshot, such as `img_7s1m`, because a picture with no name
-shows its short ID on its tile. The tile says "Imported file" too. To see "Imported photo", send a
-photo as the [images map](feature-images.md) says, show it with `screens_show` and its short ID as
-`fileID`, and save a second preview.
+Find the short ID on the unnamed picture marked "Imported file". Open it by its link, such as
+`Open img_7s1m`, and run `bun verify browser screenshot`. To see "Imported photo", send a photo as
+the [images map](feature-images.md) says, show it with `screens_show` and its short ID as `fileID`,
+and save a second preview.
 
-To remove the wall screen, run `sign-in --reset`, open `/screens`, press the button named
-`Remove Kitchen wall`, then "Remove it".
+To remove the wall screen, run `sign-in --reset` and open `/screens`. Under "Actions for Kitchen
+wall", choose "Remove". Check the saved layouts, cancel with Escape, then reopen the dialog and
+press "Remove it".
 
 ## Gotchas
 

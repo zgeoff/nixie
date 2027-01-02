@@ -9,9 +9,10 @@ the locks, the passwords stay locked for good. Reset them on their sites.
 ## Save an account
 
 1. Sign in at [nixie's address](connect-services.md#before-you-connect-anything). Open "Vault".
-2. To create a group, type a name such as `books` under "Groups". Press "Add group". The group
-   appears in the list and in the "Group" menu. Rules can cover a whole group.
-3. Under "Add an entry", give the account a label, such as "Library".
+2. To create a group, press "Add a group" under "Groups". Enter a name such as `books` and press
+   "Add group". Rules can cover a whole group.
+3. Press "Add an item". Leave "Account" selected if you have a choice. Give the account a label,
+   such as "Library".
 4. In the site field, type the HTTPS address of the sign-in page without the path, such as
    `https://library.example`. Include the port if it differs from 443. The host and port must match
    where nixie types the password. If the form sends the password to another site, the assistant can
@@ -20,7 +21,14 @@ the locks, the passwords stay locked for good. Reset them on their sites.
    leave the default selected. Its name appears in the "Group" menu.
 6. Tick "The assistant made this account" only if it did. This affects which rules apply to password
    changes.
-7. Press "Add entry". When "The entry is added." appears, check the site and group beside the label.
+7. Press "Add entry". Once nixie adds the account, read any warning and press "Close". Check the
+   site and group beside the label.
+
+Switching between "Account" and "Card" keeps your unsaved work. Closing the dialog discards it.
+
+To change the default group, open the three dots beside another group and choose "Make default". To
+remove an empty group, choose "Remove" there and confirm with "Remove group". Forgotten entries
+still count. You can’t remove the default group.
 
 ## Lock the entry
 
@@ -34,7 +42,7 @@ appears, press it to open the browser prompt.
 2. If nixie has no passkey, [add one](#add-a-passkey-with-a-code). If several appear, choose one.
    Press "Set up locks" and follow the passkey prompt.
 3. Write down the code under "Your recovery code". nixie shows it once.
-4. Press "Lock" beside the account. The row says "Locked" and the button changes to "Unlock".
+4. Press "Lock" beside the account. Look for "Locked" and the "Unlock" button.
 
 Backups made before locking can still open the password. If someone else has a copy, change the
 password on the site and [update the entry](#update-the-entry).
@@ -69,17 +77,22 @@ opens the locks can give another passkey access to locked passwords.
 
 1. Get a fresh code with `nixie enrol-code` on the host. Follow the command for
    [Compose](compose.md#install) or [Kubernetes](kubernetes.md#install).
-2. On "Passkeys", enter it in "Code from nixie enrol-code". Press "Add with the code".
+2. Under "Locked secrets" in Vault, follow "Manage passkeys". On "Passkeys", press "Add a passkey".
+   Enter the code in "Code from nixie enrol-code" and press "Add with the code".
 3. Follow the browser prompt. If nixie requires removal of other passkeys, check the
-   [recovery steps](#recover-access) before confirming. The new passkey appears on "Passkeys".
+   [recovery steps](#recover-access) before confirming. Return to "Locked secrets" in Vault.
+
+If your installation has no "Passkeys" page, press "Add a passkey" under "Locked secrets" for your
+first passkey. Enter the code if prompted.
 
 ## Add a second device
 
 1. On the second device, sign in at the same nixie address. If this browser can't use a passkey that
    opens the locks, [add a passkey with a code](#add-a-passkey-with-a-code) and follow steps 3 and 4
    of [Recover access](#recover-access).
-2. Otherwise, under "Locked secrets" on "Vault", press "Add another passkey". Use a passkey that
-   opens the locks to allow the new one. Follow the prompt to create it.
+2. Otherwise, under "Locked secrets" in Vault, press "Add a passkey for Vault". Use a passkey that
+   opens the locks, then follow the prompt to create the new one. If your browser supports it, the
+   new passkey gets access at the same time.
 3. If the new passkey "opens no locked secret yet", press "Use a passkey that does". Use the passkey
    that allowed it, then the new one.
 4. [Reveal a password](#reveal-or-unlock-a-password) from a locked entry with the new passkey to
@@ -113,7 +126,7 @@ You need a passkey that still opens the locks. Without one, nixie can't replace 
 
 ## Update the entry
 
-1. In "Entries", search by label, site, username or group. Press "Edit" beside the account.
+1. In "Entries", search by label, site, username or group. Press the pencil beside the account.
 2. After changing the password on the site, type it in "New password".
 3. Press "Save changes". For a locked entry, use a passkey that opens the locks. The field clears.
    Only the saved copy changes. The entry keeps its lock.
@@ -124,7 +137,7 @@ When you forget an entry, you erase its label, username, password and sites. nix
 out of the sites but leaves the account there. Saved pages from failed attempts expire separately.
 [Older backups](../runbooks/backup-and-restore.md#after-a-forget) can still hold the password.
 
-1. Press "Edit" beside the account.
-2. Press "Forget" and read what stays.
-3. Press "Forget for good". For a locked entry, confirm with a passkey. The row says "Forgotten
-   entry". Clear the search if the old label no longer matches.
+1. Open the three dots beside the account.
+2. Choose "Forget". Read what stays. Press "Keep" to cancel.
+3. Press "Forget for good". For a locked entry, confirm with a passkey. Look for "Forgotten entry".
+   Clear the search if the old label no longer matches.

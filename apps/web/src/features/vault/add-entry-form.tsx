@@ -2,6 +2,7 @@ import type { InputOf } from '@heynixie/contract';
 import type { ReactNode } from 'react';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { TextField } from '../../system/design/text-field/text-field.tsx';
+import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { entryForm } from './entry-form.ts';
@@ -41,8 +42,8 @@ export function AddEntryForm(props: AddEntryFormProps): ReactNode {
         required
       />
       <TextField
-        label="Site, such as https://forum.example.org"
-        hint="Use an HTTPS address. nixie drops the path after the site name."
+        label="Site"
+        hint="Only the HTTPS origin is saved."
         placeholder="https://forum.example.org"
         autoComplete="off"
         inputMode="url"
@@ -54,7 +55,6 @@ export function AddEntryForm(props: AddEntryFormProps): ReactNode {
       <TextField
         label="Username"
         placeholder="name@example.org"
-        hint="Leave empty if the account has no username."
         autoComplete="off"
         name="username"
       />
@@ -67,7 +67,7 @@ export function AddEntryForm(props: AddEntryFormProps): ReactNode {
       />
       <GroupField groups={props.groups} label="Group" />
       <label className={pageStyles.check}>
-        <input name="assistant-made" type="checkbox" /> The assistant made this account
+        <TickBox name="assistant-made" /> The assistant made this account
       </label>
       <div>
         <Pressable

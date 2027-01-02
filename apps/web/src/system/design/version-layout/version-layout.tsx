@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { css } from '../../../styled-system/css';
 import { ConfirmationDialog } from '../confirmation-dialog/confirmation-dialog.tsx';
+import { Icon } from '../icon/icon.tsx';
 import { Pressable } from '../pressable/pressable.tsx';
 
 interface VersionLayoutProps {
@@ -46,28 +47,10 @@ const revisions = css({
   '& > * + *': { marginTop: '2' },
 });
 
-const actions = css({
-  display: 'flex',
-  flexWrap: 'wrap',
-  minWidth: '0',
-  alignItems: 'center',
-  gap: '2',
-  _empty: { display: 'none' },
-  '& > a': {
-    display: 'inline-flex',
-    alignItems: 'center',
-    minHeight: '44px',
-    paddingInline: '2',
-    borderRadius: 'panelField',
-    color: 'link',
-    textStyle: 'noteStrong',
-    _hover: { backgroundColor: 'bg.slip' },
-  },
-});
-
 const position = css({
   display: 'flex',
-  gap: '2',
+  columnGap: '2',
+  rowGap: '1',
   alignItems: 'center',
   justifyContent: 'space-between',
   flexWrap: 'wrap',
@@ -75,7 +58,58 @@ const position = css({
   color: 'text.muted',
   textStyle: 'noteStrong',
   fontVariantNumeric: 'tabular-nums',
+  '& [role=status]': { flex: '1 1 auto', overflowWrap: 'anywhere' },
 });
+
+const actions = css({
+  display: 'flex',
+  flexWrap: 'wrap',
+  minWidth: '0',
+  alignItems: 'center',
+  gap: '1',
+  _empty: { display: 'none' },
+  '& > :is(a,button)': {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    cursor: 'pointer',
+    minHeight: '44px',
+    minWidth: '44px',
+    paddingInline: '2',
+    borderRadius: 'round',
+    color: 'text',
+    textStyle: 'noteStrong',
+    _hover: { backgroundColor: 'bg.slip' },
+    _focusVisible: { outlineOffset: '0' },
+  },
+});
+
+interface VersionLabelProps {
+  readonly label: 'Older' | 'Newer' | 'Latest version';
+}
+
+export function VersionLabel(props: VersionLabelProps): ReactNode {
+  if (props.label === 'Latest version') {
+    return <>Latest</>;
+  }
+
+  return (
+    <span
+      className={css({
+        display: 'grid',
+        placeItems: 'center',
+        borderRadius: 'round',
+        backgroundColor: 'bg.slip',
+        width: '8',
+        height: '8',
+        '&[data-next] > svg': { transform: 'scaleX(-1)' },
+      })}
+      data-next={props.label === 'Newer' || undefined}
+    >
+      <Icon name="back" size="20" />
+    </span>
+  );
+}
 
 export function VersionLayout(props: VersionLayoutProps): ReactNode {
   const [wide, setWide] = useState(() => globalThis.matchMedia(wideScreen).matches);
@@ -129,11 +163,10 @@ export function VersionLayout(props: VersionLayoutProps): ReactNode {
           gridTemplateColumns: 'minmax(0,1fr)',
         })}
       >
-        <div className={position}>
+        <div role="group" aria-label="Versions" className={position}>
           <span role="status">{label}</span>
-          {wide ? (
-            navigation
-          ) : (
+          {navigation}
+          {wide ? null : (
             <Pressable
               label="History"
               kind="plain"
@@ -147,7 +180,6 @@ export function VersionLayout(props: VersionLayoutProps): ReactNode {
             />
           )}
         </div>
-        {wide ? null : navigation}
         {props.children}
       </div>
       {wide ? (

@@ -185,18 +185,37 @@ test('it lists a purchase with the rule that allowed it, its page total and wher
   const ctx = setupTest();
 
   ctx.setPurchases([
-    { allowedBy: 'rule', pageTotal: '42.50 AUD', threadID: 'garden', repeats: 'monthly' },
+    { allowedBy: 'rule', pageTotal: '46.25 AUD', threadID: 'garden', repeats: 'monthly' },
   ]);
 
   const rendered = ctx.render();
 
   const line = await rendered.findByText(/allowed by the rule allow-spending/u);
-  const payer = await rendered.findByRole('link', { name: 'The garden that made it' });
+
+  const payer = await rendered.findByRole('link', {
+    name: 'View in Yap · The garden that made it',
+  });
+
+  expect(rendered.getByText('Checkout total 46.25 AUD')).toBeVisible();
+  expect(rendered.getByText('Repeats monthly')).toBeVisible();
 
   expect([line.textContent, payer.getAttribute('href')]).toStrictEqual([
-    'page total 42.50 AUD · allowed by the rule allow-spending · repeats monthly',
+    'allowed by the rule allow-spending',
     '/threads/garden',
   ]);
+});
+
+test('it shows the amount once when the checkout matches', async () => {
+  const ctx = setupTest();
+
+  ctx.setPurchases([{ pageTotal: '42.50 AUD' }]);
+
+  const page = ctx.render();
+
+  await page.findByText('42.50 AUD');
+
+  expect(page.queryByText('No checkout total')).toBeNull();
+  expect(page.queryByText('Checkout total 42.50 AUD')).toBeNull();
 });
 
 test('it says that you approved a purchase, and that its page showed no total', async () => {
@@ -206,9 +225,7 @@ test('it says that you approved a purchase, and that its page showed no total', 
 
   const rendered = ctx.render();
 
-  await expect(
-    rendered.findByText('no total found · you approved it'),
-  ).resolves.toBeInTheDocument();
+  await expect(rendered.findByText('No checkout total')).resolves.toBeInTheDocument();
 });
 
 test('it keeps the shop and the price of a purchase whose item you forgot', async () => {
@@ -237,6 +254,11 @@ test('it marks an unconfirmed purchase as never charged, and shows that you did'
   ctx.setPurchases([{ status: 'not-charged' }]);
 
   await ctx.user.click(button);
+
+  expect(rendered.getByRole('dialog', { name: 'Mark as never charged?' })).toHaveTextContent(
+    'shop.example',
+  );
+
   await ctx.user.click(rendered.getByRole('button', { name: 'Mark as never charged' }));
   await rendered.findByText('You marked it as never charged.');
 
@@ -256,25 +278,28 @@ test('it forgets what you bought only after confirmation and keeps the shop and 
 
   const rendered = ctx.render();
 
-  const button = await rendered.findByRole('button', { name: 'Forget item' });
+  const button = await rendered.findByRole('button', { name: 'Actions for Replacement kettle' });
 
+  expect(rendered.getByText('you approved it')).toBeVisible();
   expect(rendered.getByRole('link', { name: 'Vault' })).toHaveAttribute('href', '/cards');
 
   await ctx.user.click(button);
+  await ctx.user.click(rendered.getByRole('menuitem', { name: 'Forget item' }));
 
   expect(rendered.getByRole('button', { name: 'Keep' })).toHaveFocus();
 
   await ctx.user.keyboard('{Escape}');
 
-  expect(rendered.getByRole('button', { name: 'Forget item' })).toHaveFocus();
+  expect(rendered.getByRole('button', { name: 'Actions for Replacement kettle' })).toHaveFocus();
 
-  await ctx.user.keyboard('{Enter}');
+  await ctx.user.keyboard('{Enter}{Enter}');
   await ctx.user.click(rendered.getByRole('button', { name: 'Keep' }));
 
-  expect(rendered.getByRole('button', { name: 'Forget item' })).toHaveFocus();
+  expect(rendered.getByRole('button', { name: 'Actions for Replacement kettle' })).toHaveFocus();
   expect(ctx.stub.calls.filter((call) => call.operation === 'wallet.forget')).toStrictEqual([]);
 
-  await ctx.user.click(rendered.getByRole('button', { name: 'Forget item' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Actions for Replacement kettle' }));
+  await ctx.user.click(rendered.getByRole('menuitem', { name: 'Forget item' }));
 
   expect(rendered.getByRole('group', { name: 'Forget item' })).toHaveTextContent(
     'The shop, date and amounts stay.',
@@ -328,7 +353,8 @@ test('it lets you forget an older purchase without changing the newest one', asy
 
   invariant(row !== null, 'one row per purchase');
 
-  await ctx.user.click(within(row).getByRole('button', { name: 'Forget item' }));
+  await ctx.user.click(within(row).getByRole('button', { name: 'Actions for Trellis' }));
+  await ctx.user.click(within(row).getByRole('menuitem', { name: 'Forget item' }));
   await ctx.user.click(within(row).getByRole('button', { name: 'Forget for good' }));
   await rendered.findByText('Something you forgot');
 

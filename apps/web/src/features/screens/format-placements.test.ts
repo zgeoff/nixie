@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { formatPlacements } from './format-placements.ts';
 
 test.each([
-  { title: 'no place', placements: [], words: 'On no screen' },
+  { title: 'no place', placements: [], words: 'Not displayed' },
   {
     title: 'two screens',
     placements: [
@@ -14,7 +14,7 @@ test.each([
   {
     title: 'a saved layout alone',
     placements: [{ screenID: 'scn_hall', region: 'main', layout: 'Morning' }],
-    words: 'On no screen. In the saved layout Morning of Hall tablet (main)',
+    words: 'Not displayed. In the saved layout Morning of Hall tablet (main)',
   },
   {
     title: 'a screen and two saved layouts',

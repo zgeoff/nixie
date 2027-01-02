@@ -1177,7 +1177,7 @@ test('it marks the moment system', async () => {
 
   const rendered = ctx.open();
 
-  const box = await rendered.findByRole('checkbox', { name: 'System' });
+  const box = await rendered.findByRole('switch', { name: 'Share with all agents' });
 
   await ctx.user.click(box);
 

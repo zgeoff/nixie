@@ -4,17 +4,15 @@ import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { Ground } from '../../system/design/ground/ground.tsx';
-import { Icon } from '../../system/design/icon/icon.tsx';
 import { ListHeading } from '../../system/design/list-heading/list-heading.tsx';
 import { SearchField } from '../../system/design/search-field/search-field.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import { AddCardForm } from './add-card-form.tsx';
-import { AddEntryForm } from './add-entry-form.tsx';
+import { AddItem } from './add-item.tsx';
 import { EntryRow } from './entry-row.tsx';
 import { LockedSecrets } from './locked-secrets.tsx';
-import type { VaultEntry, VaultGroup } from './types.ts';
+import type { VaultEntry, VaultGroup, VaultModuleOptions } from './types.ts';
 import { VaultGroups } from './vault-groups.tsx';
 
 const sections = css({
@@ -48,14 +46,6 @@ const sections = css({
     _hover: { backgroundColor: 'bg.slip' },
     _focusVisible: { outline: '3px solid', outlineColor: 'border.focus', outlineOffset: '-3px' },
   },
-  '& a:has(svg)': {
-    backgroundColor: 'bright.yellow',
-    color: 'text.onBright',
-    borderWidth: 'press',
-    borderBottomWidth: '0',
-    borderColor: 'border.block',
-    _hover: { textDecoration: 'underline', textUnderlineOffset: '3px' },
-  },
 });
 
 const content = css({
@@ -70,7 +60,7 @@ const content = css({
 });
 
 // The accounts and cards that nixie types for you, the groups they sit in, and your locks.
-export function VaultPage(): ReactNode {
+export function VaultPage(props: VaultModuleOptions): ReactNode {
   const nixie = useNixieClient();
   const vault = useQuery(buildOperationQuery(nixie, 'vault.read-entries', {}));
   const page = useRef<HTMLDivElement>(null);
@@ -91,11 +81,16 @@ export function VaultPage(): ReactNode {
 
   return (
     <main className={pageStyles.page}>
-      <h1 className={pageStyles.heading}>Vault</h1>
+      <header className={pageStyles.rowHeader}>
+        <h1 className={pageStyles.heading}>Vault</h1>
+        {vault.data === undefined ? null : (
+          <AddItem groups={vault.data.groups} takesCards={vault.data.takesCards} />
+        )}
+      </header>
       {vault.isPending ? <p className={pageStyles.muted}>Loading the vault…</p> : null}
       {vault.isError ? (
-        <p role="alert">
-          The vault did not load. {describeRequestError(vault.error)}{' '}
+        <div className={pageStyles.stack}>
+          <p role="alert">The vault did not load. {describeRequestError(vault.error)}</p>
           <button
             className={pageStyles.button}
             onClick={() => {
@@ -105,7 +100,7 @@ export function VaultPage(): ReactNode {
           >
             Load it again
           </button>
-        </p>
+        </div>
       ) : null}
       {vault.data === undefined ? null : (
         <nav aria-label="Vault sections" className={sections}>
@@ -114,18 +109,6 @@ export function VaultPage(): ReactNode {
               <a href="#vault-entries-heading">Entries</a>
               <a href="#vault-groups-heading">Groups</a>
               <a href="#locked-secrets-heading">Locked secrets</a>
-            </div>
-            <div>
-              <a href="#vault-add-heading">
-                <Icon name="add" size="17" />
-                Add an entry
-              </a>
-              {vault.data.takesCards ? (
-                <a href="#vault-add-card-heading">
-                  <Icon name="add" size="17" />
-                  Add a card
-                </a>
-              ) : null}
             </div>
           </div>
           <Ground />
@@ -139,24 +122,10 @@ export function VaultPage(): ReactNode {
               groups={vault.data.groups}
               takesCards={vault.data.takesCards}
             />
-            <section aria-labelledby="vault-add-heading" className={pageStyles.stack}>
-              <h2 tabIndex={-1} className={pageStyles.subheading} id="vault-add-heading">
-                Add an entry
-              </h2>
-              <AddEntryForm groups={vault.data.groups} />
-            </section>
-            {vault.data.takesCards ? (
-              <section aria-labelledby="vault-add-card-heading" className={pageStyles.stack}>
-                <h2 tabIndex={-1} className={pageStyles.subheading} id="vault-add-card-heading">
-                  Add a card
-                </h2>
-                <AddCardForm groups={vault.data.groups} />
-              </section>
-            ) : null}
             <VaultGroups entries={vault.data.entries} groups={vault.data.groups} />
           </>
         )}
-        {vault.isPending ? null : <LockedSecrets />}
+        {vault.isPending ? null : <LockedSecrets {...props} />}
       </div>
     </main>
   );

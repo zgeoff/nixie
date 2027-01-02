@@ -121,3 +121,12 @@ test('it keeps a removed version in the desktop list and offers one step to the 
   expect(ctx.page.queryByRole('button', { name: /Version 1/u })).toBeNull();
   expect(ctx.page.queryByRole('button', { name: 'History' })).toBeNull();
 });
+
+test('it groups the version and its neighbours with History on a phone', () => {
+  const ctx = setupTest(false);
+  const versions = ctx.page.getByRole('group', { name: 'Versions' });
+
+  expect(versions).toContainElement(ctx.page.getByRole('button', { name: 'History' }));
+  expect(versions).toContainElement(ctx.page.getByRole('link', { name: 'Newer' }));
+  expect(versions).toContainElement(ctx.page.getByRole('status'));
+});

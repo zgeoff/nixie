@@ -9,6 +9,8 @@ import { runForValue } from '../../system/act/run-for-value.ts';
 import type { Press } from '../../system/act/types.ts';
 import { usePress } from '../../system/act/use-press.ts';
 
+export const ADD_ITEM_KEY = ['vault.add'] as const;
+
 export interface EntryAdd {
   readonly form: RefObject<HTMLFormElement | null>;
   readonly press: Press<'vault.add'>;
@@ -30,6 +32,7 @@ export function useEntryAdd(
 
   const add = useMutation({
     gcTime: 0,
+    mutationKey: ADD_ITEM_KEY,
     mutationFn: () => {
       const input = readInput(form.current);
 
@@ -51,6 +54,10 @@ export function useEntryAdd(
     add,
     onChange: () => {
       presses.clear();
+
+      if (add.isSuccess || add.isError) {
+        add.reset();
+      }
     },
   };
 }

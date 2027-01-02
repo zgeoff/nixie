@@ -26,8 +26,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   you can read the old words and return to the current draft without losing an edit.
 - several: tick facts and choose "Move", "Retire" or "Restore". Open "Selection actions" to change
   which agents can see them or to forget them. Check what you picked before confirming.
-- system: a fact belongs to the agent that saved it. Tick "System" on an opened fact to let every
-  agent see it. Its row then says "System".
+- system: a fact belongs to the agent that saved it. Open the fact and turn on "Share with all
+  agents". Its row then says "System".
 - whose: with two or more agents, each row names its agent, with "(Retired)" on a retired one. Pick
   in the combobox "Whose" to list every agent's facts, one agent's or the system ones. With one
   agent, the page shows neither the names nor the combobox.
@@ -110,8 +110,8 @@ bun verify model received '--text=Changed in memory by'
   whose they are: click the combobox "Whose it is", and press `ArrowDown` and `Enter` with
   `browser press`. "Move them" stays off until you do.
 - To see that another agent can't recall a fact, add an agent on the Agents page and open a thread
-  with it. Script `memory_recall` for the fact, before and after you tick "System" on the fact's
-  page, and read what the model got with `model received`.
+  with it. Script `memory_recall` for the fact, before and after you turn on "Share with all agents"
+  on the fact’s page, and read what the model got with `model received`.
 - To see a forget, tick a fact and choose "Forget" in "Selection actions". Compare the events before
   and after with the query in [Drive this app](../SKILL.md#drive-this-app).
 

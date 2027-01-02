@@ -70,7 +70,10 @@ test('it says that a passkey added with a host code opens no locked secret, whil
     'Use your recovery code in Vault to open locked secrets with this passkey.',
   );
 
-  expect(rendered.getByRole('link', { name: 'Open Vault' })).toHaveAttribute('href', '/vault');
+  expect(rendered.getByRole('link', { name: 'Open Vault' })).toHaveAttribute(
+    'href',
+    '/vault#locked-secrets-heading',
+  );
 
   await userEvent.click(rendered.getByRole('button', { name: 'Later' }));
 

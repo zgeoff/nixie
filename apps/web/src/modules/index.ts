@@ -34,6 +34,6 @@ export { spendingModule } from '../features/spending/spending-module.ts';
 export { textsModule } from '../features/texts/texts-module.ts';
 export { timeModule } from '../features/time/time-module.ts';
 export { triggersModule } from '../features/triggers/triggers-module.ts';
-export { vaultModule } from '../features/vault/vault-module.ts';
+export { buildVaultModule, vaultModule } from '../features/vault/vault-module.ts';
 export { buildWalletModule } from '../features/wallet/build-wallet-module.tsx';
 export { webPagesModule } from '../features/web-pages/web-pages-module.ts';

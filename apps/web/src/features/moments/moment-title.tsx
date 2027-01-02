@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
+import { EditButton } from '../../system/design/edit-button/edit-button.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -15,7 +17,14 @@ export function MomentTitle(props: MomentPartProps): ReactNode {
   const [isEditing, setEditing] = useState(false);
 
   return (
-    <div className={pageStyles.rowHeader}>
+    <div
+      className={css({
+        display: 'flex',
+        gap: '1',
+        alignItems: 'flex-start',
+        '& > div': { minWidth: '0' },
+      })}
+    >
       {isEditing ? (
         <TitleForm
           moment={moment}
@@ -28,9 +37,7 @@ export function MomentTitle(props: MomentPartProps): ReactNode {
         <h1 className={pageStyles.heading}>{moment.title}</h1>
         {moment.isTitleYours ? null : <span className={pageStyles.muted}>Title by nixie</span>}
       </div>
-      <Pressable
-        kind="plain"
-        size="medium"
+      <EditButton
         label="Rename"
         onClick={() => {
           setEditing(true);

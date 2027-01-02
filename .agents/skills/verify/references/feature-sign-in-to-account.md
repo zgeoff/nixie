@@ -6,10 +6,12 @@ use the [locked-secrets map](feature-locked-secrets.md).
 
 ## Sub-features
 
-- entries: search "Vault" by label, site, username or group. Press "Edit Tide shop" to change the
-  sample entry's password or group, or to forget it. Reveal and lock controls stay on the row.
-- groups: add a group or choose the default under "Groups". You can press "Remove" only for an empty
-  group that isn't the default. Forgotten entries still count.
+- entries: search by label, site, username or group. Press the pencil to change a password or group.
+  Press "Cancel" to discard an edit. Reveal and lock controls stay on the row. Open the three dots
+  to forget an entry.
+- groups: press "Add a group", enter a name and press "Add group". In the new group's menu, pick
+  "Make default" or "Remove". You can remove only an empty group that isn’t the default. Forgotten
+  entries still count. Check the name and press "Keep" or "Remove group" in the dialog.
 - sign-in: the assistant signs in on a page of a site that the entry names. No card shows, because a
   starter rule allows it.
 - change-password: the assistant changes a password, and nixie makes the new one. A card shows for
@@ -20,8 +22,9 @@ use the [locked-secrets map](feature-locked-secrets.md).
 
 ## How a user reaches it
 
-- Open "Vault" in "Tinker", at `/vault`. Use the links at the top to reach "Entries", "Add an
-  entry", "Groups" or "Locked secrets". If the user can save cards, look for "Add a card" there too.
+- Open "Vault" in Tinker at `/vault`. The links jump to "Entries", "Groups" and "Locked secrets".
+- Press "Add an item" for the account form. If the user can save cards, switch to "Card" and back to
+  "Account". Check that both drafts survive switching and that closing clears them.
 - Ask in the conversation to sign in somewhere, or to change a password.
 
 ## How to drive it
@@ -32,16 +35,17 @@ the vault accepts only HTTPS sites.
 
 ```wringer
 bun verify browser goto /vault
+bun verify browser click --role button --name 'Add an item'
 bun verify browser type --role textbox --name Label --value 'Tide shop'
-bun verify browser type --role textbox --name 'Site, such as https://forum.example.org' --value 'https://tide-shop.example'
+bun verify browser type --role textbox --name 'Site' --value 'https://tide-shop.example'
 bun verify browser type --role textbox --name Username --value marlow
-bun verify browser type --role textbox --name Password --value low-tide-at-dawn
+bun verify browser type --label Password --value low-tide-at-dawn
 bun verify browser click --role button --name 'Add entry'
 bun verify db query "select short_id from events_short_ids where subject_type = 'vault.entry'"
 ```
 
-Queue one reply that opens the form, signs in and reads the page, with the entry's short ID in place
-of `<entry>`:
+Wait for the entry to be added, read any warning and press "Close". Queue one reply that opens the
+form, signs in and reads the page, with the entry's short ID in place of `<entry>`:
 `bun verify action script-reply --computer '[{"use":"browser_open","input":{"url":"https://tide-shop.example/sign-in"}},{"use":"vault_sign_in","control":"Sign in","input":{"entryID":"<entry>"}},{"use":"browser_read"}]' --text 'I am signed in.'`
 
 Send a message, as the [chat map](feature-chat.md) says. The page that the assistant reads then
@@ -77,6 +81,6 @@ card asks to add only the site that button submits to.
 - Revealing a password takes a passkey tap each time. Add a passkey first, as the
   [sign-in map](feature-sign-in.md) says.
 - When several entries share a label, check the site and username. Use the button reference on the
-  matching row. The editor button's name includes the entry label. Take a fresh snapshot after
-  opening the editor to find "Forget".
+  matching row. Open "Actions for Tide shop" for the sample account. Choose "Forget" and press
+  "Keep" to cancel or "Forget for good" to confirm.
 - The shop keeps its accounts until the test build stops, so a changed password stays changed.

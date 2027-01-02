@@ -18,3 +18,29 @@ test.each([
 
   expect(handleTick.mock.calls).toStrictEqual([[expected]]);
 });
+
+test('it follows a form reset when the form owns the value', async () => {
+  const user = userEvent.setup();
+
+  const page = render(
+    <form>
+      <label>
+        <TickBox name="share" />
+        Share the plan
+      </label>
+      <button type="reset">Clear</button>
+    </form>,
+  );
+
+  const box = page.getByRole('checkbox', { name: 'Share the plan' });
+
+  box.focus();
+
+  await user.keyboard(' ');
+
+  expect(box).toBeChecked();
+
+  await user.click(page.getByRole('button', { name: 'Clear' }));
+
+  expect(box).not.toBeChecked();
+});

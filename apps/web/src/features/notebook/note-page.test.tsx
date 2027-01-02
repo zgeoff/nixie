@@ -786,7 +786,7 @@ test('it marks the note system at its newest version', async () => {
     nixie: stub.nixie,
   });
 
-  const box = await rendered.findByRole('checkbox', { name: 'System' });
+  const box = await rendered.findByRole('switch', { name: 'Share with all agents' });
 
   await user.click(box);
 
@@ -1008,6 +1008,6 @@ test('it distinguishes current links and access from the old text', async () => 
   expect(rendered.getByText('You’re seeing the current links in both directions.')).toBeVisible();
 
   expect(
-    rendered.getByText('System applies to every version, including the latest one.'),
+    rendered.getByText('Sharing applies to every version, including the latest one.'),
   ).toBeVisible();
 });

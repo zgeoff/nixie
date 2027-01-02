@@ -1,11 +1,14 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
+import { SegmentedControl } from '../../system/design/segmented-control/segmented-control.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { SourceCode } from '../../system/text/source-code.tsx';
 import { formatPlacements } from './format-placements.ts';
 import type { ListedScreen, ListedWidget } from './types.ts';
 import { WidgetFiles } from './widget-files.tsx';
 import { WidgetForget } from './widget-forget.tsx';
+import { WidgetPreview } from './widget-preview.tsx';
 
 export interface WidgetRowProps {
   readonly widget: ListedWidget;
@@ -26,7 +29,7 @@ const inputsStyle = css({
   whiteSpace: 'pre-wrap',
 });
 
-// One widget. It opens to its instances with their inputs, and to its files as plain text.
+// The chosen revision supplies both the source files and the preview.
 export function WidgetRow(props: WidgetRowProps): ReactNode {
   const widget = props.widget;
   const [isOpen, setOpen] = useState(false);
@@ -117,41 +120,56 @@ export function WidgetRow(props: WidgetRowProps): ReactNode {
           })}
         >
           {widget.description === null ? null : <p>{widget.description}</p>}
-          <h3 className={css({ textStyle: 'panelTitle' })}>Instances</h3>
-          {widget.instances.length === 0 ? <p className={pageStyles.muted}>None yet.</p> : null}
-          <ul className={pageStyles.stack}>
-            {widget.instances.map((instance) => (
-              <li key={instance.instanceID}>
-                <strong>{instance.name}</strong>{' '}
-                <span className={pageStyles.muted}>
-                  {instance.isRetired
-                    ? 'Retired'
-                    : formatPlacements(instance.placements, props.screens)}
-                </span>
-                <pre aria-label={`Inputs of ${instance.name}`} className={inputsStyle}>
-                  {JSON.stringify(instance.inputs, null, 2)}
-                </pre>
-              </li>
-            ))}
-          </ul>
-          <div className={pageStyles.rowHeader}>
-            <h3 className={css({ textStyle: 'panelTitle' })}>
-              Files <span className={pageStyles.muted}>Revision {revision}</span>
-            </h3>
-            {isDraftNewer ? (
-              <button
-                className={pageStyles.button}
-                onClick={() => {
-                  setDraftShown(!isDraftShown);
-                }}
-                type="button"
-              >
-                {isDraftShown ? 'Show the published files' : 'Show the draft files'}
-              </button>
-            ) : null}
+          {isDraftNewer || widget.isRetired ? (
+            <div className={pageStyles.rowHeader}>
+              {isDraftNewer ? (
+                <h3 className={css({ textStyle: 'panelTitle' })}>Revision {revision}</h3>
+              ) : null}
+              {isDraftNewer ? (
+                <SegmentedControl
+                  label="Widget revision"
+                  options={[
+                    { label: 'Published', value: false },
+                    { label: 'Draft', value: true },
+                  ]}
+                  value={isDraftShown}
+                  onChange={setDraftShown}
+                />
+              ) : null}
+              {widget.isRetired ? <WidgetForget widget={widget} /> : null}
+            </div>
+          ) : null}
+          <div
+            className={css({
+              display: 'grid',
+              alignItems: 'start',
+              gridTemplateColumns: { base: 'minmax(0,1fr)', lg: 'minmax(0,1.2fr) minmax(0,1fr)' },
+              gap: '4',
+            })}
+          >
+            <WidgetPreview revision={revision} widget={widget} />
+            <div className={pageStyles.stack}>
+              <h3 className={css({ textStyle: 'panelTitle' })}>Instances</h3>
+              {widget.instances.length === 0 ? <p className={pageStyles.muted}>None yet.</p> : null}
+              <ul className={pageStyles.stack}>
+                {widget.instances.map((instance) => (
+                  <li key={instance.instanceID}>
+                    <strong>{instance.name}</strong>{' '}
+                    <span className={pageStyles.muted}>
+                      {instance.isRetired
+                        ? 'Retired'
+                        : formatPlacements(instance.placements, props.screens)}
+                    </span>
+                    <pre aria-label={`Inputs of ${instance.name}`} className={inputsStyle}>
+                      <SourceCode text={JSON.stringify(instance.inputs, null, 2)} language="json" />
+                    </pre>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
+          <h3 className={css({ textStyle: 'panelTitle' })}>Files</h3>
           <WidgetFiles key={revision} revision={revision} widgetID={widget.widgetID} />
-          {widget.isRetired ? <WidgetForget widget={widget} /> : null}
         </div>
       ) : null}
     </li>

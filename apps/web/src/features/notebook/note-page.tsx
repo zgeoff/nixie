@@ -8,7 +8,7 @@ import { useVisitRead } from '../../system/act/use-visit-read.ts';
 import { BackLink } from '../../system/design/back-link/back-link.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { SlippedCard } from '../../system/design/slipped-card/slipped-card.tsx';
-import { VersionLayout } from '../../system/design/version-layout/version-layout.tsx';
+import { VersionLabel, VersionLayout } from '../../system/design/version-layout/version-layout.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { formatOwnerParts } from '../../system/owners/format-owner-parts.ts';
@@ -154,13 +154,15 @@ function NoteView(props: NoteViewProps): ReactNode {
   const owners = useItemOwners();
   const first = note.newestVersion - note.versionCount + 1;
 
-  const link = (label: string, version?: number) => (
+  const link = (label: 'Older' | 'Newer' | 'Latest version', version?: number) => (
     <Link
       to="/notebook/$noteID"
       params={{ noteID: note.noteID }}
       search={{ ...props.filters, ...(version === undefined ? {} : { version }) }}
+      aria-label={label}
+      title={label}
     >
-      {label}
+      <VersionLabel label={label} />
     </Link>
   );
 
@@ -246,15 +248,13 @@ function NoteView(props: NoteViewProps): ReactNode {
             paddingBlock: '3',
             borderBlockWidth: '1px',
             borderColor: 'border.hairline',
-            '& label': { minHeight: '44px', cursor: 'pointer' },
           })}
         >
           <div>
             <NoteSystemSwitch note={note} />
-            <span className={pageStyles.muted}>Every agent can see a system note.</span>
             {note.version < note.newestVersion ? (
               <p className={pageStyles.muted}>
-                System applies to every version, including the latest one.
+                Sharing applies to every version, including the latest one.
               </p>
             ) : null}
           </div>

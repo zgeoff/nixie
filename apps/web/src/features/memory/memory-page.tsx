@@ -101,7 +101,9 @@ export function MemoryPage(props: MemoryPageProps): ReactNode {
         <div className={pageStyles.rowHeader}>
           <h1 className={pageStyles.heading}>Memory</h1>
           <div className={pageStyles.actions}>
-            {search.item === undefined ? null : (
+            {search.item === undefined ? (
+              <AllMemoryActions />
+            ) : (
               <Pressable
                 kind="plain"
                 size="small"
@@ -113,7 +115,6 @@ export function MemoryPage(props: MemoryPageProps): ReactNode {
                 }}
               />
             )}
-            <AllMemoryActions />
           </div>
         </div>
         {search.item === undefined ? null : (

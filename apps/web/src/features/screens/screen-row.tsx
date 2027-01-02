@@ -1,13 +1,15 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
-import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { ActionMenu } from '../../system/design/action-menu/action-menu.tsx';
 import { ConfirmButtons } from '../../system/design/confirm-buttons/confirm-buttons.tsx';
+import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { TextAction } from '../../system/design/text-action/text-action.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
@@ -30,7 +32,7 @@ export interface ScreenRowProps {
 // One screen by its name, and the way to take it away.
 export function ScreenRow(props: ScreenRowProps): ReactNode {
   const screen = props.screen;
-  const [removal, setRemoval] = useState<'closed' | 'asking' | 'kept'>('closed');
+  const [removal, setRemoval] = useState<ListedScreen | null>(null);
   const label = props.shownID === null ? screen.name : `${screen.name} (${screen.screenID})`;
   const kind = screen.kind === 'screen' ? 'Screen' : 'Browser';
 
@@ -48,7 +50,6 @@ export function ScreenRow(props: ScreenRowProps): ReactNode {
         borderTopWidth: '1px',
         borderColor: 'border.hairline',
         alignItems: 'center',
-        '& > [role=group]': { gridColumn: '1 / -1', marginTop: '2' },
       })}
     >
       <strong
@@ -106,25 +107,26 @@ export function ScreenRow(props: ScreenRowProps): ReactNode {
         </span>
         {screen.isSignedIn && screen.isOnline ? formatShowing(screen, props.widgets) : null}
       </div>
-      {props.isOwn === false && removal !== 'asking' ? (
+      {props.isOwn === false ? (
         <div className={css({ gridColumn: '-2', gridRow: '1 / 3', justifySelf: 'end' })}>
-          <Pressable
-            autoFocus={removal === 'kept'}
-            aria-label={`Remove ${label}`}
-            kind="plain"
-            size="small"
-            onClick={() => {
-              setRemoval('asking');
-            }}
-            label="Remove"
+          <ActionMenu
+            label={`Actions for ${label}`}
+            items={[
+              {
+                label: 'Remove',
+                onSelect: () => {
+                  setRemoval(screen);
+                },
+              },
+            ]}
           />
         </div>
       ) : null}
-      {removal === 'asking' ? (
+      {removal !== null && props.isOwn === false && removal.sessionID === screen.sessionID ? (
         <ScreenRemoval
           label={label}
           onKeep={() => {
-            setRemoval('kept');
+            setRemoval(null);
           }}
           screen={screen}
         />
@@ -241,8 +243,13 @@ function ScreenRemoval(props: ScreenRemovalProps): ReactNode {
   );
 
   const ready = layouts.isSuccess && layouts.fetchStatus === 'idle';
+  const client = useQueryClient();
 
   const removal = useMutation({
+    onSuccess: () => {
+      props.onKeep();
+      void client.invalidateQueries({ queryKey: buildOperationKey('screens.list') });
+    },
     mutationFn: async () => {
       await (screen.sessionID === null
         ? runOperation(remove, { screenID: screen.screenID })
@@ -251,19 +258,12 @@ function ScreenRemoval(props: ScreenRemovalProps): ReactNode {
   });
 
   return (
-    <div
-      aria-label={`Remove ${props.label}`}
-      className={css({
-        display: 'grid',
-        gap: '3',
-        padding: '4',
-        borderRadius: 'panel',
-        backgroundColor: 'bg.needsYou',
-      })}
-      role="group"
+    <ConfirmationDialog
+      heading={`Remove ${props.label}?`}
+      onDismiss={removal.isPending ? null : props.onKeep}
     >
       <span>
-        {screen.isSignedIn ? `This signs ${props.label} out. ` : `Remove ${props.label}? `}
+        {screen.isSignedIn ? `This signs ${props.label} out. ` : null}
         {ready ? formatLayouts(layouts.data.map((layout) => layout.name)) : null}
       </span>
       {layouts.isPaused ? (
@@ -297,7 +297,7 @@ function ScreenRemoval(props: ScreenRemovalProps): ReactNode {
       {removal.isError ? (
         <p role="alert">{describePressError(`${props.label} is still there.`, removal.error)}</p>
       ) : null}
-    </div>
+    </ConfirmationDialog>
   );
 }
 

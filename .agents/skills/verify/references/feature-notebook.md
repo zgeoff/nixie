@@ -20,8 +20,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - own notes: open a note marked for the agent itself. Return to the list and check that you kept
   your search, tags and filters. Try "Show retired".
 - broken-links: `/notebook/check` lists each link to something the user forgot.
-- system: a note belongs to the agent that wrote it. Tick "System" on its page to let every agent
-  see it. Its row then says "System".
+- system: a note belongs to the agent that wrote it. Turn on "Share with all agents" on its page.
+  Its row then says "System".
 - whose: with two or more agents, each row names its agent. Pick in the combobox "Whose" to list
   every agent's notes, one agent's or the system ones. With one agent, the page shows neither the
   names nor the combobox.

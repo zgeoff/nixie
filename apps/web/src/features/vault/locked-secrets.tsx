@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { buildPasskeysQuery } from '../../system/passkeys/build-passkeys-query.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -13,7 +15,7 @@ import { describeLockError } from './describe-lock-error.ts';
 import { LockStepError } from './lock-step-error.ts';
 import { parseRecoveryCode } from './parse-recovery-code.ts';
 import { RecoveryCode } from './recovery-code.tsx';
-import type { LockOpener, LockView } from './types.ts';
+import type { LockOpener, LockView, VaultModuleOptions } from './types.ts';
 import { useLockChange } from './use-lock-change.ts';
 import { writeLockSetUp } from './write-lock-set-up.ts';
 import { writePasskeyAdd } from './write-passkey-add.ts';
@@ -28,7 +30,7 @@ const subheading = css({
 });
 
 // Sets up what lets your passkeys alone open a secret, and gives each passkey its copy of the key.
-export function LockedSecrets(): ReactNode {
+export function LockedSecrets(props: VaultModuleOptions): ReactNode {
   const nixie = useNixieClient();
   const lock = useQuery(buildLockViewQuery(nixie));
   const listed = useQuery(buildPasskeysQuery(nixie));
@@ -44,6 +46,18 @@ export function LockedSecrets(): ReactNode {
       passkeyID: passkey.passkeyID,
       name: passkey.label ?? `Passkey ${String(index + 1)}`,
     }));
+
+  const hasPage = useWebModules().some(
+    (module) => module.nav?.some((entry) => entry.to === props.passkeysPage) === true,
+  );
+
+  const passkeysPage = hasPage ? props.passkeysPage : undefined;
+  const addLabel = passkeys.length === 0 ? 'Add a passkey' : 'Add another passkey';
+
+  const canShare =
+    lock.data?.lock?.copies.some((copy) =>
+      passkeys.some((key) => key.passkeyID === copy.passkeyID),
+    ) === true;
 
   const failure = lock.error ?? listed.error;
 
@@ -111,29 +125,44 @@ export function LockedSecrets(): ReactNode {
               view={lock.data.lock}
             />
           )}
-          {passkeys.length === 0 ? null : (
-            <>
-              <h3 className={subheading}>Another passkey</h3>
-              <p>A passkey on a second device keeps your secrets open when you lose the first.</p>
-            </>
+          <h3 className={subheading}>Passkeys</h3>
+          {passkeysPage === undefined ? null : (
+            <div className={pageStyles.actions}>
+              <Link className={pageStyles.sectionLink} to={passkeysPage}>
+                Manage passkeys
+              </Link>
+              {lock.data.lock === null ? null : (
+                <p className={pageStyles.muted}>
+                  A new sign-in passkey needs access here to open locked entries.
+                </p>
+              )}
+            </div>
           )}
-          <div className={pageStyles.actions}>
-            <Pressable
-              kind={passkeys.length === 0 ? 'sky' : 'plain'}
-              size="medium"
-              label={passkeys.length === 0 ? 'Add a passkey' : 'Add another passkey'}
-              disabled={change.isPending}
-              onClick={() => {
-                change.mutate(async () => {
-                  await (passkeys.length === 0
-                    ? nixie.passkeys.request()
-                    : writePasskeyAdd(nixie, waitForPress));
+          {canShare ? (
+            <p>
+              Use a passkey that opens your locked entries to add another. If your browser supports
+              it, the new passkey gets access in the same step.
+            </p>
+          ) : null}
+          {canShare || passkeysPage === undefined ? (
+            <div className={pageStyles.actions}>
+              <Pressable
+                kind={passkeys.length === 0 ? 'sky' : 'plain'}
+                size="medium"
+                label={canShare ? 'Add a passkey for Vault' : addLabel}
+                disabled={change.isPending}
+                onClick={() => {
+                  change.mutate(async () => {
+                    await (passkeys.length === 0
+                      ? nixie.passkeys.request()
+                      : writePasskeyAdd(nixie, waitForPress));
 
-                  return null;
-                });
-              }}
-            />
-          </div>
+                    return null;
+                  });
+                }}
+              />
+            </div>
+          ) : null}
         </>
       )}
     </section>

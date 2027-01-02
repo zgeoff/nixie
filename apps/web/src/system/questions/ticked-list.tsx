@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { Disclosure } from '../design/disclosure/disclosure.tsx';
+import { TickBox } from '../design/tick-box/tick-box.tsx';
 import type { ListTicks } from './collect-list-ticks.ts';
 
 export interface TickedListProps {
@@ -18,12 +19,13 @@ export interface TickedListProps {
 const list = css({ display: 'grid', gap: '1' });
 
 const line = css({
-  alignItems: 'baseline',
+  alignItems: 'center',
   cursor: 'pointer',
   display: 'grid',
   gap: '2',
   gridTemplateColumns: 'auto minmax(0, 1fr)',
   paddingBlock: '1',
+  minHeight: '44px',
 });
 
 // The items of a list, each with a tick to take off when you want it left out.
@@ -36,13 +38,12 @@ export function TickedList(props: TickedListProps): ReactNode {
     <div aria-label={props.label} className={list} role="group">
       {lines.map((text, index) => (
         <label className={line} key={index}>
-          <input
-            checked={!off.has(index)}
+          <TickBox
+            isTicked={!off.has(index)}
             disabled={props.isReadOnly || props.ticks.items === null}
-            onChange={(event) => {
-              props.onTick(index, event.target.checked);
+            onTick={(checked) => {
+              props.onTick(index, checked);
             }}
-            type="checkbox"
           />
           <span>{text}</span>
         </label>

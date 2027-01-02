@@ -56,14 +56,16 @@ const boxStyles = css({
   width: 'full',
 });
 
-export interface TickBoxProps extends Omit<
+export type TickBoxProps = Omit<
   ComponentProps<'input'>,
   'aria-label' | 'checked' | 'className' | 'onChange' | 'size' | 'style' | 'type'
-> {
-  readonly isTicked: boolean;
-  readonly label: string;
-  readonly onTick: (isTicked: boolean) => void;
-}
+> & {
+  // Omit when a surrounding label supplies the accessible name.
+  readonly label?: string;
+} & (
+    | { readonly isTicked: boolean; readonly onTick: (isTicked: boolean) => void }
+    | { readonly isTicked?: never; readonly onTick?: never }
+  );
 
 export function TickBox(props: TickBoxProps) {
   const { isTicked, label, onTick, ...inputProps } = props;
@@ -76,7 +78,7 @@ export function TickBox(props: TickBoxProps) {
         checked={isTicked}
         className={inputStyles}
         onChange={(event) => {
-          onTick(event.target.checked);
+          onTick?.(event.target.checked);
         }}
         type="checkbox"
       />

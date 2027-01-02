@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import userEvent from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
-import { render } from '../../system/test-utils/render.tsx';
+import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { OwnScreenPage } from './own-screen-page.tsx';
 import { ScreenFeedContext } from './screen-feed-context.ts';
 import { buildMockScene } from './test-utils/build-mock-scene.ts';
@@ -14,23 +14,27 @@ function setupTest() {
   return {
     stub,
     user: userEvent.setup(),
-    show: (state: ScreenState) => {
+    show: async (state: ScreenState) => {
       const screen = buildStubScreenFeed(state, { kind: 'refused', code: 'FAILED' });
 
-      return render(
+      const rendered = renderWithRouter(
         <ScreenFeedContext value={screen.feed}>
           <OwnScreenPage />
         </ScreenFeedContext>,
         { nixie: stub.nixie },
       );
+
+      await rendered.findByRole('link', { name: 'Full window' });
+
+      return rendered;
     },
   };
 }
 
-test('it draws what the screen of this browser shows', () => {
+test('it draws what the screen of this browser shows', async () => {
   const ctx = setupTest();
 
-  const rendered = ctx.show({
+  const rendered = await ctx.show({
     connection: 'open',
     scene: buildMockScene({ idle: [{ kind: 'markdown', text: '# Saturday' }] }),
   });
@@ -41,10 +45,10 @@ test('it draws what the screen of this browser shows', () => {
   }).toStrictEqual({ heading: 'Saturday', notes: 0 });
 });
 
-test('it keeps what the screen showed while the connection is away, and says that it connects', () => {
+test('it keeps what the screen showed while the connection is away, and says that it connects', async () => {
   const ctx = setupTest();
 
-  const rendered = ctx.show({
+  const rendered = await ctx.show({
     connection: 'connecting',
     scene: buildMockScene({ idle: [{ kind: 'markdown', text: '# Saturday' }] }),
   });
@@ -57,7 +61,8 @@ test('it keeps what the screen showed while the connection is away, and says tha
 
 test('it says that the screen of this browser is off, and switches it on', async () => {
   const ctx = setupTest();
-  const rendered = ctx.show({ connection: 'open', scene: buildMockScene({ isOn: false }) });
+
+  const rendered = await ctx.show({ connection: 'open', scene: buildMockScene({ isOn: false }) });
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Switch on screen' }));
 
@@ -72,10 +77,12 @@ test('it says that the screen of this browser is off, and switches it on', async
   });
 });
 
-test('it explains how to put something on a blank browser screen', () => {
+test('it explains how to put something on a blank browser screen', async () => {
   const ctx = setupTest();
-  const rendered = ctx.show({ connection: 'open', scene: buildMockScene() });
 
+  const rendered = await ctx.show({ connection: 'open', scene: buildMockScene() });
+
+  expect(rendered.getByRole('link', { name: 'Full window' })).toHaveAttribute('href', '/screen');
   expect(rendered.getByRole('heading')).toHaveTextContent('Nothing on this screen yet');
   expect(rendered.getByText(/Ask nixie/u)).toHaveTextContent('Hall tablet');
 });

@@ -8,6 +8,7 @@ import { readAgain } from '../../../system/act/read-again.ts';
 import { runOperation } from '../../../system/act/run-operation.ts';
 import { usePress } from '../../../system/act/use-press.ts';
 import { ConfirmationDialog } from '../../../system/design/confirmation-dialog/confirmation-dialog.tsx';
+import { EditButton } from '../../../system/design/edit-button/edit-button.tsx';
 import { Pressable } from '../../../system/design/pressable/pressable.tsx';
 import { TextField } from '../../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../../system/errors/describe-press-error.ts';
@@ -20,18 +21,6 @@ const heading = css({
   truncate: true,
   minWidth: '0',
   overflowWrap: 'anywhere',
-});
-
-const pencil = css({
-  display: 'grid',
-  placeItems: 'center',
-  cursor: 'pointer',
-  flexShrink: '0',
-  borderRadius: 'round',
-  color: 'text.muted',
-  width: '11',
-  height: '11',
-  _hover: { backgroundColor: 'bg.slip', color: 'text' },
 });
 
 interface ThreadTitleProps {
@@ -55,30 +44,13 @@ export function ThreadTitle(props: ThreadTitleProps): ReactNode {
       <h1 ref={props.headingRef} className={heading} title={props.thread.subject}>
         {props.thread.subject}
       </h1>
-      <button
+      <EditButton
         ref={button}
-        type="button"
-        className={pencil}
-        aria-label="Rename thread"
-        aria-haspopup="dialog"
-        title="Rename thread"
+        label="Rename thread"
         onClick={() => {
           setOpen(true);
         }}
-      >
-        <svg
-          aria-hidden="true"
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinejoin="round"
-        >
-          <path d="M4 16 16.5 3.5a2.83 2.83 0 0 1 4 4L8 20l-5 1zM14 6l4 4" />
-        </svg>
-      </button>
+      />
       {isOpen ? (
         <RenameThread
           thread={props.thread}

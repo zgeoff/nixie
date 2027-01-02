@@ -2,11 +2,21 @@ import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { TextAction } from '../design/text-action/text-action.tsx';
+import type { ScriptLanguage } from './run-script-formatter.ts';
 import { SourceCode } from './source-code.tsx';
 
 interface ScriptTextProps {
   readonly text: string;
+  readonly language?: ScriptLanguage;
+  readonly label?: string;
 }
+
+const titles = {
+  javascript: 'JavaScript',
+  css: 'CSS',
+  html: 'HTML',
+  json: 'JSON',
+} as const satisfies Record<ScriptLanguage, string>;
 
 const panel = css({
   minWidth: '0',
@@ -43,8 +53,15 @@ const source = css({
 // Show the recorded text immediately. A late import or a formatting error must never hide it.
 export function ScriptText(props: ScriptTextProps): ReactNode {
   const text = props.text;
+  const language = props.language ?? 'javascript';
   const block = useRef<HTMLPreElement>(null);
-  const [result, setResult] = useState<{ original: string; formatted: string } | null>(null);
+
+  const [result, setResult] = useState<{
+    original: string;
+    language: ScriptLanguage;
+    formatted: string;
+  } | null>(null);
+
   const [isOriginal, setOriginal] = useState(false);
 
   useEffect(() => {
@@ -62,10 +79,10 @@ export function ScriptText(props: ScriptTextProps): ReactNode {
         const width = block.current?.clientWidth ?? 0;
         const columns = width === 0 ? 80 : Math.max(24, Math.min(80, Math.floor((width - 24) / 9)));
 
-        const formatted = await formatter.runScriptFormatter(text, columns);
+        const formatted = await formatter.runScriptFormatter(text, columns, language);
 
         if (open && formatted !== text) {
-          setResult({ original: text, formatted });
+          setResult({ original: text, language, formatted });
         }
       } catch {
         // Invalid or partial scripts stay as recorded, as do scripts opened offline.
@@ -77,14 +94,15 @@ export function ScriptText(props: ScriptTextProps): ReactNode {
     return () => {
       open = false;
     };
-  }, [text]);
+  }, [language, text]);
 
-  const formatted = result?.original === text ? result.formatted : null;
+  const formatted =
+    result?.original === text && result.language === language ? result.formatted : null;
 
   return (
     <div className={panel}>
       <div className={toolbar}>
-        JavaScript
+        {titles[language]}
         {formatted === null ? null : (
           <TextAction
             size="quiet"
@@ -96,8 +114,8 @@ export function ScriptText(props: ScriptTextProps): ReactNode {
           </TextAction>
         )}
       </div>
-      <pre className={source} ref={block} tabIndex={0}>
-        <SourceCode language="javascript" text={isOriginal ? text : (formatted ?? text)} />
+      <pre aria-label={props.label} className={source} ref={block} tabIndex={0}>
+        <SourceCode language={language} text={isOriginal ? text : (formatted ?? text)} />
       </pre>
     </div>
   );

@@ -16,8 +16,8 @@ note to it, and a model can add a reflection.
 - linked-memories: "Link a memory" searches the memories by their words and links the one that the
   user picks. Each linked memory shows its short ID as a link to its page, its words and "Remove the
   link".
-- system: a moment belongs to the agent that kept it. Tick "System" on its page to let every agent
-  see it. Its row then says "System".
+- system: a moment belongs to the agent that kept it. Turn on "Share with all agents" on its page.
+  Its row then says "System".
 - whose: with two or more agents, each row names its agent. Pick in the combobox "Whose" to list
   every agent's moments, one agent's or the system ones. With one agent, the page shows neither the
   names nor the combobox.

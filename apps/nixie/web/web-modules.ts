@@ -9,6 +9,7 @@ import {
   buildAgentsModule,
   buildMomentsModule,
   buildNotebookModule,
+  buildVaultModule,
   buildWalletModule,
   callsModule,
   codeModule,
@@ -37,7 +38,6 @@ import {
   threadsModule,
   timeModule,
   triggersModule,
-  vaultModule,
   webPagesModule,
 } from '@heynixie/web/modules';
 
@@ -245,7 +245,7 @@ export const webModules: readonly WebModule<string>[] = [
   },
   { ...webPagesModule, area: 'Tinker', group: 'Connections' },
   { ...mailModule, area: 'Stuff', settingsGroup: 'Connections' },
-  { ...vaultModule, area: 'Tinker', group: 'Access' },
+  { ...buildVaultModule({ passkeysPage: '/passkeys' }), area: 'Tinker', group: 'Access' },
   { area: 'Tinker', group: 'Costs and health', ...buildWalletModule({ cardsPage: '/vault' }) },
   walletCards,
   { ...healthModule, area: 'Tinker', group: 'Costs and health' },

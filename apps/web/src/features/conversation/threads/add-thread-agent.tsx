@@ -9,6 +9,7 @@ import { runOperation } from '../../../system/act/run-operation.ts';
 import { usePress } from '../../../system/act/use-press.ts';
 import { Disclosure } from '../../../system/design/disclosure/disclosure.tsx';
 import { Pressable } from '../../../system/design/pressable/pressable.tsx';
+import { TickBox } from '../../../system/design/tick-box/tick-box.tsx';
 import { describePressError } from '../../../system/errors/describe-press-error.ts';
 import type { ThreadAgent } from '../../../system/modules/types.ts';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
@@ -150,12 +151,9 @@ export function AddThreadAgent(props: AddThreadAgentProps): ReactNode {
 
                   return (
                     <label className={pageStyles.check} key={message.messageID}>
-                      <input
-                        checked={shared.has(message.messageID)}
-                        type="checkbox"
-                        onChange={(event) => {
-                          const checked = event.currentTarget.checked;
-
+                      <TickBox
+                        isTicked={shared.has(message.messageID)}
+                        onTick={(checked) => {
                           setShared((current) => {
                             const next = new Set(current);
 

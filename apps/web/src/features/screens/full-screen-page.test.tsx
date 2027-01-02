@@ -1,6 +1,12 @@
 import { expect, jest, onTestFinished, test } from 'bun:test';
 import type { ScreenMessage } from '@heynixie/screen-page';
 import { ORPCError } from '@orpc/client';
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+} from '@tanstack/react-router';
 import { act, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import invariant from 'tiny-invariant';
@@ -9,6 +15,7 @@ import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { buildStubSockets } from '../../system/test-utils/build-stub-sockets.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { FullScreenPage } from './full-screen-page.tsx';
+import { screensModule } from './screens-module.tsx';
 import { ScreensProvider } from './screens-provider.tsx';
 import { buildMockScene } from './test-utils/build-mock-scene.ts';
 
@@ -177,4 +184,35 @@ test('it warns that the wall is showing the last scene when disconnected', () =>
 
   expect(shown.rendered.getByRole('status')).toHaveTextContent('Connecting to nixie…');
   expect(shown.rendered.getByRole('heading')).toHaveTextContent('Low tide');
+});
+
+test('it closes a full window onto this browser’s screen', async () => {
+  const ctx = setupTest();
+  const root = createRootRoute();
+
+  const router = createRouter({
+    history: createMemoryHistory({ initialEntries: ['/screen'] }),
+    routeTree: root.addChildren(screensModule.routes?.(root) ?? []),
+  });
+
+  const sockets = buildStubSockets<'screens.view'>();
+
+  const page = render(
+    <SignOutContext value={async () => {}}>
+      <ScreensProvider onSignedOut={() => {}}>
+        <RouterProvider router={router} />
+      </ScreensProvider>
+    </SignOutContext>,
+    { nixie: { ...ctx.stub.nixie, openSocket: sockets.openSocket } },
+  );
+
+  const close = await page.findByRole('button', { name: 'Close' });
+
+  await ctx.user.click(close);
+
+  await waitFor(() => {
+    expect(router.state.location.pathname).toBe('/my-screen');
+  });
+
+  expect(page.getByRole('link', { name: 'Full window' })).toHaveAttribute('href', '/screen');
 });

@@ -46,48 +46,53 @@ function setupTest() {
   };
 }
 
-test('it keeps Close when a bulk forget removes the open item', async () => {
+test('it shows only actions for the open item and keeps Close when another browser forgets it', async () => {
+  const ctx = setupTest();
   const user = userEvent.setup();
   const onSearch = mock<(search: MemorySearch) => void>();
 
-  const stub = buildStubNixie({
-    'kernel.actors': [],
-    'memory.list': { inventory: 'a'.repeat(64), items: [], total: 1, after: null },
-    'memory.recall': {
-      kind: 'recalled',
-      items: [buildMockMemoryItem()],
-      missing: [],
-      after: null,
-    },
-    'memory.forget': {
-      kind: 'forgotten',
-      itemIDs: ['item-1'],
-      left: {
-        inventory: { active: 'b'.repeat(64), retired: 'c'.repeat(64) },
-        items: 0,
-        startedAtMs: 5,
-      },
-    },
+  ctx.stub.updateValue('kernel.actors', []);
+  ctx.stub.updateValue('memory.list', { items: [], total: 0, after: null });
+
+  ctx.stub.updateValue('memory.recall', {
+    kind: 'recalled',
+    items: [buildMockMemoryItem()],
+    missing: [],
+    after: null,
   });
 
   const rendered = renderWithRouter(
-    <MemoryPage onSearch={onSearch} search={{ view: 'retired', item: 'item-1' }} />,
-    { nixie: stub.nixie },
+    <LiveProvider onRefused={() => {}}>
+      <MemoryPage onSearch={onSearch} search={{ view: 'retired', item: 'item-1' }} />
+    </LiveProvider>,
+    { nixie: ctx.nixie, modules: [memoryModule] },
   );
 
   await rendered.findByDisplayValue('Waters the ferns on Mondays');
-  await user.click(rendered.getByRole('button', { name: 'All of memory' }));
-  await user.click(rendered.getByRole('button', { name: 'Forget everything' }));
-  await rendered.findByText(/^Forget everything in memory\?/u);
-  await user.click(rendered.getByRole('button', { name: 'Forget everything for good' }));
-  await rendered.findByText('nixie forgot 1 item.');
-  await user.click(rendered.getByRole('button', { name: 'Close memory actions' }));
+
+  expect(rendered.getByRole('button', { name: 'Memory actions' })).toBeVisible();
+  expect(rendered.queryByRole('button', { name: 'All of memory' })).toBeNull();
+
+  ctx.stub.updateValue('memory.recall', {
+    kind: 'recalled',
+    items: [],
+    missing: ['item-1'],
+    after: null,
+  });
+
+  ctx.pushErasedEvent('item-1');
+
+  await waitFor(() => {
+    act(() => {
+      ctx.timer.advance(burstQuietMs);
+    });
+
+    expect(rendered.queryByDisplayValue('Waters the ferns on Mondays')).toBeNull();
+  });
+
   await user.click(rendered.getByRole('button', { name: 'Close' }));
 
-  expect({
-    words: rendered.queryByDisplayValue('Waters the ferns on Mondays'),
-    searches: onSearch.mock.calls,
-  }).toStrictEqual({ words: null, searches: [[{ view: 'retired' }]] });
+  expect(onSearch.mock.calls).toStrictEqual([[{ view: 'retired' }]]);
 });
 
 test('it opens with what is new this week, and the topics', async () => {
@@ -1565,7 +1570,7 @@ test('it makes an opened system item agent level again', async () => {
     { nixie: ctx.nixie },
   );
 
-  const box = await rendered.findByRole('checkbox', { name: 'System' });
+  const box = await rendered.findByRole('switch', { name: 'Share with all agents' });
 
   await user.click(box);
 

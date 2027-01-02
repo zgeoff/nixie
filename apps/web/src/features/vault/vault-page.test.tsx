@@ -89,6 +89,60 @@ function setupTest() {
   };
 }
 
+test('it keeps both drafts while switching item types and drops both on close', async () => {
+  const ctx = setupTest();
+  const page = ctx.show();
+
+  const open = await page.findByRole('button', { name: 'Add an item' });
+
+  await userEvent.click(open);
+
+  const dialog = within(page.getByRole('dialog', { name: 'Add an item' }));
+
+  await userEvent.type(dialog.getByLabelText('Label'), 'Orchard');
+  await userEvent.click(dialog.getByRole('button', { name: 'Card' }));
+  await userEvent.type(dialog.getByLabelText('Card label'), 'Garden');
+  await userEvent.click(dialog.getByRole('button', { name: 'Account' }));
+
+  expect(dialog.getByLabelText('Label')).toHaveValue('Orchard');
+
+  await userEvent.keyboard('{Escape}');
+
+  expect(open).toHaveFocus();
+
+  await userEvent.click(open);
+
+  expect(page.getByLabelText('Label')).toHaveValue('');
+
+  await userEvent.click(page.getByRole('button', { name: 'Card' }));
+
+  expect(page.getByLabelText('Card label')).toHaveValue('');
+});
+
+test.each([
+  ['#vault-add-heading', 'Add an entry'],
+  ['#vault-add-card-heading', 'Add a card'],
+])('it opens the right form for %s', async (hash, form) => {
+  const ctx = setupTest();
+  const previous = globalThis.location.hash;
+
+  globalThis.location.hash = hash;
+
+  onTestFinished(() => {
+    globalThis.location.hash = previous;
+  });
+
+  const page = ctx.show();
+
+  await page.findByRole('form', { name: form });
+
+  expect(page.getByRole('dialog', { name: 'Add an item' })).toBeVisible();
+
+  await userEvent.click(page.getByRole('button', { name: 'Close' }));
+
+  expect(globalThis.location.hash).toBe('');
+});
+
 test('it links to the entries and each available section with focusable headings', async () => {
   const ctx = setupTest();
   const rendered = ctx.show();
@@ -112,22 +166,20 @@ test('it links to the entries and each available section with focusable headings
     ['Entries', '#vault-entries-heading', 'vault-entries-heading', '-1'],
     ['Groups', '#vault-groups-heading', 'vault-groups-heading', '-1'],
     ['Locked secrets', '#locked-secrets-heading', 'locked-secrets-heading', '-1'],
-    ['Add an entry', '#vault-add-heading', 'vault-add-heading', '-1'],
-    ['Add a card', '#vault-add-card-heading', 'vault-add-card-heading', '-1'],
   ]);
 });
 
-test('it returns focus to Forget after keeping an entry', async () => {
+test('it returns focus to the entry menu after keeping an entry', async () => {
   const ctx = setupTest();
   const user = userEvent.setup();
 
   const shown = await ctx.showEntries(ctx.buildEntry());
 
-  await user.click(shown.rows.getByRole('button', { name: 'Edit Tide shop' }));
-  await user.click(shown.rows.getByRole('button', { name: 'Forget' }));
+  await user.click(shown.rows.getByRole('button', { name: 'Actions for Tide shop' }));
+  await user.click(shown.rows.getByRole('menuitem', { name: 'Forget' }));
   await user.click(shown.rows.getByRole('button', { name: 'Keep' }));
 
-  expect(shown.rows.getByRole('button', { name: 'Forget' })).toHaveFocus();
+  expect(shown.rows.getByRole('button', { name: 'Actions for Tide shop' })).toHaveFocus();
 });
 
 test('it focuses the linked section when the vault finishes loading', async () => {
@@ -226,7 +278,7 @@ test('it hides a revealed value when the entry leaves the results and stays hidd
   expect(shown.rendered.container).not.toHaveTextContent('clay-lantern');
 });
 
-test('it keeps an unfinished edit when you clear a search with no matches', async () => {
+test('it keeps an unfinished edit as the filtered row changes', async () => {
   const ctx = setupTest();
   const user = userEvent.setup();
 
@@ -241,14 +293,38 @@ test('it keeps an unfinished edit when you clear a search with no matches', asyn
   expect(shown.rendered.getByRole('searchbox')).toHaveFocus();
 });
 
+test('it cancels an entry edit without moving the list or keeping a discarded draft', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  const shown = await ctx.showEntries(ctx.buildEntry());
+
+  const edit = shown.rows.getByRole('button', { name: 'Edit Tide shop' });
+
+  await user.click(edit);
+
+  const dialog = shown.rows.getByRole('dialog', { name: 'Edit Tide shop' });
+
+  await user.selectOptions(within(dialog).getByLabelText('Group'), 'market');
+  await user.keyboard('{Escape}');
+
+  expect(shown.rows.queryByRole('dialog')).toBeNull();
+  expect(edit).toHaveFocus();
+
+  await user.click(edit);
+
+  expect(shown.rows.getByLabelText('Group')).toHaveValue('group-1');
+  expect(ctx.listCalls('vault.edit')).toStrictEqual([]);
+});
+
 test('it keeps edit controls and forgetting out of the way until you edit an entry', async () => {
   const ctx = setupTest();
 
   const shown = await ctx.showEntries(ctx.buildEntry());
 
   expect(shown.rows.getByRole('button', { name: 'Edit Tide shop' })).toHaveAttribute(
-    'aria-expanded',
-    'false',
+    'aria-haspopup',
+    'dialog',
   );
 
   expect(shown.rows.queryByRole('form')).toBeNull();
@@ -306,7 +382,7 @@ test('it loads the entries on a press when they did not load', async () => {
 
   ctx.stub.updateValue('vault.read-entries', { ...ctx.vault, entries: [ctx.buildEntry()] });
 
-  await userEvent.click(within(alert).getByRole('button', { name: 'Load it again' }));
+  await userEvent.click(rendered.getByRole('button', { name: 'Load it again' }));
   await rendered.findByRole('listitem', { name: 'Tide shop' });
 
   expect(alert).not.toBeInTheDocument();
@@ -710,8 +786,8 @@ test('it forgets an entry only once you confirm', async () => {
 
   const shown = await ctx.showEntries(ctx.buildEntry());
 
-  await userEvent.click(shown.rows.getByRole('button', { name: 'Edit Tide shop' }));
-  await userEvent.click(shown.rows.getByRole('button', { name: 'Forget' }));
+  await userEvent.click(shown.rows.getByRole('button', { name: 'Actions for Tide shop' }));
+  await userEvent.click(shown.rows.getByRole('menuitem', { name: 'Forget' }));
 
   const confirm = await shown.rows.findByRole('button', { name: 'Forget for good' });
 
@@ -756,8 +832,8 @@ test.each([
 
   const shown = await ctx.showEntries(ctx.buildEntry({ kind: row.kind }));
 
-  await userEvent.click(shown.rows.getByRole('button', { name: 'Edit Tide shop' }));
-  await userEvent.click(shown.rows.getByRole('button', { name: 'Forget' }));
+  await userEvent.click(shown.rows.getByRole('button', { name: 'Actions for Tide shop' }));
+  await userEvent.click(shown.rows.getByRole('menuitem', { name: 'Forget' }));
 
   expect(shown.rows.getByRole('group', { name: 'Forget this entry' })).toHaveTextContent(
     row.question,
@@ -798,6 +874,14 @@ test.each([
     modules: [vaultModule],
   });
 
+  const open = await rendered.findByRole('button', { name: 'Add an item' });
+
+  await userEvent.click(open);
+
+  if (row.form === 'Add a card') {
+    await userEvent.click(rendered.getByRole('button', { name: 'Card' }));
+  }
+
   const form = await rendered.findByRole('form', { name: row.form });
 
   const fields = within(form);
@@ -832,6 +916,10 @@ test('it adds an account with the origin of its site, and empties the form', asy
   ctx.stub.updateValue('vault.add', { entryID: 'entry-1' });
 
   const rendered = ctx.show();
+
+  const open = await rendered.findByRole('button', { name: 'Add an item' });
+
+  await userEvent.click(open);
 
   const form = await rendered.findByRole('form', { name: 'Add an entry' });
 
@@ -873,6 +961,10 @@ test('it warns about a password that is too short to keep out of what nixie writ
 
   const rendered = ctx.show();
 
+  const open = await rendered.findByRole('button', { name: 'Add an item' });
+
+  await userEvent.click(open);
+
   const form = await rendered.findByRole('form', { name: 'Add an entry' });
 
   const fields = within(form);
@@ -896,6 +988,10 @@ test('it keeps what you typed when nixie refuses the entry, and says why', async
   });
 
   const rendered = ctx.show();
+
+  const open = await rendered.findByRole('button', { name: 'Add an item' });
+
+  await userEvent.click(open);
 
   const form = await rendered.findByRole('form', { name: 'Add an entry' });
 
@@ -923,6 +1019,11 @@ test('it adds a card', async () => {
   ctx.stub.updateValue('vault.add', { entryID: 'entry-1' });
 
   const rendered = ctx.show();
+
+  const open = await rendered.findByRole('button', { name: 'Add an item' });
+
+  await userEvent.click(open);
+  await userEvent.click(rendered.getByRole('button', { name: 'Card' }));
 
   const form = await rendered.findByRole('form', { name: 'Add a card' });
 
@@ -953,6 +1054,9 @@ test('it offers no card form while nixie takes no cards', async () => {
 
   const rendered = ctx.show();
 
+  const open = await rendered.findByRole('button', { name: 'Add an item' });
+
+  await userEvent.click(open);
   await rendered.findByRole('form', { name: 'Add an entry' });
 
   expect(rendered.queryByRole('form', { name: 'Add a card' })).toBeNull();
@@ -988,7 +1092,8 @@ test('it lists a card with no buttons while nixie takes no cards, and leaves a p
   expect({
     card: card.textContent,
     cardButtons: within(card).queryAllByRole('button').length,
-    passwordForget: within(password).queryByRole('button', { name: 'Forget' }) !== null,
+    passwordForget:
+      within(password).queryByRole('button', { name: 'Actions for Tide shop' }) !== null,
   }).toStrictEqual({
     card: 'Garden cardGroup default · Card · marlow',
     cardButtons: 0,
@@ -1009,7 +1114,7 @@ test('it counts the entries of each group, and removes no default group', async 
     .getAllByRole('listitem')
     .map((row) => row.textContent);
 
-  expect(groups).toStrictEqual(['defaultDefault · 2 entries', 'market1 entryMake defaultRemove']);
+  expect(groups).toStrictEqual(['defaultDefault · 2 entries', 'market1 entry']);
 });
 
 test.each([true, false])(
@@ -1021,8 +1126,10 @@ test.each([true, false])(
 
     const group = within(shown.rendered.getByRole('listitem', { name: 'market' }));
 
-    expect(group.getByRole('button', { name: 'Remove' })).toBeDisabled();
-    expect(group.getByRole('button', { name: 'Make default' })).toBeEnabled();
+    await userEvent.click(group.getByRole('button', { name: 'Actions for market' }));
+
+    expect(group.getByRole('menuitem', { name: 'Remove' })).toBeDisabled();
+    expect(group.getByRole('menuitem', { name: 'Make default' })).toBeEnabled();
     expect(shown.rendered.getByText(/Forgotten entries still count/u)).toBeVisible();
   },
 );
@@ -1037,10 +1144,18 @@ test('it shows how to name a group and which group receives new entries', async 
 
   const rendered = ctx.show();
 
+  const addGroup = await rendered.findByRole('button', { name: 'Add a group' });
+
+  await userEvent.click(addGroup);
+
   const field = await rendered.findByLabelText('Name of the new group');
 
   expect(field).toHaveAccessibleDescription('Use 1 to 32 lowercase letters, digits or hyphens.');
-  expect(rendered.getAllByRole('option', { name: 'Default (market)' })).toHaveLength(2);
+
+  await userEvent.click(rendered.getByRole('button', { name: 'Cancel' }));
+  await userEvent.click(rendered.getByRole('button', { name: 'Add an item' }));
+
+  expect(rendered.getByRole('option', { name: 'Default (market)' })).toBeVisible();
 });
 
 test('it adds a group, makes one the default and removes one', async () => {
@@ -1051,6 +1166,10 @@ test('it adds a group, makes one the default and removes one', async () => {
   ctx.stub.updateValue('vault.remove-group', {});
 
   const rendered = ctx.show();
+
+  const addGroup = await rendered.findByRole('button', { name: 'Add a group' });
+
+  await userEvent.click(addGroup);
 
   const name = await rendered.findByLabelText('Name of the new group');
 
@@ -1067,7 +1186,7 @@ test('it adds a group, makes one the default and removes one', async () => {
 
   const added = await groups.findByRole('listitem', { name: 'attic' });
 
-  expect(name).toHaveValue('');
+  expect(name).not.toBeInTheDocument();
 
   const updated = ctx.vault.groups.map((group) => ({
     ...group,
@@ -1078,14 +1197,17 @@ test('it adds a group, makes one the default and removes one', async () => {
 
   const market = within(groups.getByRole('listitem', { name: 'market' }));
 
-  await userEvent.click(market.getByRole('button', { name: 'Make default' }));
+  await userEvent.click(market.getByRole('button', { name: 'Actions for market' }));
+  await userEvent.click(market.getByRole('menuitem', { name: 'Make default' }));
   await market.findByText('Default · 0 entries');
 
-  expect(market.queryByRole('button', { name: 'Remove' })).toBeNull();
+  expect(market.queryByRole('button', { name: 'Actions for market' })).toBeNull();
 
   ctx.stub.updateValue('vault.read-entries', { ...ctx.vault, groups: updated });
 
-  await userEvent.click(within(added).getByRole('button', { name: 'Remove' }));
+  await userEvent.click(within(added).getByRole('button', { name: 'Actions for attic' }));
+  await userEvent.click(within(added).getByRole('menuitem', { name: 'Remove' }));
+  await userEvent.click(rendered.getByRole('button', { name: 'Remove group' }));
 
   await waitFor(() => {
     expect(groups.queryByRole('listitem', { name: 'attic' })).toBeNull();
@@ -1100,6 +1222,25 @@ test('it adds a group, makes one the default and removes one', async () => {
     made: [{ groupID: 'group-2' }],
     removed: [{ groupID: 'group-3' }],
   });
+});
+
+test('it keeps a group and returns to its menu when you cancel removal', async () => {
+  const ctx = setupTest();
+  const page = ctx.show();
+
+  const menu = await page.findByRole('button', { name: 'Actions for market' });
+
+  await userEvent.click(menu);
+  await userEvent.click(page.getByRole('menuitem', { name: 'Remove' }));
+
+  const dialog = page.getByRole('dialog', { name: 'Remove this group?' });
+
+  expect(within(dialog).getByRole('button', { name: 'Keep' })).toHaveFocus();
+
+  await userEvent.keyboard('{Escape}');
+
+  expect(menu).toHaveFocus();
+  expect(ctx.listCalls('vault.remove-group')).toStrictEqual([]);
 });
 
 test('it keeps a group and says why nixie refused to remove it', async () => {
@@ -1119,7 +1260,9 @@ test('it keeps a group and says why nixie refused to remove it', async () => {
     entries: [ctx.buildEntry({ groupID: 'group-2' })],
   });
 
-  await userEvent.click(shown.rendered.getByRole('button', { name: 'Remove' }));
+  await userEvent.click(shown.rendered.getByRole('button', { name: 'Actions for market' }));
+  await userEvent.click(shown.rendered.getByRole('menuitem', { name: 'Remove' }));
+  await userEvent.click(shown.rendered.getByRole('button', { name: 'Remove group' }));
 
   const alert = await shown.rendered.findByRole('alert');
 
@@ -1129,13 +1272,17 @@ test('it keeps a group and says why nixie refused to remove it', async () => {
 
   await within(market).findByText('1 entry');
 
-  expect(within(market).getByRole('button', { name: 'Remove' })).toBeDisabled();
+  expect(shown.rendered.getByRole('button', { name: 'Remove group' })).toBeDisabled();
 });
 
 test('it keeps the entry you were typing when it can no longer read the vault', async () => {
   const ctx = setupTest();
   const user = userEvent.setup();
   const rendered = ctx.show();
+
+  const open = await rendered.findByRole('button', { name: 'Add an item' });
+
+  await userEvent.click(open);
 
   const form = await rendered.findByRole('form', { name: 'Add an entry' });
 
@@ -1173,3 +1320,50 @@ test('it keeps the new password you typed on an entry when it can no longer read
 
   expect(shown.rendered.queryByDisplayValue('pear-tree-gate')).toBeInTheDocument();
 });
+
+test.each([false, true])(
+  'it clears a reveal if another browser locks the same entry while waiting is %p',
+  async (isWaiting) => {
+    const ctx = setupTest();
+    const user = userEvent.setup();
+
+    ctx.stub.updateValue('secrets.reveal', { value: 'discarded example' });
+
+    const shown = await ctx.showEntries(ctx.buildEntry());
+
+    const gate = isWaiting ? ctx.stub.hold('secrets.reveal') : null;
+
+    try {
+      const reveal = shown.rows.getByRole('button', { name: 'Reveal password' });
+
+      await user.click(reveal);
+
+      if (isWaiting) {
+        await waitFor(() => {
+          expect(ctx.listCalls('secrets.reveal')).toHaveLength(1);
+        });
+      } else {
+        await shown.rows.findByLabelText('Password');
+      }
+
+      ctx.stub.updateValue('vault.read-entries', {
+        ...ctx.vault,
+        entries: [ctx.buildEntry({ isLocked: true })],
+      });
+
+      globalThis.dispatchEvent(new Event('visibilitychange'));
+
+      await shown.rows.findByRole('button', { name: 'Unlock' });
+    } finally {
+      gate?.resolve();
+    }
+
+    const button = await shown.rows.findByRole('button', { name: 'Reveal password' });
+
+    await waitFor(() => {
+      expect(button).toBeEnabled();
+    });
+
+    expect(shown.rendered.container).not.toHaveTextContent('discarded example');
+  },
+);

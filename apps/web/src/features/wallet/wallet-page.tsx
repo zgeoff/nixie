@@ -22,10 +22,6 @@ export function WalletPage(props: WalletModuleOptions): ReactNode {
           Vault
         </Link>
       </header>
-      <p className={pageStyles.muted}>
-        nixie can use unlocked cards when your rules allow it. Add or lock cards in the Vault. Set
-        spending limits with your bank.
-      </p>
       <SlippedCard variant="panel">
         <section
           aria-labelledby="wallet-spending"

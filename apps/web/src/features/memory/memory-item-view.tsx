@@ -9,7 +9,7 @@ import { usePress } from '../../system/act/use-press.ts';
 import { ActionMenu } from '../../system/design/action-menu/action-menu.tsx';
 import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { VersionLayout } from '../../system/design/version-layout/version-layout.tsx';
+import { VersionLabel, VersionLayout } from '../../system/design/version-layout/version-layout.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
@@ -153,38 +153,44 @@ function MemoryItemBody(props: MemoryItemBodyProps): ReactNode {
       history={<MemoryHistory item={item} version={version} onVersion={choose} />}
       older={
         older === undefined ? null : (
-          <Pressable
-            kind="plain"
-            size="small"
-            label="Older"
+          <button
+            type="button"
+            aria-label="Older"
+            title="Older"
             onClick={() => {
               choose(older.version);
             }}
-          />
+          >
+            <VersionLabel label="Older" />
+          </button>
         )
       }
       newer={
         newer === undefined ? null : (
-          <Pressable
-            kind="plain"
-            size="small"
-            label="Newer"
+          <button
+            type="button"
+            aria-label="Newer"
+            title="Newer"
             onClick={() => {
               choose(newer.version);
             }}
-          />
+          >
+            <VersionLabel label="Newer" />
+          </button>
         )
       }
       current={
         chosen === null ? null : (
-          <Pressable
-            kind="plain"
-            size="small"
-            label="Latest version"
+          <button
+            type="button"
+            aria-label="Latest version"
+            title="Latest version"
             onClick={() => {
               setChosen(null);
             }}
-          />
+          >
+            <VersionLabel label="Latest version" />
+          </button>
         )
       }
     >

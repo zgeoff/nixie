@@ -35,7 +35,6 @@ export function AddCardForm(props: AddCardFormProps): ReactNode {
     >
       <TextField
         label="Card label"
-        hint="Choose a name you’ll recognise without the card number."
         placeholder="Everyday card"
         autoComplete="off"
         name="label"
@@ -49,13 +48,7 @@ export function AddCardForm(props: AddCardFormProps): ReactNode {
         required
         type="password"
       />
-      <TextField
-        label="Expiry, such as 12/30"
-        placeholder="MM/YY"
-        autoComplete="off"
-        name="expiry"
-        required
-      />
+      <TextField label="Expiry" placeholder="MM/YY" autoComplete="off" name="expiry" required />
       <TextField
         label="Security code"
         autoComplete="off"
@@ -66,8 +59,7 @@ export function AddCardForm(props: AddCardFormProps): ReactNode {
       />
       <GroupField groups={props.groups} label="Card group" />
       <p className={pageStyles.muted}>
-        Set a spending limit on the card at your bank. nixie pays with the card whenever your rules
-        allow it.
+        Your rules decide when nixie can use this card without asking.
       </p>
       <div>
         <Pressable

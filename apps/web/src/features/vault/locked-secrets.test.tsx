@@ -4,6 +4,7 @@ import { waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { PromptEnd } from '../../system/passkeys/types.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { render } from '../../system/test-utils/render.tsx';
 import { pickField } from '../../system/utils/pick-field.ts';
 import { LockedSecrets } from './locked-secrets.tsx';
@@ -40,6 +41,11 @@ function setupTest() {
     sheets,
     requests,
     show: () => render(<LockedSecrets />, { nixie }),
+    withPage: () =>
+      renderWithRouter(<LockedSecrets passkeysPage="/security" />, {
+        nixie,
+        modules: [{ name: 'access', nav: [{ label: 'Passkeys', to: '/security' }] }],
+      }),
     buildPasskey: (passkeyID: string, label: string): ListedPasskey => ({
       passkeyID,
       label,
@@ -61,6 +67,49 @@ function setupTest() {
     }),
   };
 }
+
+test('it directs ordinary registration to Passkeys when installed', async () => {
+  const ctx = setupTest();
+  const page = ctx.withPage();
+
+  const link = await page.findByRole('link', { name: 'Manage passkeys' });
+
+  expect(link).toHaveAttribute('href', '/security');
+  expect(page.queryByRole('button', { name: 'Add a passkey' })).toBeNull();
+
+  await userEvent.setup().click(link);
+
+  await waitFor(() => {
+    expect(page.router.state.location.pathname).toBe('/security');
+  });
+});
+
+test('it keeps standalone registration if the configured page is unavailable', async () => {
+  const ctx = setupTest();
+  const page = render(<LockedSecrets passkeysPage="/security" />, { nixie: ctx.stub.nixie });
+
+  await page.findByRole('button', { name: 'Add a passkey' });
+
+  expect(page.queryByRole('link', { name: 'Manage passkeys' })).toBeNull();
+});
+
+test('it keeps registration with lock access beside the ordinary passkeys link', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('devices.list-passkeys', [ctx.buildPasskey('passkey-1', 'Porch tablet')]);
+
+  ctx.stub.updateValue('vault.read-lock', {
+    lock: ctx.buildView(['passkey-1']),
+    isSetUp: true,
+    locked: 2,
+  });
+
+  const page = ctx.withPage();
+
+  await page.findByRole('link', { name: 'Manage passkeys' });
+
+  expect(page.getByRole('button', { name: 'Add a passkey for Vault' })).toBeEnabled();
+});
 
 test('it asks you to add a passkey first when you have none, and opens the page that adds one', async () => {
   const ctx = setupTest();

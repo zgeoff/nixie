@@ -82,7 +82,23 @@ export function MomentPage(props: MomentPageProps): ReactNode {
     <main className={cx(pageStyles.page, css({ lg: { maxWidth: '76rem' } }))}>
       <div className={pageStyles.rowHeader}>
         <BackLink search to="/moments" label="Moments" />
-        {moment === undefined ? null : forget}
+        {moment === undefined ? null : (
+          <div className={pageStyles.actions}>
+            {' '}
+            <div className={css({ lg: { display: 'none' } })}>
+              <Pressable
+                label="Notes & links"
+                kind="plain"
+                size="small"
+                onClick={() => {
+                  details.current?.focus();
+                  details.current?.scrollIntoView({ block: 'start' });
+                }}
+              />
+            </div>
+            {forget}
+          </div>
+        )}
       </div>
       {read.isPending ? <p className={pageStyles.muted}>Loading the moment…</p> : null}
       {read.isError ? (
@@ -120,23 +136,9 @@ export function MomentPage(props: MomentPageProps): ReactNode {
             })}
           >
             <section aria-label="The conversation" className={pageStyles.stack}>
-              <div className={pageStyles.rowHeader}>
-                <h2 className={pageStyles.subheading}>The conversation</h2>
-                <div className={pageStyles.actions}>
-                  <MomentOrigin moment={moment} />
-                  <MomentEdges moment={moment} />
-                  <div className={css({ lg: { display: 'none' } })}>
-                    <Pressable
-                      label="Notes & links"
-                      kind="plain"
-                      size="small"
-                      onClick={() => {
-                        details.current?.focus();
-                        details.current?.scrollIntoView({ block: 'start' });
-                      }}
-                    />
-                  </div>
-                </div>
+              <div className={pageStyles.actions}>
+                <MomentOrigin moment={moment} />
+                <MomentEdges moment={moment} />
               </div>
               <MomentEntries
                 entries={pages.flatMap((page) => page.entries)}
@@ -185,17 +187,7 @@ export function MomentPage(props: MomentPageProps): ReactNode {
                 moment={moment}
                 reflections={pages.flatMap((page) => page.reflections)}
               />
-              <div
-                className={css({
-                  display: 'flex',
-                  gap: '3',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
-                })}
-              >
-                <MomentSystemSwitch moment={moment} />
-                <span className={pageStyles.muted}>Every agent can see a system moment.</span>
-              </div>
+              <MomentSystemSwitch moment={moment} />
             </aside>
           </div>
         </article>
@@ -228,7 +220,7 @@ function MomentOrigin(props: MomentPartProps): ReactNode {
 
   return origin === null ? null : (
     <Link className={pageStyles.sectionLink} to={origin.to}>
-      {origin.label}
+      {origin.to === '/' ? 'View in Yap' : `View in Yap · ${origin.label}`}
     </Link>
   );
 }

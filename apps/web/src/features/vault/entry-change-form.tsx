@@ -6,6 +6,7 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import type { OpenPress } from '../../system/act/open-presses.ts';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
@@ -17,6 +18,7 @@ export interface EntryChangeFormProps {
   readonly entry: VaultEntry;
   readonly groups: readonly VaultGroup[];
   readonly onChanged: () => void;
+  readonly onClose: () => void;
 }
 
 // Moves an entry to another group, and replaces its password. The label, the username and the sites
@@ -66,65 +68,73 @@ export function EntryChangeForm(props: EntryChangeFormProps): ReactNode {
   });
 
   return (
-    <form
-      onChange={() => {
-        presses.clear();
-      }}
-      aria-label={`Change ${entry.label ?? entry.entryID}`}
-      className={css({
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: '12px',
-        alignItems: 'flex-end',
-        '& > label, & > [data-field]': { flex: '1 1 12rem' },
-        '& button': { alignSelf: 'flex-end' },
-        '& p': { flexBasis: 'full' },
-      })}
-      onSubmit={(event) => {
-        event.preventDefault();
-        save.mutate();
-      }}
+    <ConfirmationDialog
+      heading={`Edit ${entry.label ?? 'entry'}`}
+      onDismiss={save.isPending ? null : props.onClose}
     >
-      <p className={pageStyles.muted}>
-        {entry.kind === 'card'
-          ? 'You can move this card to another group.'
-          : 'Leave the new password blank to keep the current one. Changing it here only updates the vault.'}
-      </p>
-      <label className={pageStyles.field}>
-        Group{' '}
-        <select
-          className={pageStyles.select}
-          onChange={(event) => {
-            setChosen(event.target.value);
-          }}
-          value={groupID}
-        >
-          {props.groups.map((group) => (
-            <option key={group.groupID} value={group.groupID}>
-              {group.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      {entry.kind === 'card' ? null : (
-        <TextField
-          label="New password"
-          autoComplete="new-password"
-          ref={passwordInput}
-          type="password"
-        />
-      )}
-      <Pressable
-        kind="sky"
-        size="medium"
-        label="Save changes"
-        disabled={save.isPending}
-        type="submit"
-      />
-      <PasskeyWait press={press} />
-      {save.isError ? (
-        <p role="alert">{describePressError('Nothing changed.', save.error)}</p>
-      ) : null}
-    </form>
+      <form
+        onChange={() => {
+          presses.clear();
+        }}
+        aria-label={`Change ${entry.label ?? entry.entryID}`}
+        className={css({
+          display: 'grid',
+          gridTemplateColumns: 'minmax(0,1fr)',
+          gap: '3',
+        })}
+        onSubmit={(event) => {
+          event.preventDefault();
+          save.mutate();
+        }}
+      >
+        <label className={pageStyles.field}>
+          Group{' '}
+          <select
+            className={pageStyles.select}
+            onChange={(event) => {
+              setChosen(event.target.value);
+            }}
+            value={groupID}
+          >
+            {props.groups.map((group) => (
+              <option key={group.groupID} value={group.groupID}>
+                {group.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {entry.kind === 'card' ? null : (
+          <TextField
+            label="New password"
+            placeholder="Keep current password"
+            hint="Only the saved copy changes."
+            autoComplete="new-password"
+            ref={passwordInput}
+            type="password"
+          />
+        )}
+        <div className={pageStyles.actions}>
+          <Pressable
+            kind="sky"
+            size="medium"
+            label="Save changes"
+            disabled={save.isPending}
+            type="submit"
+          />
+          <Pressable
+            type="button"
+            kind="plain"
+            size="medium"
+            label="Cancel"
+            disabled={save.isPending}
+            onClick={props.onClose}
+          />
+        </div>
+        <PasskeyWait press={press} />
+        {save.isError ? (
+          <p role="alert">{describePressError('Nothing changed.', save.error)}</p>
+        ) : null}
+      </form>
+    </ConfirmationDialog>
   );
 }

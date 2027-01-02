@@ -235,12 +235,11 @@ export function OwnModelForm(props: OwnModelFormProps): ReactNode {
             </div>
           ) : null}
           <label className={pageStyles.check}>
-            <input
-              checked={draft.canLoadTools}
-              onChange={(event) => {
-                update({ canLoadTools: event.target.checked });
+            <TickBox
+              isTicked={draft.canLoadTools}
+              onTick={(canLoadTools) => {
+                update({ canLoadTools });
               }}
-              type="checkbox"
             />
             It can load a tool in the middle of a conversation
           </label>

@@ -5,6 +5,8 @@ import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ScriptText } from '../../system/text/script-text.tsx';
+import { SourceCode } from '../../system/text/source-code.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 
 export interface WidgetFilesProps {
@@ -121,7 +123,12 @@ function WidgetFile(props: WidgetFileProps): ReactNode {
         {props.path}
       </button>
       {isOpen ? (
-        <WidgetText path={props.path} revision={props.revision} widgetID={props.widgetID} />
+        <WidgetText
+          key={JSON.stringify([props.revision, props.path])}
+          path={props.path}
+          revision={props.revision}
+          widgetID={props.widgetID}
+        />
       ) : null}
     </>
   );
@@ -138,6 +145,16 @@ const code = css({
   padding: '3',
   whiteSpace: 'pre-wrap',
 });
+
+const languages = new Map<string, 'html' | 'css' | 'javascript' | 'json'>([
+  ['html', 'html'],
+  ['htm', 'html'],
+  ['css', 'css'],
+  ['js', 'javascript'],
+  ['mjs', 'javascript'],
+  ['cjs', 'javascript'],
+  ['json', 'json'],
+]);
 
 function WidgetText(props: WidgetFileProps): ReactNode {
   const nixie = useNixieClient();
@@ -172,10 +189,23 @@ function WidgetText(props: WidgetFileProps): ReactNode {
   }
 
   const file = read.data.kind === 'file' ? read.data : null;
+  const text = file?.text ?? file?.copiedText;
+
+  if (text === null || text === undefined) {
+    return <p className={pageStyles.muted}>This file has no readable text.</p>;
+  }
+
+  const label = `Text of ${props.path}`;
+  const extension = props.path.split('.').at(-1)?.toLowerCase() ?? '';
+  const language = languages.get(extension);
+
+  if (language !== undefined) {
+    return <ScriptText text={text} language={language} label={label} />;
+  }
 
   return (
-    <pre aria-label={`Text of ${props.path}`} className={code}>
-      {file?.text ?? file?.copiedText ?? 'This file has no readable text.'}
+    <pre aria-label={label} tabIndex={0} className={code}>
+      <SourceCode text={text} language={extension} />
     </pre>
   );
 }

@@ -1023,13 +1023,7 @@ test('it keeps the Vault sections in reach on a phone and lands below the links 
       issues.push(`${String(width)}px, clipped, short or floating links: ${String(clipped)}`);
     }
 
-    for (const id of [
-      'vault-add-heading',
-      'vault-add-card-heading',
-      'vault-groups-heading',
-      'locked-secrets-heading',
-      'vault-entries-heading',
-    ]) {
+    for (const id of ['vault-groups-heading', 'locked-secrets-heading', 'vault-entries-heading']) {
       const selector = `${nav} a[href="#${id}"]`;
 
       await page.view.evaluate(
@@ -1063,6 +1057,52 @@ test('it keeps the Vault sections in reach on a phone and lands below the links 
   expect(issues).toStrictEqual([]);
 });
 
+test('it opens both Vault add links and keeps the account draft when switching on a phone', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 700,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await page.view.navigate(`${served.url}/vault`);
+  await page.waitForButton('Add an item');
+  await page.clickButton('Add an item');
+  await page.waitForSelector('dialog[open] form[aria-label="Add an entry"]');
+
+  const label = 'dialog form[aria-label="Add an entry"] input[name=label]';
+
+  await page.writeField(label, 'Window boxes');
+  await page.clickButton('Card');
+  await page.waitForSelector('dialog div:not([hidden]) > form[aria-label="Add a card"]');
+  await page.clickButton('Account');
+
+  const kept = await page.view.evaluate(`document.querySelector('${label}').value`);
+
+  expect(kept).toBe('Window boxes');
+
+  await page.view.press('Escape');
+  await page.waitForSelector('main header button:focus');
+  await page.waitForSelector('main a[href="/passkeys"]');
+  await page.view.navigate(served.url);
+  await page.waitForSelector('textarea');
+  await page.view.navigate(`${served.url}/vault#vault-add-card-heading`);
+  await page.waitForSelector('dialog[open] div:not([hidden]) > form[aria-label="Add a card"]');
+  await page.clickButton('Close');
+  await page.view.navigate(served.url);
+  await page.waitForSelector('textarea');
+  await page.view.navigate(`${served.url}/vault#vault-add-heading`);
+  await page.waitForSelector('dialog[open] div:not([hidden]) > form[aria-label="Add an entry"]');
+  await page.view.press('Escape');
+  await page.waitForSelector('body:not(:has(dialog[open]))');
+});
+
 test('it shows the password of a locked account after one tap of the passkey that locked it', async () => {
   const ctx = await setupTest();
   const served = await ctx.start(null);
@@ -1073,11 +1113,15 @@ test('it shows the password of a locked account after one tap of the passkey tha
 
   const form = 'form[aria-label="Add an entry"]';
 
+  await page.waitForButton('Add an item');
+  await page.clickButton('Add an item');
   await page.waitForSelector(form);
   await page.writeField(`${form} input[name=label]`, 'Tide shop');
   await page.writeField(`${form} input[name=site]`, 'https://tide.example');
   await page.writeField(`${form} input[name=password]`, 'marlow-harbour-47');
   await page.clickButton('Add entry');
+  await page.waitForText('The entry is added.');
+  await page.clickButton('Close');
   await page.clickButton('Lock');
   await page.waitForButton('Unlock');
   await page.countSheets();
@@ -1395,9 +1439,19 @@ test('it opens the current display from Screens and reveals its controls from a 
 
   await page.view.navigate(`${served.url}/screens`);
   await page.waitForText('Your displays');
+
+  const expand = await page.view.evaluate(
+    'document.querySelectorAll(\'main a[href="/screen"]\').length',
+  );
+
+  expect(expand).toBe(0);
+
+  await page.view.click('main a[href="/widgets"]');
+  await page.waitForText('Ask nixie to make a widget for one of your screens.');
+  await page.view.click('main a[href="/screens"]');
+  await page.waitForText('Your displays');
   await page.view.click('main a[href="/my-screen"]');
   await page.waitForText('Nothing on this screen yet');
-  await page.view.navigate(`${served.url}/screens`);
   await page.waitForText('Full window');
   await page.view.click('main a[href="/screen"]');
   await page.waitForSelector('main[aria-label=Screen]');
@@ -1419,10 +1473,11 @@ test('it opens the current display from Screens and reveals its controls from a 
   expect(controls).toStrictEqual({ focused: 'Close', fits: true });
 
   await page.view.press('Enter');
-  await page.waitForSelector('textarea');
+  await page.waitForSelector('main a[href="/screen"]');
+  await page.waitForText('Nothing on this screen yet');
 });
 
-test('it leaves full screen for the conversation when you close the screen', async () => {
+test('it leaves full screen for the current display when you close the screen', async () => {
   const ctx = await setupTest();
   const model = await ctx.writeModel([]);
   const served = await ctx.start(model);
@@ -1437,13 +1492,13 @@ test('it leaves full screen for the conversation when you close the screen', asy
   await page.clickButton('Full screen');
   await page.waitForButton('Leave full screen');
   await page.clickButton('Close');
-  await page.waitForSelector('textarea');
+  await page.waitForSelector('main a[href="/screen"]');
 
   const left: unknown = await page.view.evaluate(
     '[location.pathname, document.fullscreenElement === null]',
   );
 
-  expect(left).toStrictEqual(['/', true]);
+  expect(left).toStrictEqual(['/my-screen', true]);
 });
 
 test('it opens the Google client fields directly from the setup instructions on a phone', async () => {

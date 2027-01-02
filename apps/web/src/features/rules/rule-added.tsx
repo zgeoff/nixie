@@ -9,6 +9,7 @@ import { readRefusalCode } from '../../system/act/read-refusal-code.ts';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { useVisitRead } from '../../system/act/use-visit-read.ts';
+import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import type { RuleAddedProps } from '../../system/modules/types.ts';
 import type { SavedRule } from '../../system/questions/find-rule-offer.ts';
@@ -135,16 +136,15 @@ export function RuleAdded(props: RuleAddedProps): ReactNode {
         <>
           {places.map((place) => (
             <label className={pageStyles.check} key={place.text}>
-              <input
-                checked={!unticked.has(place.text)}
+              <TickBox
+                isTicked={!unticked.has(place.text)}
                 disabled={isPending}
-                onChange={(event) => {
+                onTick={(checked) => {
                   const rest = [...unticked].filter((text) => text !== place.text);
-                  const next = event.target.checked ? rest : [...rest, place.text];
+                  const next = checked ? rest : [...rest, place.text];
 
                   setUnticked(new Set(next));
                 }}
-                type="checkbox"
               />
               {place.text}
             </label>
