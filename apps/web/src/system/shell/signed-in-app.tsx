@@ -121,9 +121,14 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
       queryCache: new QueryCache({ onError }),
       mutationCache: new MutationCache({ onError }),
       defaultOptions: {
-        queries: { retry: shouldRetryQuery, retryDelay: pickRetryDelay },
-
-        // by default a press made offline waits for the network, and says nothing
+        // By default a read or a press made offline waits for the network, and says nothing. nixie can
+        // also run on this device, where it answers with no network.
+        queries: {
+          networkMode: 'always',
+          refetchOnReconnect: true,
+          retry: shouldRetryQuery,
+          retryDelay: pickRetryDelay,
+        },
         mutations: { networkMode: 'always' },
       },
     });

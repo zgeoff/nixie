@@ -1,5 +1,6 @@
 import { expect, mock, onTestFinished, spyOn, test } from 'bun:test';
 import { ORPCError } from '@orpc/client';
+import { onlineManager } from '@tanstack/react-query';
 import type { AnyRoute } from '@tanstack/react-router';
 import { Link, createRoute } from '@tanstack/react-router';
 import { render, waitFor } from '@testing-library/react';
@@ -122,6 +123,93 @@ test('it shows a page at once when the first read of the status fails, while tha
   await rendered.findByRole('heading', { name: 'Approvals' });
 
   expect(rendered.getByText('nixie is out of reach.', { exact: false })).toHaveRole('status');
+});
+
+test('it says that nixie is out of reach when you open a page with the device offline', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.actors': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
+  });
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      lock={buildStubLock().lock}
+      modules={[]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      sessionID="session-1"
+      sessionSignal={stub.nixie.sessionSignal}
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const link = await rendered.findByRole('link', { name: 'Activity' });
+
+  const gate = stub.hold('kernel.activity');
+
+  onTestFinished(() => {
+    onlineManager.setOnline(true);
+  });
+
+  onlineManager.setOnline(false);
+
+  await user.click(link);
+
+  await waitFor(() => {
+    expect(stub.calls.some((call) => call.operation === 'kernel.activity')).toBe(true);
+  });
+
+  gate.reject(new TypeError('Failed to fetch'));
+
+  const notice = await rendered.findByText('nixie is out of reach.', { exact: false });
+
+  expect(notice).toHaveRole('status');
+});
+
+test('it reads a page again once the device is back online', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.actors': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
+  });
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      lock={buildStubLock().lock}
+      modules={[]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      sessionID="session-1"
+      sessionSignal={stub.nixie.sessionSignal}
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const link = await rendered.findByRole('link', { name: 'Approvals' });
+
+  await user.click(link);
+  await rendered.findByRole('heading', { name: 'Approvals' });
+
+  const readTries = () => stub.calls.filter((call) => call.operation === 'kernel.status').length;
+  const before = readTries();
+
+  onTestFinished(() => {
+    onlineManager.setOnline(true);
+  });
+
+  onlineManager.setOnline(false);
+  onlineManager.setOnline(true);
+
+  await waitFor(() => {
+    expect(readTries()).toBeGreaterThan(before);
+  });
 });
 
 test('it keeps the page you are on while it reads the status again after a failed first read', async () => {
