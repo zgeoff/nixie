@@ -24,9 +24,8 @@ export interface AppClient {
   // each event after seq, in the order nixie wrote them, until the signal aborts
   readonly followEvents: (seq: number, signal: AbortSignal) => AsyncGenerator<FollowedEvent>;
 
-  // the thread that the harness sends to, or null before it opened one
-  // It waits for a thread that the harness is opening, because nixie sends that thread's events
-  // before it answers.
+  // The thread that the harness sends to, or null before it opened one. The read waits for a thread
+  // that the harness is opening, because nixie sends that thread's events before it answers.
   readonly readThreadID: () => Promise<string | null>;
 
   // sends the file to the harness's thread with a message, and answers the file's ID
