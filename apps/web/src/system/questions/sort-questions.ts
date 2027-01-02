@@ -3,8 +3,8 @@ import { pickCardPart } from './pick-card-part.ts';
 import type { Question } from './types.ts';
 
 // Open questions in the order you read them: what waits for your passkey, then a send whose outcome is
-// unknown, then those that need you each time, then the routine ones, a task's together, then those you
-// put off. Each part runs from the oldest.
+// unknown, then those that need you each time, then the routine ones, grouped by what they came
+// from, then those you put off. Each part runs from the oldest.
 export function sortQuestions(
   questions: readonly Question[],
   pickGroup: (question: Question) => string,

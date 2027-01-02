@@ -8,7 +8,6 @@ import { SendRefusedError } from '../../authoring/send-refused-error.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
 import { KERNEL_OWNER } from '../../schema/kernel-owner.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
-import { testKernelContexts } from '../../test-utils/test-kernel-contexts.ts';
 
 async function setupTest() {
   const delivered = Promise.withResolvers<undefined>();
@@ -209,31 +208,6 @@ async function setupTest() {
         expect(send).toMatchObject({ state: 'queued', refused_keys: 1 });
       }),
 
-    // Earlier stores could forget the result alone while the attempt was out.
-    forgetResult: (actionID: string) => {
-      const context = testKernelContexts.get(testHost);
-
-      invariant(context !== undefined, 'the test host has a kernel context');
-
-      return context.write(async (ktx) => {
-        const action = await ktx.db
-          .selectFrom('kernel_actions')
-          .select('settled_event_id')
-          .where('action_id', '=', actionID)
-          .executeTakeFirstOrThrow();
-
-        invariant(action.settled_event_id !== null, 'the action recorded its pending send');
-
-        return context.log.erase(
-          ktx.tx,
-          { eventID: action.settled_event_id },
-          {
-            actorID: 'owner',
-            atMs: ktx.nowMs,
-          },
-        );
-      });
-    },
     forgetAction: (actionID: string) =>
       testHost
         .capability()
@@ -498,42 +472,6 @@ test('it keeps both the intent and answer when the item a send read is forgotten
 
   expect(before).toStrictEqual([{ kind: 'present', payload: { reason: 'the service declined' } }]);
   expect({ after, intents }).toStrictEqual({ after: before, intents: ['present'] });
-});
-
-test('it closes a send whose action lost only its result in an earlier store', async () => {
-  const ctx = await setupTest();
-  const board = await ctx.openBoard();
-  const actionID = await ctx.holdLate(board.eventID);
-
-  await ctx.forgetResult(actionID);
-
-  const before = await ctx.readActionPayloads(actionID);
-
-  ctx.answerAttempt(() =>
-    Promise.reject(new SendRefusedError('unavailable', { changed: 'nothing' })),
-  );
-
-  await waitFor(async () => {
-    const outcomes = await ctx.readOutcomePayloads();
-
-    expect(outcomes).toHaveLength(1);
-  });
-
-  const result = await ctx.capability().act('kernel.result', { actionID });
-  const open = await ctx.capability().act('kernel.activity', { state: 'open' });
-
-  expect({ before, open, result }).toMatchObject({
-    before: { started: { kind: 'present' }, settled: { kind: 'erased' } },
-    open: { value: { records: [] } },
-    result: {
-      value: {
-        result: {
-          kind: 'sent',
-          outcome: { kind: 'failed', reason: 'The reason was erased with the action.' },
-        },
-      },
-    },
-  });
 });
 
 test('it records a late refusal without settling a forgotten action again', async () => {

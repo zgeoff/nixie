@@ -201,7 +201,6 @@ const questionReason = z.discriminatedUnion('kind', [
       'probe-unknown',
       'retries-exhausted',
       'intent-missing',
-      'attempt-closed',
       'operation-gone',
       'refused',
       'restored',

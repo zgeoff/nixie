@@ -17,7 +17,7 @@ test.each([
       name: 'rules',
       watches: [{ eventKindPrefix: 'rules.', operations: ['rules.list'] }],
     },
-    { name: 'tasks', markFiles: () => Promise.resolve(new Map()) },
+    { name: 'garden', markFiles: () => Promise.resolve(new Map()) },
   ];
 
   expect(collectWatchedFileMarkers(modules, operation)).toStrictEqual(expected);

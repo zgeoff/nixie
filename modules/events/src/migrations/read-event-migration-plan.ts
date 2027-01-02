@@ -5,7 +5,7 @@ import type { OwnedEventMigrations } from '../types.ts';
 import { pickEventMigrationSteps } from './pick-event-migration-steps.ts';
 import type { EventMigrationPlan } from './pick-event-migration-steps.ts';
 
-// A store from before the log recorded event migrations has no table of them, and has run none.
+// A store that no migration has run on yet has no table of event migrations, and has run none.
 export async function readEventMigrationPlan(
   tx: ReadTransaction,
   declared: readonly OwnedEventMigrations[],

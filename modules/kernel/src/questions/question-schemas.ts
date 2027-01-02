@@ -34,7 +34,6 @@ const unknownReason = z.enum([
   'probe-unknown',
   'retries-exhausted',
   'intent-missing',
-  'attempt-closed',
   'operation-gone',
   'refused',
   'restored',

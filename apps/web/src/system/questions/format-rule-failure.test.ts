@@ -39,7 +39,7 @@ test.each([
     {
       kind: 'withdrawn',
       actionID: 'act_kettle',
-      by: { kind: 'stop', cause: { type: 'task', id: 'tsk_tides' } },
+      by: { kind: 'stop', cause: { type: 'threads.thread', id: 'thread-tides' } },
     },
     'Approved, but nixie did not save the rule.',
   ],

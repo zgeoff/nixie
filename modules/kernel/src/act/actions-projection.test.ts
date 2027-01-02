@@ -268,7 +268,7 @@ test('it holds the same reach after a rebuild', async () => {
   expect(read).toStrictEqual({ live: [...rows], rebuilt: [...rows] });
 });
 
-test('it holds each ruling of an older record, whose rulings came after its prepare or never', async () => {
+test('it holds each ruling that came after the action started, and none for an action that got none', async () => {
   const ctx = await setupTest();
 
   await ctx.start('action-1');

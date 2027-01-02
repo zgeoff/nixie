@@ -1,7 +1,6 @@
 export { SYSTEM_FLAG } from './constants.ts';
 export { parseVersionsClear } from './projection/parse-versions-clear.ts';
-export { isOwnMaker } from './reach/is-own-maker.ts';
-export { pickMarkStep, type MarkedItem, type MarkStep } from './reach/pick-mark-step.ts';
+export type { MarkStep } from './reach/pick-mark-step.ts';
 export { heldItemFields, isSystemInput, whoseInput } from './reach/constants.ts';
 export { isWhose, readHeldItems, type HeldQuery } from './reach/read-held-items.ts';
 export { readMarkStep, writeMarks, type MarkRequest } from './reach/read-mark-step.ts';

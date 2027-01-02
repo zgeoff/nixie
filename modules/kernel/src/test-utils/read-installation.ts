@@ -6,7 +6,6 @@ export interface Installation {
   readonly state: 'staged' | 'active';
   readonly createdAtMs: number;
   readonly activatedAtMs: number | null;
-  readonly summary: string | null;
 }
 
 // The store's installation, or null on a store with none. Call it after a start or a staging has
@@ -27,7 +26,6 @@ export function readInstallation(store: Store): Promise<Installation | null> {
       state: row.state,
       createdAtMs: row.created_at_ms,
       activatedAtMs: row.activated_at_ms,
-      summary: row.summary,
     };
   });
 }

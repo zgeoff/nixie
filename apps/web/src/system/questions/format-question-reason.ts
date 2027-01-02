@@ -34,7 +34,6 @@ function pickWhy(why: UnknownReason): string {
     .with('probe-unknown', () => 'nixie checked, and could not tell')
     .with('retries-exhausted', () => 'nixie ran out of tries')
     .with('intent-missing', () => 'nixie can no longer read what it sent')
-    .with('attempt-closed', () => 'the question about the last try closed with no answer')
     .with('operation-gone', () => 'nixie no longer has what sent it')
     .with('refused', () => 'one try got no answer, and a later one was refused')
     .with('restored', () => 'nixie came back from a copy, which may not know of every try')

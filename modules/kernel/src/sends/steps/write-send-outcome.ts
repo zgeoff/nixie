@@ -6,7 +6,6 @@ import { checkApplied } from '../../act/apply-action.ts';
 import { collectSources, collectTouched } from '../../act/collect-sources.ts';
 import { pickRefusalSentence } from '../../act/pick-refusal-sentence.ts';
 import { pickResultTrace } from '../../act/pick-result-trace.ts';
-import { readIsActionForgotten } from '../../act/read-is-action-forgotten.ts';
 import { scrubOutcome } from '../../act/scrub-result.ts';
 import type { TouchedSubjects } from '../../act/types.ts';
 import type { JsonObject, JsonValue } from '../../core-tier/types.ts';
@@ -73,14 +72,12 @@ async function writeOutcome(
   row: SendRow,
   ending: Ending,
 ): Promise<void> {
-  // A forget can erase the action while its attempt is out, and an earlier store can have erased only
-  // its result. The outcome still lands, so the fact of the send stays, but it keeps nothing of what
-  // the service answered.
-  const isForgotten = await readIsActionForgotten(
-    deps.context.log,
-    ktx,
-    toTagged<ActionID>(row.action_id),
-  );
+  // A forget can erase the action while its attempt is out. The outcome still lands, so the fact of
+  // the send stays, but it keeps nothing of what the service answered.
+  const isForgotten = await deps.context.log.readIsErased(ktx.tx, {
+    type: 'kernel.action',
+    id: row.action_id,
+  });
 
   const outcome = pickMarkedOutcome(ending.outcome, row);
   const kept = isForgotten ? pickForgottenOutcome(outcome) : outcome;
@@ -127,13 +124,7 @@ async function writeOutcome(
     payload: ended.answer === null ? pickOutcomePayload(scrubbed) : {},
   });
 
-  // An earlier store could erase only the result. The action still needs a final state
-  // in that case, with the service's answer removed.
-  const isActionErased = isForgotten
-    ? await deps.context.log.readIsErased(ktx.tx, { type: 'kernel.action', id: row.action_id })
-    : false;
-
-  if (isActionErased) {
+  if (isForgotten) {
     // Keep the fact that the send ended without giving the forgotten action a new result.
     ktx.afterCommit(() => {
       deps.waiters.resolve(row.send_id, scrubbed);

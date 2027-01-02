@@ -96,9 +96,9 @@ async function setupTest() {
     },
     buildStoreUpgrade: () => {
       const next: Migration = {
-        name: 'add-summary-format',
+        name: 'add-plot-count',
         up: (db) =>
-          db.schema.alterTable('kernel_installation').addColumn('summary_format', 'text').execute(),
+          db.schema.alterTable('kernel_installation').addColumn('plot_count', 'integer').execute(),
       };
 
       const kernel = {
@@ -135,26 +135,6 @@ async function setupTest() {
     orchard,
   };
 }
-
-test('#startHost opens the installation without loading the saved summary', async () => {
-  const ctx = await setupTest();
-
-  await ctx.create();
-
-  const statements = ctx.store.recordStatements();
-
-  const installation = await openInstallation(ctx.store, { ...ctx.platform, roles: ctx.roles });
-
-  invariant(installation.kind === 'opened');
-
-  const started = await ctx.startOrchard(installation);
-
-  const summaryReads = statements
-    .map((statement) => statement.sql)
-    .filter((sql) => /^select .*?(?:summary|\*).*? from "kernel_installation"/u.test(sql));
-
-  expect({ kind: started.kind, summaryReads }).toStrictEqual({ kind: 'started', summaryReads: [] });
-});
 
 test('#openInstallation reads the actors that the installation made, the same on each start', async () => {
   const ctx = await setupTest();

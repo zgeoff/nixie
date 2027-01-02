@@ -332,7 +332,7 @@ export interface ActionOrigin {
   readonly actor: Actor;
   readonly cause: readonly SubjectRef[];
 
-  // The things the work may use, such as the one account a task is held to.
+  // The things the work may use, such as the one account it is held to.
   readonly onlyUses: readonly UseLimit[];
 
   // Whether the caller may ask for the operation now, on each of the things when any are named. It

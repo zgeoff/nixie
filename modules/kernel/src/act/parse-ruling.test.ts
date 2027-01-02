@@ -90,11 +90,6 @@ test.each([
   ['the string allow', 'allow', { kind: 'fault', reason: 'the rules gave no answer' }],
   ['an unknown kind', { kind: 'maybe' }, { kind: 'fault', reason: 'the rules gave no answer' }],
   ['an uppercase allow', { kind: 'ALLOW' }, { kind: 'fault', reason: 'the rules gave no answer' }],
-  [
-    'a hold from the old shape',
-    { kind: 'hold', reason: 'ask' },
-    { kind: 'fault', reason: 'the rules gave no answer' },
-  ],
 ] satisfies [string, unknown, Ruling | PolicyFault][])('it reads %s', (_name, value, ruling) => {
   expect(parseRuling(value)).toStrictEqual(ruling);
 });

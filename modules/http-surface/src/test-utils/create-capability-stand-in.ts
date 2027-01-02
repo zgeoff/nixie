@@ -132,7 +132,6 @@ export function createCapabilityStandIn(
         actorID: 'you',
         shortID: null,
         references: [],
-        origin: 'native',
         payload: { kind: 'present' },
       };
 

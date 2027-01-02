@@ -12,7 +12,6 @@ import type { ListedRule } from './types.ts';
 export interface RuleSummaryProps {
   readonly rule: ListedRule;
   readonly isSearching?: boolean;
-  readonly name: string | null;
 }
 
 // One rule of a list: its name, what it does, its words and the facts about it.
@@ -21,7 +20,7 @@ export function RuleSummary(props: RuleSummaryProps): ReactNode {
   const rule = props.rule;
   const count = rule.body?.effects?.length ?? 0;
   const words = rule.words === null ? null : <RuleWordsText words={rule.words} />;
-  const name = props.name ?? `Rule ${rule.rule}, which would not open`;
+  const name = rule.body?.name ?? `Rule ${rule.rule}, which would not open`;
 
   return (
     <li aria-label={name} className={pageStyles.row}>

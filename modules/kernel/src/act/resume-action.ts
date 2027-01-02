@@ -21,7 +21,6 @@ import { parseActInput } from './parse-act-input.ts';
 import type { ActInput } from './parse-act-input.ts';
 import { readActionResult } from './read-action-result.ts';
 import { readActionView } from './read-action-view.ts';
-import { readIsActionForgotten } from './read-is-action-forgotten.ts';
 import { readKeptEdits } from './read-kept-edits.ts';
 import { readStoppedCause } from './read-stopped-cause.ts';
 import { runPrepare } from './run-prepare.ts';
@@ -286,7 +285,10 @@ async function writeRefusedAnswer(
 
   await deps.context.write(async (ktx) => {
     // The input was read before the action began to run, so only the log tells of every forget of it.
-    const isActionForgotten = await readIsActionForgotten(deps.context.log, ktx, request.actionID);
+    const isActionForgotten = await deps.context.log.readIsErased(ktx.tx, {
+      type: 'kernel.action',
+      id: request.actionID,
+    });
 
     if (isActionForgotten) {
       return;

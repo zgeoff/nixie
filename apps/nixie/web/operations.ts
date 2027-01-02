@@ -4201,7 +4201,6 @@ declare module '@heynixie/contract' {
                 | 'probe-unknown'
                 | 'retries-exhausted'
                 | 'intent-missing'
-                | 'attempt-closed'
                 | 'operation-gone'
                 | 'refused'
                 | 'restored';

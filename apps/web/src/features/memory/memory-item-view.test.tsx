@@ -392,7 +392,7 @@ test('it lists each version with its writer, its source and the words it changed
               version: 2,
               text: 'Waters the ferns on Mondays',
               writtenBy: 'assistant',
-              threadID: 'tasks/tsk-ferns',
+              threadID: 'thread-ferns',
               model: 'stub-model-1',
               replacedBy: 3,
               sources: [

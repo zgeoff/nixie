@@ -12,10 +12,10 @@ function setupTest() {
   return { routine };
 }
 
-test('it lists what always asks, then routine questions by task, then those put off, each oldest first', () => {
+test('it lists what always asks, then routine questions by what they came from, then those put off, each oldest first', () => {
   const ctx = setupTest();
-  const shed = [{ type: 'tasks.task', id: 'shed' }];
-  const beds = [{ type: 'tasks.task', id: 'beds' }];
+  const shed = [{ type: 'garden.bed', id: 'shed' }];
+  const beds = [{ type: 'garden.bed', id: 'beds' }];
 
   const sorted = sortQuestions(
     [

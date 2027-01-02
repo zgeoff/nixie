@@ -12,7 +12,6 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { collectMandateViews } from './collect-mandate-views.ts';
 import { MandatesSection } from './mandates-section.tsx';
 import { RuleSummary } from './rule-summary.tsx';
-import { useNamedRules } from './use-rule-name.ts';
 
 // The rules that decide which actions run, ask or are refused, with the mandates above them.
 export function RulesPage(): ReactNode {
@@ -24,21 +23,17 @@ export function RulesPage(): ReactNode {
   const listed = useQuery(buildOperationQuery(nixie, 'rules.list', { state }));
   const standing = useQuery(buildOperationQuery(nixie, 'rules.list-standing', {}));
   const groups = collectMandateViews(standing.data?.mandates ?? [], listed.data ?? []);
-  const rules = useNamedRules(groups.rest);
 
-  const matching = rules.filter((item) => {
-    const rule = item.rule;
-
-    return [
-      item.name,
+  const matching = groups.rest.filter((rule) =>
+    [
       rule.rule,
       rule.body?.name,
       rule.words?.words,
       rule.words?.condition?.words,
       rule.words?.condition?.note,
       ...(rule.body?.effects ?? []),
-    ].some((part) => part?.toLowerCase().includes(query) === true);
-  });
+    ].some((part) => part?.toLowerCase().includes(query) === true),
+  );
 
   return (
     <main className={pageStyles.page}>
@@ -99,8 +94,8 @@ export function RulesPage(): ReactNode {
         </div>
       ) : null}
       <ul aria-label="Rules" className={pageStyles.list}>
-        {matching.map((item) => (
-          <RuleSummary key={item.rule.rule} {...item} isSearching={query !== ''} />
+        {matching.map((rule) => (
+          <RuleSummary key={rule.rule} rule={rule} isSearching={query !== ''} />
         ))}
       </ul>
     </main>

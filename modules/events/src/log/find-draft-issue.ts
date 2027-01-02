@@ -3,7 +3,7 @@ import type { AppendDraft, JsonObject, JsonValue, SubjectRef } from '../types.ts
 // Only segments after the owner may contain hyphens and underscores.
 const KIND_PATTERN = /^[a-z][a-z0-9]*(?:\.[a-z0-9_-]+)+$/u;
 
-// A subject type is its owner's name and one segment, such as triggers.trigger.
+// A subject type is its owner's name and one segment, such as kernel.action.
 const SUBJECT_TYPE_PATTERN = /^[a-z][a-z0-9]*\.[a-z0-9_-]+$/u;
 
 // Returns what is wrong with a draft, or undefined when it can be written.
