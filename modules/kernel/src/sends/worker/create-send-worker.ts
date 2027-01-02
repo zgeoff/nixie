@@ -37,7 +37,6 @@ export interface SendWorker {
 
   // Claims no more sends, and resolves once each attempt and probe under way is recorded.
   readonly close: () => Promise<void>;
-  readonly stop: () => Promise<void>;
 }
 
 // The name its failures show under, beside the workers' names.
@@ -91,9 +90,8 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
   // record one, its probe runs again and again.
   const brokenLines = new Set<string>();
   const closing = new AbortController();
-  const stopping = new AbortController();
 
-  const signal = AbortSignal.any([deps.context.signal, stopping.signal]);
+  const signal = deps.context.signal;
   let loop: Promise<void> | null = null;
 
   const recordBroken = async (work: string, error: unknown): Promise<void> => {
@@ -542,10 +540,5 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
       loop ??= runLoop();
     },
     close,
-    stop: async () => {
-      stopping.abort();
-
-      await close();
-    },
   };
 }

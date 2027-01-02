@@ -66,7 +66,6 @@ test('it stops within the stop budget while an encode is stalled, reports search
 
   expect({ report, encodedAtRelease, found, encoded: scripted.encodedDocuments }).toStrictEqual({
     report: {
-      abandoned: [],
       errors: [
         'search: the encoder is still finishing a text, and releases its model once that text ends',
       ],
@@ -92,7 +91,7 @@ test('it reports nothing pending and releases the model when no encode is in fli
   const report = await started.stop();
 
   expect({ report, sessions: scripted.sessionEvents }).toStrictEqual({
-    report: { abandoned: [], errors: [] },
+    report: { errors: [] },
     sessions: ['open', 'close'],
   });
 });
@@ -112,7 +111,7 @@ test('it reports an encoder that fails to close within the budget by the error n
   const report = await started.stop();
 
   expect({ report, logged: started.logged }).toStrictEqual({
-    report: { abandoned: [], errors: ['search: the encoder failed to close: RangeError'] },
+    report: { errors: ['search: the encoder failed to close: RangeError'] },
     logged: [
       { event: 'search.close_failed', feature: 'search', error: 'RangeError' },
       { event: 'kernel.stop_failed', step: 'service', service: 'search', failures: 1 },

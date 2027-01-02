@@ -377,7 +377,7 @@ test('it logs no part as broken when nixie stops in the middle of its check', as
   const report = await health.stop();
 
   expect({ report, logged: ctx.logged }).toStrictEqual({
-    report: { abandoned: [], errors: [] },
+    report: { errors: [] },
     logged: [],
   });
 });

@@ -2,7 +2,6 @@
 import type { Transaction } from 'kysely';
 import type { ActsInFlight } from './act/create-acts-in-flight.ts';
 import type { CauseGrants } from './act/create-cause-grants.ts';
-import type { PreparesInFlight } from './act/create-prepares-in-flight.ts';
 import type { readActionFacts } from './act/read-action-facts.ts';
 import type {
   ActionView,
@@ -366,7 +365,6 @@ export interface KernelContext {
 
   // The ID of the copy the store was restored from, until the user resumes nixie, or null.
   readonly restored: { copyID: string | null };
-  readonly prepares: PreparesInFlight;
   readonly acts: ActsInFlight;
 
   readonly failures: FailureRecorder;

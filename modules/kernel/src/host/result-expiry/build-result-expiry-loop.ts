@@ -4,8 +4,7 @@ import { readIntactEnvelopes } from '../../act/read-intact-envelopes.ts';
 import type { SubjectRef } from '../../core-tier/types.ts';
 import { WORKER_FAILED } from '../../failures/constants.ts';
 import type { KernelContext, KernelWriteTx } from '../../kernel-parts.ts';
-import { refuseFenced } from '../refuse-fenced.ts';
-import type { WorkerFence, WorkerLoop } from '../start-worker-loops.ts';
+import type { WorkerLoop } from '../start-worker-loops.ts';
 
 const EXPIRE_EVERY_MS = 3_600_000;
 
@@ -15,11 +14,7 @@ const BATCH = 100;
 // Erases each result older than the distribution keeps it, with each send outcome that repeats it
 // and each event that quotes it. The action, who asked, its rulings and its summary stay. No hold
 // stops it. It leaves and logs a record that is damaged, or whose erase throws while the store works.
-export function buildResultExpiryLoop(
-  context: KernelContext,
-  fence: WorkerFence,
-  keptMs: number,
-): WorkerLoop {
+export function buildResultExpiryLoop(context: KernelContext, keptMs: number): WorkerLoop {
   return {
     name: RESULT_EXPIRY_LOOP,
     everyMs: EXPIRE_EVERY_MS,
@@ -31,11 +26,11 @@ export function buildResultExpiryLoop(
 
       try {
         for (let isDone = false; !isDone;) {
-          refuseFenced(fence);
-
-          const expired = await fence.hold(() =>
-            writeExpiredResults(context, { settledByMs: atMs - keptMs, atMs, reportedIDs }),
-          );
+          const expired = await writeExpiredResults(context, {
+            settledByMs: atMs - keptMs,
+            atMs,
+            reportedIDs,
+          });
 
           for (const eventID of expired.reportedIDs) {
             reportedIDs.add(eventID);

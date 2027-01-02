@@ -493,5 +493,4 @@ export interface Sends {
 
   // Claims no more sends, and resolves once each attempt and probe under way is recorded.
   readonly close: () => Promise<void>;
-  readonly stop: () => Promise<void>;
 }

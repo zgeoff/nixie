@@ -275,7 +275,7 @@ export const HEALTH_PAGES = {
 // How much of a volume that nixie writes to is used, in percent, from which health says it is full.
 export const DISK_FULL_PERCENT = 90;
 
-// How long a stop waits on each worker, and then on search, before it reports them as abandoned.
+// How long a stop waits on the work under way, and then on search, before it goes on without them.
 export const NIXIE_STOP_TIMEOUT_MS = 5000;
 
 // How long the work under way may go on once nixie is asked to stop, before its signals abort. A

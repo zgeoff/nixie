@@ -503,10 +503,8 @@ export interface StopOptions {
   readonly graceMs: number;
 }
 
-// What a stop left undone: the work of workers it gave up on, and each step that failed, which
-// includes a grace that ended with work still under way.
+// Each step of a stop that failed, which includes a grace that ended with work still under way.
 export interface StopReport {
-  readonly abandoned: readonly string[];
   readonly errors: readonly string[];
 }
 
@@ -537,8 +535,8 @@ export interface Host<Ops extends OperationMap> {
   readonly restoredFrom: string | null;
 
   // Starts no new step, round of a worker or send, and lets what is under way commit for graceMs.
-  // Then the signals abort, and it returns within twice the stop timeout. A transaction that still
-  // holds the store delays its close, whose report the next stop gives. A second stop joins the first.
+  // Then the signals abort, and work that ignores them holds up each later step for one stop timeout
+  // at most. A second stop joins the first.
   readonly stop: (options: StopOptions) => Promise<StopReport>;
 }
 

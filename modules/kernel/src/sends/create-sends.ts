@@ -411,7 +411,6 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
 
     start: worker.start,
     close: worker.close,
-    stop: worker.stop,
   };
 }
 

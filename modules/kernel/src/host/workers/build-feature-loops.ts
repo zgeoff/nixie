@@ -22,8 +22,7 @@ import { buildPortScope } from '../bind-kits.ts';
 import type { KitBindingDeps } from '../bind-kits.ts';
 import { buildUnknownCauseIssue } from '../build-unknown-cause-issue.ts';
 import type { OpenedKernel } from '../open-kernel.ts';
-import { FENCE_CLOSED } from '../refuse-fenced.ts';
-import type { WorkerFence, WorkerLoop } from '../start-worker-loops.ts';
+import type { WorkerLoop } from '../start-worker-loops.ts';
 
 // A silent service can't hold a round for longer.
 const SILENT_AFTER_MS = 60_000;
@@ -31,7 +30,6 @@ const SILENT_AFTER_MS = 60_000;
 interface FeatureLoopParts {
   readonly opened: OpenedKernel;
   readonly deps: KitBindingDeps;
-  readonly fence: WorkerFence;
 
   // The subject types a cause may name.
   readonly causeTypes: ReadonlySet<string>;
@@ -65,10 +63,7 @@ export function buildFeatureLoops(
 
         const open = async (places: readonly Reach[]) => {
           const opened = await openWorkNetwork(
-            {
-              ...parts.opened,
-              write: (work) => holdFenced(parts.fence, () => parts.opened.context.write(work)),
-            },
+            { ...parts.opened, write: parts.opened.context.write },
             { feature: feature.name, work: name, reaches: places, signal },
           );
 
@@ -100,18 +95,14 @@ export function buildFeatureLoops(
           networkFor: (reach) =>
             scoped.find((item) => isDeepStrictEqual(item.reach, reach))?.network ?? null,
           write: (work) =>
-            holdFenced(parts.fence, () =>
-              parts.opened.context.store.withWriteTransaction((tx) => {
-                parts.opened.wakes.claim(tx, name);
+            parts.opened.context.store.withWriteTransaction((tx) => {
+              parts.opened.wakes.claim(tx, name);
 
-                return work(buildFeatureWriteTx(tx, buildPortScope(feature.name, parts.deps)));
-              }),
-            ),
+              return work(buildFeatureWriteTx(tx, buildPortScope(feature.name, parts.deps)));
+            }),
           read: (work) =>
-            holdFenced(parts.fence, () =>
-              parts.opened.context.store.withReadTransaction((tx) =>
-                work(buildFeatureReadTx(tx, buildPortScope(feature.name, parts.deps))),
-              ),
+            parts.opened.context.store.withReadTransaction((tx) =>
+              work(buildFeatureReadTx(tx, buildPortScope(feature.name, parts.deps))),
             ),
         };
 
@@ -158,25 +149,13 @@ function readReaches(
     return Promise.resolve([]);
   }
 
-  return holdFenced(parts.fence, () =>
-    parts.opened.context.store.withReadTransaction(async (tx) => {
-      const scope = buildPortScope(feature, parts.deps);
+  return parts.opened.context.store.withReadTransaction(async (tx) => {
+    const scope = buildPortScope(feature, parts.deps);
 
-      const named = await reaches(buildFeatureReadTx(tx, scope));
+    const named = await reaches(buildFeatureReadTx(tx, scope));
 
-      return named;
-    }),
-  );
-}
-
-// A closed fence refuses through the returned promise, so a feature's write or read rejects as an
-// async port does.
-function holdFenced<T>(fence: WorkerFence, work: () => Promise<T>): Promise<T> {
-  if (fence.isClosed()) {
-    return Promise.reject(new Error(FENCE_CLOSED));
-  }
-
-  return fence.hold(work);
+    return named;
+  });
 }
 
 interface OwnAction {
@@ -192,10 +171,6 @@ function runOwnAction(
   parts: FeatureLoopParts,
   own: OwnAction,
 ): Promise<ActionResult> {
-  if (parts.fence.isClosed()) {
-    return Promise.reject(new Error(FENCE_CLOSED));
-  }
-
   const installed = parts.opened.context.operations.get(own.operation);
 
   if (installed?.feature !== feature) {

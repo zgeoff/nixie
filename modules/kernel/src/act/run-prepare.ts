@@ -26,8 +26,7 @@ export interface PrepareRequest {
 }
 
 // Runs prepare outside every transaction: it may read the store and wait on the network, never
-// write. A stop answers at once, and a stop that came first calls no prepare. The stop check and the
-// prepare's tracking run with no await between, so a stop's wait sees every prepare that starts.
+// write. A stop answers at once, and a stop that came first calls no prepare.
 export async function runPrepare(deps: ActDeps, request: PrepareRequest): Promise<Prepared> {
   const installed = request.installed;
   const reads: SubjectRef[] = [];
@@ -87,7 +86,8 @@ export async function runPrepare(deps: ActDeps, request: PrepareRequest): Promis
     }
   })();
 
-  deps.context.prepares.track(installed.name, running);
+  // Its own cleanup goes on after a stop answers, and the host's stop waits for that.
+  void deps.context.acts.track(running);
 
   try {
     return await Promise.race([running, stopped.promise]);

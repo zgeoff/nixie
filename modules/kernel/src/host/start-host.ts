@@ -46,11 +46,9 @@ import type { OpenedKernel } from './open-kernel.ts';
 import { createScrubber } from './scrub/create-scrubber.ts';
 import { stopServices } from './stop-services.ts';
 import { waitForServices } from './wait-for-services.ts';
-import { createStoreGate } from './workers/create-store-gate.ts';
 
 export interface StartOptions {
-  // How long stop waits on the clock, once its grace is over, for a running worker's work before it
-  // abandons it.
+  // How long stop waits on the clock, once its grace is over, for work that ignores the abort.
   readonly stopTimeoutMs?: number;
 }
 
@@ -218,8 +216,6 @@ async function runStart<
 
   await scrubber.scrub();
 
-  const gate = createStoreGate({ ...plan.store, scrub: scrubber.scrub });
-
   const controller = new AbortController();
 
   const subjectTypes = collectCauseTypes(plan.features);
@@ -244,7 +240,7 @@ async function runStart<
 
   const opened = openKernel({
     actors: directory,
-    store: gate.store,
+    store: { ...plan.store, scrub: scrubber.scrub },
     log: store.log,
     writeLine: plan.log,
     keyRing: plan.keyRing,
@@ -414,7 +410,6 @@ async function runStart<
     scrubber,
     directory,
     sends: setup ? 'held' : 'running',
-    gate,
   });
 
   host.created = created;

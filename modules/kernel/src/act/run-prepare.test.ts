@@ -264,7 +264,7 @@ test('#act answers stopped, as begun, when the host stops during prepare, and th
   const states = await ctx.readActionStates();
 
   expect({ report, result, states }).toStrictEqual({
-    report: { abandoned: [], errors: [] },
+    report: { errors: [] },
     result: { kind: 'stopped', hasBegun: true },
     states: [],
   });
