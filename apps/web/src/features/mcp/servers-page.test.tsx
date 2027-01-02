@@ -457,6 +457,35 @@ test('it says why a sign-in did not start, and opens no site', async () => {
   ]);
 });
 
+test.each([
+  { name: 'a key', change: { access: 'key', signIn: null } as const },
+  { name: 'another address', change: { url: 'https://orchard.example/tools' } },
+])('it drops the problem of an old sign-in once the server has $name', async (row) => {
+  const server = buildMockServer({
+    access: 'needs-sign-in',
+    signIn: { clientID: 'nixie-orchard', scopes: [], isEnded: false },
+  });
+
+  const ctx = setupTest({ servers: [server] });
+
+  ctx.stub.updateResult('mcp.find-sign-in', {
+    kind: 'sent',
+    actionID: 'action-1',
+    outcome: { kind: 'failed', reason: 'the server does not say where to sign in' },
+  });
+
+  const signIn = await ctx.page.findByRole('button', { name: 'Sign in' });
+
+  await ctx.user.click(signIn);
+  await ctx.page.findByText(/The sign-in did not start/u);
+
+  ctx.showLatest([{ ...server, ...row.change }]);
+
+  await waitFor(() => {
+    expect(ctx.page.queryByText(/The sign-in did not start/u)).toBeNull();
+  });
+});
+
 test('it changes a server from what it holds, its client and scopes among it', async () => {
   const ctx = setupTest({
     servers: [buildMockServer({ about: 'Counts trees.', within: '10.0.0.0/8' })],
