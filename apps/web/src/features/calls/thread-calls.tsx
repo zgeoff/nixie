@@ -9,6 +9,7 @@ import { describeRequestError } from '../../system/errors/describe-request-error
 import { InlineLink } from '../../system/links/inline-link.ts';
 import type { ThreadPanelProps } from '../../system/modules/types.ts';
 import { barPopoverStyles } from '../../system/shell/bar-popover-styles.ts';
+import { usePanelRoom } from '../../system/shell/use-panel-room.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { CurrentCall } from './current-call.tsx';
 import { isCallShown } from './is-call-shown.ts';
@@ -226,6 +227,8 @@ function CallButton(props: CallButtonProps): ReactNode {
   };
 
   const callsAtOnce = canCall && only !== undefined && others.length === 0;
+
+  usePanelRoom(picker, isOpen && !callsAtOnce);
 
   useEffect(() => {
     const visible = isOpen && !callsAtOnce ? picker.current : null;

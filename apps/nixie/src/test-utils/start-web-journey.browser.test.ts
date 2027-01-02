@@ -93,6 +93,37 @@ test('it centres a line in the message box and keeps the thread pickers within t
   expect(visible).toBe(true);
 });
 
+test('it keeps the end of Options above the menu of a short phone', async () => {
+  const ctx = await setupTest({ conversation: [] });
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 667,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await ctx.waitForSelector('main textarea[aria-label="Message"]');
+  await ctx.openSummary('Options');
+  await ctx.waitForText('Start fresh');
+
+  await waitFor(async () => {
+    const end = await ctx.view.evaluate(`(() => {
+      const panel = document.querySelector('[data-options]');
+      const menu = document.querySelector('nav[aria-label="Main"]');
+      panel.scrollTop = panel.scrollHeight;
+      const last = [...panel.querySelectorAll('button')].at(-1);
+      return {
+        last: last.textContent,
+        fits: panel.getBoundingClientRect().bottom <= menu.getBoundingClientRect().top,
+        isInPanel: last.getBoundingClientRect().bottom <= panel.getBoundingClientRect().bottom,
+      };
+    })()`);
+
+    expect(end).toStrictEqual({ last: 'Start fresh', fits: true, isInPanel: true });
+  });
+});
+
 test('it keeps work and session controls beside Options on desktop and reachable on phones', async () => {
   const ctx = await setupTest({ conversation: [] });
 
