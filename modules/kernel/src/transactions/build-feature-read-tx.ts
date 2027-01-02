@@ -1,6 +1,7 @@
 import { ERASED_KIND } from '@heynixie/events';
 import invariant from 'tiny-invariant';
 import { buildTextDigest } from '../act/build-text-digest.ts';
+import { freezeDeep } from '../act/freeze-deep.ts';
 import { readEndedActions } from '../act/read-ended-actions.ts';
 import { readIntactEnvelopes } from '../act/read-intact-envelopes.ts';
 import { readOpenActionCounts } from '../act/read-open-action-counts.ts';
@@ -168,7 +169,7 @@ function getOwnEnvelope(
 
 function toPayloadOpened(eventID: string, read: PayloadRead): PayloadOpened {
   if (read.kind === 'present') {
-    return { kind: 'present', payload: read.payload };
+    return { kind: 'present', payload: freezeDeep(read.payload) };
   }
 
   if (read.kind === 'erased') {

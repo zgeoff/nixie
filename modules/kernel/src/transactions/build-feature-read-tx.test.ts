@@ -533,6 +533,19 @@ test('#readPayloads opens nothing for an empty list', async () => {
   expect([...opened]).toStrictEqual([]);
 });
 
+test('#readPayloads freezes each payload', async () => {
+  const ctx = await setupTest();
+  const bean = await ctx.sow('bean');
+  const dill = await ctx.sow('dill');
+  const opened = await ctx.readPayloads([bean.eventID, dill.eventID]);
+
+  const payloads = [...opened.values()].map((read) =>
+    read.kind === 'present' ? read.payload : null,
+  );
+
+  expect(payloads).toSatisfyAll((payload) => payload !== null && Object.isFrozen(payload));
+});
+
 test("#readPayloads refuses a batch that holds another feature's event", async () => {
   const ctx = await setupTest();
   const bean = await ctx.sow('bean');

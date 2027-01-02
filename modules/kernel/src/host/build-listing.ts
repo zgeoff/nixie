@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { freezeDeep } from '../act/freeze-deep.ts';
 import { buildFieldSchema } from '../authoring/build-field-schema.ts';
 import { linkedFieldSchemas } from '../authoring/linked-field-schemas.ts';
 import type { InstalledOperation } from '../kernel-parts.ts';
@@ -58,7 +59,8 @@ function resolveSchema(
     return found;
   }
 
-  const schema = z.toJSONSchema(type, { io });
+  // Every caller shares it, so one that changes it fails.
+  const schema = freezeDeep(z.toJSONSchema(type, { io }));
 
   known.set(type, schema);
 

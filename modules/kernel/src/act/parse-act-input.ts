@@ -1,5 +1,6 @@
 import type { JsonValue } from '../core-tier/types.ts';
 import type { AnyOperation, Issue } from '../types.ts';
+import { freezeDeep } from './freeze-deep.ts';
 import { parsePlainData } from './parse-plain-data.ts';
 import { toInputIssue } from './to-input-issue.ts';
 
@@ -8,7 +9,7 @@ export type ActInput =
   | { readonly kind: 'invalid'; readonly issues: readonly Issue[] };
 
 // Holds the input to its schema alone: the operation's check reads the store, so it runs apart. The
-// policy judges, and apply runs, the same value. The record keeps the plain copy, so an
+// policy judges, and apply runs, the same frozen value. The record keeps the plain copy, so an
 // answered question parses it again exactly as the caller sent it.
 export function parseActInput(operation: AnyOperation, input: unknown): ActInput {
   const plain = parsePlainData(input);
@@ -26,5 +27,5 @@ export function parseActInput(operation: AnyOperation, input: unknown): ActInput
     };
   }
 
-  return { kind: 'parsed', value: parsed.data, plain: plain.input };
+  return { kind: 'parsed', value: freezeDeep(parsed.data), plain: plain.input };
 }
