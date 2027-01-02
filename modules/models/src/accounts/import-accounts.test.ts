@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
-import { defineFeature } from '@heynixie/kernel';
+import { defineFeature, done } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { secrets } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { createModels } from '../create-models.ts';
 import { PROVIDERS_PROJECTION } from '../providers/providers-projection.ts';
 import { MODELS_MIGRATIONS } from '../schema/models-migrations.ts';
@@ -13,7 +14,7 @@ import { buildTestProvider } from '../test-utils/build-test-provider.ts';
 import { EMPTY_MODEL_INSPECTION } from '../test-utils/empty-model-inspection.ts';
 import type { ModelsTables } from '../types.ts';
 
-async function setupTest() {
+async function setupTest(origin = 'https://fern.test') {
   const provider = buildTestProvider({ id: 'fern' });
 
   invariant(provider.connect.kind === 'paste');
@@ -30,7 +31,26 @@ async function setupTest() {
   });
 
   const feature = kit.feature({
-    operations: {},
+    operations: {
+      'models.connect': kit.operation({
+        description: 'Keep the earlier model connection.',
+        input: z.strictObject({}),
+        output: z.null(),
+        describe: () => ({ sentence: 'Connect', fields: [] }),
+        impact: () => ({
+          changesData: true,
+          widensAccess: true,
+          undoable: false,
+          destinations: [],
+          contacts: [origin],
+        }),
+        apply: async (tx) => {
+          await seed(tx.wired, tx.action.id);
+
+          return done(null);
+        },
+      }),
+    },
     projections: [
       kit.projection(PROVIDERS_PROJECTION),
       kit.projection(SIGN_INS_PROJECTION),
@@ -53,12 +73,12 @@ async function setupTest() {
   const previous = await startTestHost({
     features: [feature],
     services: [secrets.create({ alsoKnown: new Set() })],
-    upgrade: async (wired) => {
-      await next?.models.importText(wired);
+    upgrade: async (wired, _expire, checks) => {
+      await next?.models.importText(wired, (id, place) => checks(id, 'models.connect', place));
     },
   });
 
-  const seed = kit.port(async (tx) => {
+  const seed = kit.port(async (tx, actionID: string) => {
     const key = 'mint-orchid-flower';
 
     await kit.uses.key.put(tx, { label: 'a pasted key', value: key });
@@ -69,7 +89,7 @@ async function setupTest() {
       clear: {
         provider: 'fern',
         by: 'you',
-        actionID: 'action-fir',
+        actionID,
         fingerprint: tx.fingerprint(key).slice(0, 8),
       },
     });
@@ -86,7 +106,11 @@ async function setupTest() {
   });
 
   return {
-    writeLegacy: () => previous.host.writePorts(seed),
+    writeLegacy: async () => {
+      const saved = await previous.capability().act('models.connect', {});
+
+      invariant(saved.kind === 'done', saved.kind);
+    },
     upgrade: async () => {
       const built = create();
 
@@ -126,6 +150,32 @@ async function setupTest() {
     },
   };
 }
+
+test('it keeps a legacy account disabled if the earlier action approved a different destination', async () => {
+  const ctx = await setupTest('https://woodland.test');
+
+  await ctx.writeLegacy();
+
+  const rebuilt = await ctx.upgrade();
+
+  const [account] = rebuilt.after.connections;
+
+  invariant(account !== undefined);
+
+  expect({
+    permissions: account.permissions,
+    chosen: rebuilt.after.conversation.choice?.connectionID,
+    waiting: rebuilt.after.conversation.waiting,
+  }).toStrictEqual({
+    permissions: [],
+    chosen: account.connectionID,
+    waiting: expect.stringContaining('Allow'),
+  });
+
+  const approved = await rebuilt.permission('models.allow', account.connectionID);
+
+  expect(approved.kind).toBe('done');
+});
 
 test('it resumes an earlier turn only with the imported permission that covered it', async () => {
   const ctx = await setupTest();

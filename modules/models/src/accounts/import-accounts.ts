@@ -1,5 +1,5 @@
 import type { ModelChoice } from '@heynixie/agent';
-import type { FeatureKit, WriteTx } from '@heynixie/kernel';
+import type { FeatureKit, Reach, WriteTx } from '@heynixie/kernel';
 import type { SecretsService, Sites } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -9,8 +9,12 @@ import { parseConnectedPayload } from '../providers/parse-connected-payload.ts';
 import { modelsSettings } from '../settings/models-settings.ts';
 import type { ModelsDeps, ModelsScope } from '../types.ts';
 import { ACCOUNT_KINDS } from './accounts-projection.ts';
-import { TEXT_USES } from './build-products.ts';
 import { writeGrant } from './write-grant.ts';
+
+// Frozen at the cutover. Later jobs always need a new approval.
+const importedTextUses = ['conversation', 'activity', 'call-summary'];
+
+type CheckContact = (actionID: string, place: Pick<Reach, 'origin' | 'within'>) => Promise<boolean>;
 
 interface FormerKey {
   readonly catalogue?: string | null;
@@ -28,7 +32,7 @@ export function importAccounts(
   kit: Pick<FeatureKit<ModelsScope>, 'port'>,
   deps: ModelsDeps<unknown>,
 ) {
-  const importText = kit.port(async (tx) => {
+  const importText = kit.port(async (tx, check: CheckContact) => {
     const whole = await tx.readIsWhole(['providers', 'sign-ins', 'connections']);
 
     invariant(whole, 'Cannot import incomplete model account history.');
@@ -97,11 +101,14 @@ export function importAccounts(
           payload: account === undefined ? {} : { account },
         });
 
-        if (old.action_id !== null && kept.sites !== null) {
-          for (const use of TEXT_USES) {
+        const proven =
+          old.action_id === null ? false : await check(old.action_id, provider.reaches);
+
+        if (proven && kept.sites !== null) {
+          for (const purpose of importedTextUses) {
             await writeGrant(tx, {
               connectionID,
-              purpose: use.id,
+              purpose,
               sites: kept.sites,
               actionID: old.action_id,
               importedEventID: old.account_event_id,
@@ -135,61 +142,66 @@ export function importAccounts(
     }
   });
 
-  const importKey = kit.port(async (tx, key: FormerKey, transfer: SecretsService['transfer']) => {
-    const done = await readImport(tx, key.slot);
+  const importKey = kit.port(
+    async (tx, key: FormerKey, transfer: SecretsService['transfer'], check: CheckContact) => {
+      const done = await readImport(tx, key.slot);
 
-    if (done !== undefined) {
-      return { kind: 'imported' as const, connectionID: done.connection_id };
-    }
+      if (done !== undefined) {
+        return { kind: 'imported' as const, connectionID: done.connection_id };
+      }
 
-    const product = deps.products.find((item) => item.id === key.provider);
-    const use = product?.purposes.find((item) => item.id === key.purpose);
+      const product = deps.products.find((item) => item.id === key.provider);
+      const use = product?.purposes.find((item) => item.id === key.purpose);
 
-    if (product === undefined || use === undefined) {
-      return { kind: 'absent' as const };
-    }
+      if (product === undefined || use === undefined) {
+        return { kind: 'absent' as const };
+      }
 
-    const sites = await transfer(tx.wired, {
-      ref: key.ref,
-      from: key.from,
-      to: `models/${product.id}/`,
-    });
+      const moved = await transfer(tx.wired, {
+        ref: key.ref,
+        from: key.from,
+        to: `models/${product.id}/`,
+      });
 
-    const raw =
-      key.catalogue === null || key.catalogue === undefined
-        ? null
-        : z
-            .string()
-            .transform((text, ctx) => {
-              try {
-                const parsed: unknown = JSON.parse(text);
+      const raw =
+        key.catalogue === null || key.catalogue === undefined
+          ? null
+          : z
+              .string()
+              .transform((text, ctx) => {
+                try {
+                  const parsed: unknown = JSON.parse(text);
 
-                return parsed;
-              } catch {
-                ctx.addIssue({ code: 'custom', message: 'Unreadable earlier catalogue.' });
+                  return parsed;
+                } catch {
+                  ctx.addIssue({ code: 'custom', message: 'Unreadable earlier catalogue.' });
 
-                return z.NEVER;
-              }
-            })
-            .pipe(z.array(z.unknown()))
-            .safeParse(key.catalogue);
+                  return z.NEVER;
+                }
+              })
+              .pipe(z.array(z.unknown()))
+              .safeParse(key.catalogue);
 
-    const catalogue = raw?.success === true ? (use.catalogue?.validate(raw.data) ?? null) : null;
+      const catalogue = raw?.success === true ? (use.catalogue?.validate(raw.data) ?? null) : null;
+      const confirmed = key.actionID === null ? false : await check(key.actionID, use);
+      const proven = key.purpose === 'pictures' ? key.eventID !== null : confirmed;
+      const sites = proven ? (moved?.sites ?? null) : null;
 
-    const bound =
-      sites === null
-        ? { connectionID: null, permission: null }
-        : await importKeyAccount(
-            tx,
-            key,
-            { name: product.name, origin: use.origin, catalogue },
-            sites,
-          );
+      const bound =
+        moved === null
+          ? { connectionID: null, permission: null }
+          : await importKeyAccount(
+              tx,
+              key,
+              { name: product.name, origin: use.origin, catalogue },
+              sites,
+            );
 
-    await writeImport(tx, key.slot, key.subjectID, bound.connectionID);
+      await writeImport(tx, key.slot, key.subjectID, bound.connectionID);
 
-    return { kind: 'converted' as const, ...bound };
-  });
+      return { kind: 'converted' as const, ...bound };
+    },
+  );
 
   const startImport = kit.port(async (tx, slot: string) => {
     const previous = await readImport(tx, slot);
@@ -278,7 +290,12 @@ interface FormerProduct {
   readonly catalogue: string | null;
 }
 
-async function importKeyAccount(tx: Tx, key: FormerKey, product: FormerProduct, sites: Sites) {
+async function importKeyAccount(
+  tx: Tx,
+  key: FormerKey,
+  product: FormerProduct,
+  sites: Sites | null,
+) {
   const connectionID = await createAccount(tx, key.provider, `${product.name} · ${key.purpose}`);
 
   await tx.append({
@@ -294,7 +311,7 @@ async function importKeyAccount(tx: Tx, key: FormerKey, product: FormerProduct, 
     },
   });
 
-  if (key.actionID !== null || (key.purpose === 'pictures' && key.eventID !== null)) {
+  if (sites !== null) {
     const subject = await writeGrant(tx, {
       connectionID,
       purpose: key.purpose,

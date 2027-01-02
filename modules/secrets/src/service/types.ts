@@ -40,7 +40,10 @@ export interface SecretsService
   readonly unsealing: Unsealing;
 
   // Only the distribution can move a former holder's individual pasted key during upgrade.
-  readonly transfer: WiredPort<[move: { ref: string; from: string; to: string }], Sites | null>;
+  readonly transfer: WiredPort<
+    [move: { ref: string; from: string; to: string }],
+    { readonly sites: Sites | null } | null
+  >;
 
   // For the plan's scrubPayload: cuts each secret in alsoKnown out of an event.
   readonly scrubPayload: ScrubPayload;

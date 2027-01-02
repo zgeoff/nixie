@@ -8,7 +8,7 @@ import { isAccountProposal } from './is-account-proposal.ts';
 type Upgrade = NonNullable<HostPlan<readonly Feature[]>['upgrade']>;
 
 export function makeAccountUpgrade(built: NixieFeatures): Upgrade {
-  return async (wired, expire) => {
+  return async (wired, expire, checks) => {
     const cards = await built.modelChoice.startImport(wired, 'access/questions');
 
     if (cards) {
@@ -57,7 +57,7 @@ export function makeAccountUpgrade(built: NixieFeatures): Upgrade {
       await built.assistant.agents.upgradeOperations(wired, convertModelGrant);
     }
 
-    await built.modelChoice.importText(wired);
+    await built.modelChoice.importText(wired, (id, place) => checks(id, 'models.connect', place));
 
     if (wired.hasFeature('images')) {
       const pictures = await built.imaging.readLegacy(wired);
@@ -81,6 +81,7 @@ export function makeAccountUpgrade(built: NixieFeatures): Upgrade {
             actionID: null,
           },
           built.secretsService.transfer,
+          (id, place) => checks(id, 'images.connect', place),
         );
 
         if (imported.kind === 'converted') {
@@ -112,6 +113,7 @@ export function makeAccountUpgrade(built: NixieFeatures): Upgrade {
           purpose: 'live-speech',
         },
         built.secretsService.transfer,
+        (id, place) => checks(id, 'calls.connect', place),
       );
 
       if (result.kind === 'converted' && result.connectionID !== null) {
@@ -132,6 +134,7 @@ export function makeAccountUpgrade(built: NixieFeatures): Upgrade {
           purpose: 'recordings',
         },
         built.secretsService.transfer,
+        (id, place) => checks(id, 'recordings.connect', place),
       );
 
       if (result.kind === 'converted' && result.connectionID !== null) {

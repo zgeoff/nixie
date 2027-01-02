@@ -191,6 +191,34 @@ test('it interrupts only the requests made under the withdrawn permission', asyn
   await second.body?.cancel();
 });
 
+test('it transfers a pasted key with no recorded sites without granting any use', async () => {
+  const ctx = await setupTest();
+
+  const old = await ctx.host.host.writePorts((wired) =>
+    ctx.former.put({ wired }, { value: 'maple-acorn-mist', label: 'green' }),
+  );
+
+  const result = await ctx.host.host.writePorts((wired) =>
+    ctx.service.transfer(wired, { ref: old.ref, from: 'shop/prior/', to: 'shop/orders/' }),
+  );
+
+  expect(result).toStrictEqual({ sites: null });
+
+  await expect(
+    ctx.web.fetch(`${ctx.origin}/seeds`, { secret: ctx.shared.sealFor(old.ref, 'seeds', 'new') }),
+  ).rejects.toBeInstanceOf(SecretRefusedError);
+
+  ctx.grants.set('new', ctx.sites);
+
+  const reply = await ctx.web.fetch(`${ctx.origin}/seeds`, {
+    secret: ctx.shared.sealFor(old.ref, 'seeds', 'new'),
+  });
+
+  expect(reply.status).toBe(200);
+
+  await reply.body?.cancel();
+});
+
 test('it keeps the exact transferred reference after restart and denies its old holder', async () => {
   const ctx = await setupTest();
 

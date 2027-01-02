@@ -46,12 +46,11 @@ export function createKeyTransfer(
     if (
       kept.keyID !== null ||
       kept.isKeyPair ||
-      own.kind !== 'own' ||
-      own.signIn !== undefined ||
-      own.sites === undefined ||
-      'approvedByAction' in own.sites
+      own.kind === 'lost' ||
+      (own.kind === 'own' &&
+        (own.signIn !== undefined || (own.sites !== undefined && 'approvedByAction' in own.sites)))
     ) {
-      throw new SecretRefusedError('Only a pasted key with known sites can move.');
+      throw new SecretRefusedError('Only an identifiable pasted key can move.');
     }
 
     await tx.append({
@@ -66,6 +65,7 @@ export function createKeyTransfer(
       getRunning().door.cut(ref);
     });
 
-    return own.sites;
+    // A default of the old holder says nothing about its approved sites today.
+    return { sites: own.kind === 'own' ? (own.sites ?? null) : null };
   });
 }

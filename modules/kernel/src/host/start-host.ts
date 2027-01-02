@@ -1,5 +1,6 @@
 import { nameLog } from '@heynixie/logger';
 import invariant from 'tiny-invariant';
+import { checkUpgradeContact } from '../act/check-upgrade-contact.ts';
 import { readRuledContacts } from '../act/read-ruled-contacts.ts';
 import { writeStopCause } from '../act/write-stop-cause.ts';
 import { writeActor } from '../actors/write-actor.ts';
@@ -448,7 +449,13 @@ async function runStart<
   const upgrade = plan.upgrade;
 
   if (upgrade !== undefined) {
-    await opened.context.write((tx) => upgrade(tx.wired, expireChangedQuestions(tx, opened.parts)));
+    await opened.context.write((tx) =>
+      upgrade(
+        tx.wired,
+        expireChangedQuestions(tx, opened.parts),
+        checkUpgradeContact(tx, opened.context.log),
+      ),
+    );
   }
 
   // Before any sweep or worker: what was about to go out may have gone since the copy was taken.
