@@ -35,7 +35,7 @@ models 1 create-providers d61afd45cfc332004e1db8187c7120c9d2cac8604264e05af945a6
 models 2 create-sign-ins f460b6f12cff2a198ad17c933c0c7d298450c92d6b4b3a030db38e366dd4e6db
 models 3 create-copies 40e0065260717e66834ace0ff1cee3f5f115081d34d441edf82049ef125985c8
 models 4 create-connections 3e24bfc65e68408980b692168a1897f15386f175866fbfba58401d93033096ab
-models 5 drop-old-keys-and-unread-columns 02ed1ebdc15653b857e96c13e142f3fbd58ecb6d81fd0e52495ba1b34aa28850
+models 5 drop-old-keys-and-unread-columns 7e4fbe4e79c822c2ffe2c367e62333df82966638c65444c894e7a92998c2b715
 spending 0 create-charges 9441cb681a348be5e9cc4d95468a013572455d560f0fa4f712fec82ea650bd5c
 spending 1 create-requests 35c98be81c190717be0f1467e2ef63bd10b97278a3c2f62f77a365863e3852e5
 spending 2 create-rates ee4c2f721a1360d30744fd5303958cc5cf7dbeb1e2858012381708612cc3fe8c
@@ -94,6 +94,7 @@ kernel event 0 add-action-work
 kernel event 1 add-reach-actor
 threads event 0 use-account-operations
 agent event 0 name-request-account
+models event 0 drop-imported-event-id
 spending event 0 record-inference-cost
 computer event 0 add-view-action
 agents event 0 record-actor-source

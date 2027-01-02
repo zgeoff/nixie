@@ -30,9 +30,7 @@ export async function readChosenModel<Profile>(
   const now = pickAskedChoice(read.choices, asked);
 
   const picked =
-    asked.inTurn === undefined
-      ? now
-      : ({ kind: 'chosen', choice: await readTurnChoice(tx, asked.inTurn) } as const);
+    asked.inTurn === undefined ? now : ({ kind: 'chosen', choice: asked.inTurn } as const);
 
   return match(picked)
     .returnType<Promise<ReadModel<Profile> | null>>()
@@ -60,25 +58,6 @@ export async function readChosenModel<Profile>(
       }),
     )
     .exhaustive();
-}
-
-async function readTurnChoice(tx: ReadTx<ModelsScope>, choice: ModelChoice): Promise<ModelChoice> {
-  if (choice.connectionID !== undefined) {
-    return choice;
-  }
-
-  const original = await tx.db
-    .selectFrom('models_imports as i')
-    .innerJoin('models_grants as g', 'g.connection_id', 'i.connection_id')
-    .select(['g.connection_id', 'g.grant_id'])
-    .where('i.slot', '=', `text/${choice.provider}`)
-    .where('g.purpose', '=', 'conversation')
-    .where('g.imported_event_id', 'is not', null)
-    .executeTakeFirst();
-
-  return original === undefined
-    ? choice
-    : { ...choice, connectionID: original.connection_id, grantID: original.grant_id };
 }
 
 function buildWait(provider: string | null, text: string): WaitingModel {

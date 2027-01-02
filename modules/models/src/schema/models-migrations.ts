@@ -16,7 +16,8 @@ export const MODELS_MIGRATIONS: readonly Migration[] = [
       await db.schema.dropTable('models_providers').execute();
       await db.schema.dropTable('models_sign_ins').execute();
       await db.schema.alterTable('models_connections').dropColumn('action_id').execute();
-      await db.schema.alterTable('models_imports').dropColumn('subject_id').execute();
+      await db.schema.alterTable('models_grants').dropColumn('imported_event_id').execute();
+      await db.schema.dropTable('models_imports').execute();
     },
   },
 ];

@@ -15,13 +15,12 @@ async function setupTest() {
 
   const sites = provider.connect.sites;
 
-  // Stores events as an earlier release left them, before this one replays them.
+  // Stores the events before the models feature replays them.
   const kit = defineFeature<object>()({
     name: 'models',
     subjects: {
       connection: { shortIDPrefix: 'mcn', forget: 'never' },
       permission: { shortIDPrefix: 'mgr', forget: 'never' },
-      import: { shortIDPrefix: 'mup', forget: 'never' },
       settings: { shortIDPrefix: 'mdl', forget: 'plain' },
     },
     migrations: [],
@@ -38,7 +37,6 @@ async function setupTest() {
           'models.account-created',
           'models.account-activated',
           'models.use-allowed',
-          'models.account-imported',
           'models.settings-changed',
         ],
         reset: () => Promise.resolve(),
@@ -54,8 +52,8 @@ async function setupTest() {
   });
 
   return {
-    // An imported account, the uses it came with, and the choices that were bound to it.
-    writeImported: (purposes: readonly string[], choices: JsonObject) =>
+    // An account, the uses allowed for it, and the choices that name it.
+    writeStored: (purposes: readonly string[], choices: JsonObject) =>
       host.write(earlier, async (tx) => {
         const kept = await kit.uses.key.put(tx, {
           label: 'a pasted key',
@@ -93,7 +91,6 @@ async function setupTest() {
               connectionID: subject.id,
               purpose,
               actionID: 'action-1',
-              importedEventID: 'event-1',
             },
             payload: {
               sites: {
@@ -104,12 +101,6 @@ async function setupTest() {
             },
           });
         }
-
-        await tx.append({
-          kind: 'models.account-imported',
-          subject: tx.newSubject('models.import'),
-          clear: { slot: 'text/fern', subjectID: 'provider-1', connectionID: subject.id },
-        });
 
         await tx.append({
           kind: 'models.settings-changed',
@@ -142,7 +133,7 @@ async function setupTest() {
   };
 }
 
-test('it reads an imported account with the uses and the saved choices it came with', async () => {
+test('it reads a stored account with its uses and the saved choices that name it', async () => {
   const ctx = await setupTest();
 
   const choice = {
@@ -152,7 +143,7 @@ test('it reads an imported account with the uses and the saved choices it came w
     connectionID: 'connection-1',
   };
 
-  await ctx.writeImported(['conversation', 'activity', 'call-summary'], {
+  await ctx.writeStored(['conversation', 'activity', 'call-summary'], {
     conversation: choice,
     small: null,
     agentModels: { rush: { choice, about: 'Fast' } },
@@ -184,7 +175,7 @@ test('it reads an imported account with the uses and the saved choices it came w
   });
 });
 
-test('it keeps an account imported with no permission off until you allow its use', async () => {
+test('it keeps a stored account with no permission off until you allow its use', async () => {
   const ctx = await setupTest();
 
   const choice = {
@@ -194,7 +185,7 @@ test('it keeps an account imported with no permission off until you allow its us
     connectionID: 'connection-1',
   };
 
-  await ctx.writeImported([], { conversation: choice, small: null, agentModels: {} });
+  await ctx.writeStored([], { conversation: choice, small: null, agentModels: {} });
 
   const replayed = await ctx.replay();
   const before = await replayed.read();

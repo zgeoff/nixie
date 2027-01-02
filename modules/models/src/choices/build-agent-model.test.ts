@@ -46,7 +46,7 @@ async function setupTest() {
 
           return Promise.resolve(chosen);
         },
-        wakesOn: ['models.provider'],
+        wakesOn: ['models.connection'],
         noteRequestEnded: () => Promise.resolve(),
         runRecorder: () => Promise.resolve(null),
         onRequestSent: null,
@@ -131,7 +131,7 @@ test('it has a thread wait for the sandbox host, or for what its model waits for
 test('it wakes on what it knows and on what the distribution adds', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.build(ctx.ready).wakesOn).toStrictEqual(['models.provider', 'rules.rule']);
+  expect(ctx.build(ctx.ready).wakesOn).toStrictEqual(['models.connection', 'rules.rule']);
 });
 
 test('it sends an ask of a named role to its own model, and refuses unregistered roles and callers', async () => {

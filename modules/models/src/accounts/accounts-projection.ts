@@ -12,7 +12,6 @@ export const ACCOUNT_KINDS = {
   retired: 'models.account-retired',
   allowed: 'models.use-allowed',
   revoked: 'models.use-revoked',
-  imported: 'models.account-imported',
 } as const;
 
 const catalogue = z.object({ digest: z.string().nullable() });
@@ -30,12 +29,6 @@ const allowed = z.object({
   connectionID: z.string(),
   purpose: z.string(),
   actionID: z.string().nullable(),
-  importedEventID: z.string().nullable(),
-});
-
-const imported = z.object({
-  slot: z.string(),
-  connectionID: z.string().nullable(),
 });
 
 export const ACCOUNTS_PROJECTION: Projection<ModelsTables> = {
@@ -45,7 +38,6 @@ export const ACCOUNTS_PROJECTION: Projection<ModelsTables> = {
   reset: async (db) => {
     await db.deleteFrom('models_grants').execute();
     await db.deleteFrom('models_connections').execute();
-    await db.deleteFrom('models_imports').execute();
   },
   apply: async (db, event) => {
     const kind = event.kind;
@@ -157,28 +149,13 @@ export const ACCOUNTS_PROJECTION: Projection<ModelsTables> = {
           purpose: grant.purpose,
           event_id: eventID,
           action_id: grant.actionID,
-          imported_event_id: grant.importedEventID,
         })
         .execute();
 
       return;
     }
 
-    if (kind === ACCOUNT_KINDS.revoked) {
-      await db.deleteFrom('models_grants').where('grant_id', '=', subject.id).execute();
-
-      return;
-    }
-
-    const source = parseStored(kind, imported, clear);
-
-    await db
-      .insertInto('models_imports')
-      .values({
-        slot: source.slot,
-        connection_id: source.connectionID,
-      })
-      .execute();
+    await db.deleteFrom('models_grants').where('grant_id', '=', subject.id).execute();
   },
   forget: () => Promise.resolve(),
 };

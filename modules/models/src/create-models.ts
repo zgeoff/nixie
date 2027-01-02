@@ -46,6 +46,7 @@ import { readCheckedProviders } from './providers/read-checked-providers.ts';
 import { renderPlansLine } from './providers/render-plans-line.ts';
 import { writeKeyResult } from './providers/write-key-result.ts';
 import type { EndedRequest } from './providers/write-key-result.ts';
+import { dropImportedEventID } from './schema/drop-imported-event-id.ts';
 import { MODELS_MIGRATIONS } from './schema/models-migrations.ts';
 import { addedModelSchema } from './settings/added-model-schema.ts';
 import { modelsSettings } from './settings/models-settings.ts';
@@ -134,15 +135,14 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     subjects: {
       connection: { shortIDPrefix: 'mcn', forget: 'never' },
       permission: { shortIDPrefix: 'mgr', forget: 'never' },
-      import: { shortIDPrefix: 'mup', forget: 'never' },
       settings: { shortIDPrefix: 'mdl', forget: 'plain' },
-      provider: { shortIDPrefix: 'prv', forget: 'never' },
       'sign-in': { shortIDPrefix: 'msi', forget: 'never' },
 
       // A forget of a message leaves each copy that quotes it. The user deletes the copies all at once.
       copy: { shortIDPrefix: 'cpy', forget: 'never' },
     },
     migrations: MODELS_MIGRATIONS,
+    eventMigrations: [dropImportedEventID],
     uses: { ...providerUses, ...(copies === null ? {} : { files: copyFiles }) },
   });
 

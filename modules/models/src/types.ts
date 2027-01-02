@@ -237,10 +237,8 @@ export interface ModelsScope {
   readonly tables: ModelsTables;
   readonly subjects:
     | 'models.settings'
-    | 'models.provider'
     | 'models.sign-in'
     | 'models.copy'
     | 'models.connection'
-    | 'models.permission'
-    | 'models.import';
+    | 'models.permission';
 }
