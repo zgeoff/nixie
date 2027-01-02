@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { CodingConfirmation } from './coding-confirmation.tsx';
 import { CodingPressButton } from './coding-press-button.tsx';
 import { CODING_SUBJECT_TYPE } from './constants.ts';
@@ -15,10 +14,10 @@ export function SessionControls(props: SessionControlsProps): ReactNode {
   const isOpen = session.isFollowed || session.state === 'starting';
 
   return isOpen ? (
-    <div className={pageStyles.actions}>
+    <>
       <PauseButton session={session} />
       <StopButton session={session} />
-    </div>
+    </>
   ) : (
     <CloseButton session={session} />
   );

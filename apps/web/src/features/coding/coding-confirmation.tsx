@@ -1,5 +1,5 @@
 import type { OperationName } from '@heynixie/contract';
-import { ConfirmButtons, ConfirmationDialog, Pressable } from '@heynixie/design-system';
+import { ConfirmDialog, Pressable } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { useCodingAction } from './coding-press-button.tsx';
@@ -37,18 +37,18 @@ export function CodingConfirmation<Name extends OperationName>(
         }}
       />
       {open ? (
-        <ConfirmationDialog heading={props.heading} onDismiss={action.pending ? null : close}>
-          <p>{props.question}</p>
-          <ConfirmButtons
-            cancelLabel={props.keepLabel}
-            confirmLabel={props.confirmLabel}
-            disabled={action.disabled}
-            pending={action.pending}
-            onCancel={close}
-            onConfirm={action.send}
-          />
-          {action.feedback}
-        </ConfirmationDialog>
+        <ConfirmDialog
+          cancelLabel={props.keepLabel}
+          confirmLabel={props.confirmLabel}
+          heading={props.heading}
+          isDisabled={action.disabled}
+          isPending={action.isBusy}
+          onCancel={close}
+          onConfirm={action.send}
+          status={action.feedback}
+        >
+          {props.question}
+        </ConfirmDialog>
       ) : null}
     </>
   );

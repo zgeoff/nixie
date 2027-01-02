@@ -1,14 +1,14 @@
-import { ListHeading, Pressable } from '@heynixie/design-system';
+import { Dot, Empty, List, LoadMore, Loading, Row, Section } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { buildSessionQuery } from './build-session-query.ts';
-import { CodingLoadFailure } from './coding-load-failure.tsx';
 import { formatSessionEvent } from './format-session-event.ts';
 import { readSession } from './read-session.ts';
 import type { SessionEvent, SessionVisit } from './types.ts';
@@ -51,48 +51,36 @@ export function SessionHistory(props: SessionHistoryProps): ReactNode {
   const events = (read.data?.pages ?? []).flatMap((page) => page?.history ?? []);
 
   return (
-    <section aria-label="History" className={pageStyles.stack}>
-      <ListHeading title="History" detail="Newest first" />
-      {read.isPending ? (
-        <p role="status" className={pageStyles.muted}>
-          Loading its history…
-        </p>
+    <Section detail="Newest first" title="History">
+      {read.isPending ? <Loading>Loading its history…</Loading> : null}
+      {read.isFetchNextPageError ? null : (
+        <ReadProblem read={read}>History did not load.</ReadProblem>
+      )}
+      {read.data !== undefined && !read.hasNextPage && events.length === 0 ? (
+        <Empty>Nothing happened yet.</Empty>
       ) : null}
-      {read.isSuccess && !read.hasNextPage && events.length === 0 ? (
-        <p className={pageStyles.muted}>Nothing happened yet.</p>
-      ) : null}
-      <ul className={pageStyles.list}>
-        {events.map((event) => (
-          <HistoryRow event={event} key={event.eventID} />
-        ))}
-      </ul>
-      {read.isError ? (
-        <CodingLoadFailure
-          error={read.error}
-          onRetry={() => {
-            if (read.isFetchNextPageError) {
-              void read.fetchNextPage();
-            } else {
-              void read.refetch();
-            }
-          }}
-          sentence={
-            read.isFetchNextPageError ? 'Earlier events did not load.' : 'History did not load.'
+      {events.length === 0 ? null : (
+        <List density="compact">
+          {events.map((event) => (
+            <HistoryRow event={event} key={event.eventID} />
+          ))}
+        </List>
+      )}
+      {read.hasNextPage ? (
+        <LoadMore
+          failure={
+            read.isFetchNextPageError
+              ? `Earlier events did not load. ${describeRequestError(read.error)}`
+              : undefined
           }
-        />
-      ) : null}
-      {read.hasNextPage && !read.isFetchNextPageError ? (
-        <Pressable
-          kind="plain"
-          size="medium"
+          isLoading={read.isFetchingNextPage}
           label="Show earlier"
-          disabled={read.isFetchingNextPage}
-          onClick={() => {
+          onLoad={() => {
             void read.fetchNextPage();
           }}
         />
       ) : null}
-    </section>
+    </Section>
   );
 }
 
@@ -100,52 +88,21 @@ interface HistoryRowProps {
   readonly event: SessionEvent;
 }
 
-const words = css({ whiteSpace: 'pre-wrap', textStyle: 'listWords', overflowWrap: 'anywhere' });
-
 function HistoryRow(props: HistoryRowProps): ReactNode {
   const event = props.event;
 
+  const hasIssue =
+    event.what === 'blocked' || event.what === 'message-failed' || event.what === 'message-unsure';
+
   return (
-    <li
-      className={css({
-        display: 'grid',
-        gridTemplateColumns: 'minmax(0,1fr)',
-        gap: '2',
-        paddingBlock: '3',
-        paddingInlineStart: '4',
-        borderInlineStartWidth: '2px',
-        borderColor: 'border.slip',
-        position: 'relative',
-        _before: {
-          content: '""',
-          position: 'absolute',
-          top: '1.15rem',
-          left: '-6px',
-          width: '10px',
-          height: '10px',
-          borderRadius: 'round',
-          borderWidth: '1px',
-          borderColor: 'border.block',
-          backgroundColor: 'bright.sky',
-        },
-        '&[data-issue]::before': { backgroundColor: 'bright.pink' },
-      })}
-      data-issue={
-        event.what === 'blocked' ||
-        event.what === 'message-failed' ||
-        event.what === 'message-unsure' ||
-        undefined
-      }
+    <Row
+      facts={<ShownTime atMs={event.atMs} />}
+      mark={hasIssue ? <Dot tone="yellow" /> : null}
+      title={formatSessionEvent(event.what)}
     >
-      <span className={pageStyles.muted}>
-        <strong className={css({ color: 'text', textStyle: 'noteStrong' })}>
-          {formatSessionEvent(event.what)}
-        </strong>{' '}
-        · <ShownTime atMs={event.atMs} />
-      </span>
       {event.text === null || event.text === '' ? null : (
-        <p className={words}>{formatOutsideText(event.text)}</p>
+        <p className={css({ whiteSpace: 'pre-wrap' })}>{formatOutsideText(event.text)}</p>
       )}
-    </li>
+    </Row>
   );
 }

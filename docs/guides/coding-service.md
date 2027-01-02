@@ -42,7 +42,7 @@ The sessions run outside nixie, under atc's rules and not nixie's.
    `studio/local`.
 4. When the gateway's address is private, write its network in "Private range, if the service is in
    one".
-5. Press "Save". Expect: "Connected to", then the address and the machines that nixie may use.
+5. Press "Save". Expect: "Current connection", with the address and the machines that nixie may use.
 
 Try it with "Start a coding session" and the address of a repository. nixie asks you before it
 starts one. Open "Coding" in Stuff to follow the session. To stop the question for repositories on

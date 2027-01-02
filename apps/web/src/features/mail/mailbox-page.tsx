@@ -1,133 +1,69 @@
-import { Pressable, SlippedCard } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { Empty, Loading, Page, PageHeader } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { BackLink } from '../../system/links/back-link.tsx';
+import { PressLink } from '../../system/links/press-link.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { ConnectForm } from './connect-form.tsx';
 import { ConnectedMailbox } from './connected-mailbox.tsx';
 import { MailList } from './mail-list.tsx';
-import type { Mailbox } from './types.ts';
 
 // The assistant's own mailbox, and the mail that arrived there or went from it.
 export function MailboxPage(): ReactNode {
+  const nixie = useNixieClient();
+  const read = useQuery(buildOperationQuery(nixie, 'mail.read-mailbox', {}));
+  const mailbox = read.data ?? null;
+
   return (
-    <main className={pageStyles.page}>
-      <div className={pageStyles.rowHeader}>
-        <h1 className={pageStyles.heading}>Mailbox</h1>
-        <Link className={pageStyles.sectionLink} to="/mailbox-settings">
-          Mailbox settings
-        </Link>
-      </div>
-      <MailboxConnection isSetup={false} />
+    <Page>
+      <PageHeader
+        actions={
+          <PressLink kind="plain" label="Mailbox settings" size="medium" to="/mailbox-settings" />
+        }
+        facts={
+          mailbox === null ? null : (
+            <>
+              <p>{mailbox.address}</p>
+              <p>Ask nixie to read a message.</p>
+            </>
+          )
+        }
+        title="Mailbox"
+      />
+      <ReadProblem read={read}>The mailbox did not load.</ReadProblem>
+      {read.data === null ? (
+        <Empty>No mailbox connected. Open Mailbox settings to connect one.</Empty>
+      ) : null}
       <MailList />
-    </main>
+    </Page>
   );
 }
 
 export function MailboxSettingsPage(): ReactNode {
-  return (
-    <main className={pageStyles.page}>
-      <div className={pageStyles.rowHeader}>
-        <h1 className={pageStyles.heading}>Mailbox settings</h1>
-        <BackLink to="/mailbox" label="Mailbox" />
-      </div>
-      <MailboxConnection isSetup />
-    </main>
-  );
-}
-
-interface MailboxConnectionProps {
-  readonly isSetup: boolean;
-}
-
-function MailboxConnection(props: MailboxConnectionProps): ReactNode {
   const nixie = useNixieClient();
-  const mailbox = useQuery(buildOperationQuery(nixie, 'mail.read-mailbox', {}));
+  const read = useQuery(buildOperationQuery(nixie, 'mail.read-mailbox', {}));
+  const isCatchingUp = useCatchingUp('mail.read-mailbox');
+  const isDisabled = read.isFetching || read.isError || isCatchingUp;
 
-  // Keep an unfinished setup form on a failed refresh. A disconnect needs a current address.
-  const keepDraft = props.isSetup && mailbox.data === null;
-  const current = mailbox.isError && !keepDraft ? undefined : mailbox.data;
+  // A disconnect needs a current address. An unfinished form stays through a failed refresh.
+  const mailbox = read.isError ? null : read.data;
 
   return (
-    <>
-      {mailbox.isPending ? <p className={pageStyles.muted}>Loading the mailbox…</p> : null}
-      {mailbox.isError ? (
-        <div className={pageStyles.stack}>
-          <p role="alert">The mailbox did not load. {describeRequestError(mailbox.error)}</p>
-          <div>
-            <Pressable
-              kind="plain"
-              size="small"
-              label="Load the mailbox again"
-              disabled={mailbox.isFetching}
-              onClick={() => {
-                void mailbox.refetch();
-              }}
-            />
-          </div>
-        </div>
-      ) : null}
-      {current === undefined ? null : (
-        <MailboxPart
-          mailbox={current}
-          isSetup={props.isSetup}
-          isStale={mailbox.isFetching || mailbox.isError}
+    <Page>
+      <PageHeader back={<BackLink label="Mailbox" to="/mailbox" />} title="Mailbox settings" />
+      {read.isPending ? <Loading>Loading the mailbox…</Loading> : null}
+      <ReadProblem read={read}>The mailbox did not load.</ReadProblem>
+      {read.data === null ? <ConnectForm isDisabled={isDisabled} /> : null}
+      {mailbox === null || mailbox === undefined ? null : (
+        <ConnectedMailbox
+          isDisabled={isDisabled}
+          key={JSON.stringify([mailbox.mailboxID, mailbox.connectedAtMs, mailbox.tokenFingerprint])}
+          mailbox={mailbox}
         />
       )}
-    </>
-  );
-}
-
-interface MailboxPartProps extends MailboxConnectionProps {
-  readonly isStale: boolean;
-  readonly mailbox: Mailbox | null;
-}
-
-function MailboxPart(props: MailboxPartProps): ReactNode {
-  const isCatchingUp = useCatchingUp('mail.read-mailbox');
-  const isDisabled = props.isStale || isCatchingUp;
-
-  if (!props.isSetup) {
-    return props.mailbox === null ? (
-      <div>
-        <p>No mailbox connected. Open Mailbox settings to connect one.</p>
-        <p className={pageStyles.muted}>
-          You can still find mail nixie kept from earlier connections.
-        </p>
-      </div>
-    ) : (
-      <div>
-        <strong className={pageStyles.subheading}>{props.mailbox.address}</strong>
-        <p className={pageStyles.muted}>
-          Search includes past connections. Ask nixie to read a message.
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <SlippedCard variant="panel">
-      <div className={css({ padding: { base: '4', md: '6' } })}>
-        {props.mailbox === null ? (
-          <ConnectForm isDisabled={isDisabled} />
-        ) : (
-          <ConnectedMailbox
-            key={JSON.stringify([
-              props.mailbox.mailboxID,
-              props.mailbox.connectedAtMs,
-              props.mailbox.tokenFingerprint,
-            ])}
-            mailbox={props.mailbox}
-            isDisabled={isDisabled}
-          />
-        )}
-      </div>
-    </SlippedCard>
+    </Page>
   );
 }
