@@ -1323,7 +1323,7 @@ test('it hides the moment once a read finds it forgotten elsewhere', async () =>
     });
 
     expect(rendered.getByRole('alert')).toHaveTextContent(
-      'The moment did not load. There is no moment with that ID.',
+      'No moment has this ID. It may be forgotten.',
     );
   });
 

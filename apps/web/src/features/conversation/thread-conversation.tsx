@@ -1,4 +1,4 @@
-import { Ground, Loading, Note, ReadFailure } from '@heynixie/design-system';
+import { Empty, Ground, Loading, Note, ReadFailure } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -82,7 +82,7 @@ const overThread = css({
 });
 
 interface ConversationView {
-  readonly status: 'pending' | 'failed' | 'ready';
+  readonly status: 'pending' | 'failed' | 'missing' | 'ready';
   readonly messages: readonly Message[];
   readonly replies: readonly ReplyPreview[];
   readonly turn: TurnPreview | null;
@@ -366,6 +366,11 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
           <ReadFailure onRetry={conversation.onReloadRetry} size="inline">
             The conversation did not load.
           </ReadFailure>
+        ) : null}
+        {conversation.status === 'missing' ? (
+          <div role="alert">
+            <Empty>No thread has this ID.</Empty>
+          </div>
         ) : null}
         {conversation.isLiveUnavailable ? (
           <Note role="status">

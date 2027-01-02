@@ -207,6 +207,7 @@ test('it says that nixie has no record of a call it does not know', async () => 
 
   const words = await rendered.findByText('nixie has no record of that call.');
 
+  expect(rendered.getByRole('link', { name: 'Back to Yap' })).toHaveAttribute('href', '/');
   expect(words).toBeInTheDocument();
 });
 

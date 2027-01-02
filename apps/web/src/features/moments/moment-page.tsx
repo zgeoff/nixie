@@ -1,4 +1,5 @@
 import {
+  Empty,
   LoadMore,
   Loading,
   Page,
@@ -11,6 +12,7 @@ import { css } from '@heynixie/design-system/css';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
+import { match } from 'ts-pattern';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { readRefusalKind } from '../../system/act/read-refusal-kind.ts';
@@ -119,13 +121,18 @@ export function MomentPage(props: MomentPageProps): ReactNode {
       <Page width="split">
         {back}
         {read.isPending ? <Loading>Loading the moment…</Loading> : null}
-        {refusal === null ? (
-          <ReadProblem read={read}>The moment did not load.</ReadProblem>
-        ) : (
-          <ReadFailure reason={describeRequestError(read.error)}>
-            The moment did not load.
-          </ReadFailure>
-        )}
+        {match(refusal)
+          .with(null, () => <ReadProblem read={read}>The moment did not load.</ReadProblem>)
+          .with('not-found', () => (
+            <div role="alert">
+              <Empty>No moment has this ID. It may be forgotten.</Empty>
+            </div>
+          ))
+          .otherwise(() => (
+            <ReadFailure reason={describeRequestError(read.error)}>
+              The moment did not load.
+            </ReadFailure>
+          ))}
         {refusal === 'damaged' ? forget : null}
       </Page>
     );
