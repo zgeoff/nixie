@@ -1,12 +1,11 @@
-import { Pressable, TextField } from '@heynixie/design-system';
+import { Inline, Pressable, Section, TextField } from '@heynixie/design-system';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 
 interface ConnectFormProps {
   readonly isDisabled: boolean;
@@ -31,7 +30,6 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
   return (
     <form
       aria-label="Connect a mailbox"
-      className={pageStyles.stack}
       onSubmit={(event) => {
         event.preventDefault();
 
@@ -40,13 +38,10 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
         }
       }}
     >
-      <div>
-        <h2 className={pageStyles.subheading}>Connect Fastmail</h2>
-        <p className={pageStyles.muted}>
-          Use a separate mailbox for nixie. Only new mail arrives here.
-        </p>
-      </div>
-      <div className={pageStyles.stack}>
+      <Section
+        detail="Use a separate mailbox for nixie. Only new mail arrives here."
+        title="Connect Fastmail"
+      >
         <TextField
           label="Address"
           required
@@ -74,18 +69,18 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
           type="password"
           value={connect.secret}
         />
-        <Pressable
-          kind="sky"
-          size="medium"
-          type="submit"
-          disabled={!canConnect}
-          label={connect.isPending ? 'Connecting…' : 'Connect'}
-        />
-      </div>
-      <PressWait press={connect.press} />
-      {connect.error === null ? null : (
-        <p role="alert">{describePressError('The mailbox did not connect.', connect.error)}</p>
-      )}
+        <Inline>
+          <Pressable
+            disabled={!canConnect}
+            kind="sky"
+            label={connect.isPending ? 'Connecting…' : 'Connect'}
+            size="medium"
+            type="submit"
+          />
+        </Inline>
+        <PressWait press={connect.press} />
+        <PressError error={connect.error}>The mailbox did not connect.</PressError>
+      </Section>
     </form>
   );
 }

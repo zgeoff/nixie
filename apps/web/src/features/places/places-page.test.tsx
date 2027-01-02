@@ -40,7 +40,7 @@ function setupTest() {
       const edit = await page.findByRole('button', { name: 'Edit seeds.example' });
 
       await user.click(edit);
-      await user.click(page.getByRole('radio', { name: 'Known' }));
+      await user.click(within(page.getByRole('dialog')).getByRole('button', { name: 'Known' }));
       await user.click(page.getByRole('button', { name: 'Save' }));
     },
     sheet,
@@ -109,7 +109,7 @@ test('it keeps one edit to one operation and never claims a second change', asyn
   expect(name).toHaveFocus();
   expect(dialog.getByRole('textbox', { name: 'Destination' })).toHaveAttribute('readonly');
 
-  const block = dialog.getByRole('radio', { name: 'Blocked' });
+  const block = dialog.getByRole('button', { name: 'Blocked' });
 
   await ctx.user.type(name, 'Shop');
 
@@ -199,7 +199,7 @@ test('it lists your own places first, then the known ones, then the blocked ones
     },
     {
       name: 'sam@shop.example',
-      text: expect.toStartWith('Samsam@shop.exampleKnownEmail address · Added from a card'),
+      text: expect.toStartWith('SamKnownsam@shop.exampleEmail address · Added from a card'),
       controls: ['Edit sam@shop.example', 'Actions for sam@shop.example'],
     },
     {
@@ -233,7 +233,7 @@ test('it says so when the list holds no places', async () => {
   const ctx = setupTest();
   const rendered = render(<PlacesPage />, { nixie: ctx.nixie });
 
-  await expect(rendered.findByText('No places yet.')).resolves.toBeInTheDocument();
+  await expect(rendered.findByText('No places yet')).resolves.toBeInTheDocument();
 });
 
 test('it says that the places did not load, and loads them on a press', async () => {
@@ -247,7 +247,7 @@ test('it says that the places did not load, and loads them on a press', async ()
 
   const rendered = render(<PlacesPage />, { nixie: ctx.nixie });
 
-  const again = await rendered.findByRole('button', { name: 'Load them again' });
+  const again = await rendered.findByRole('button', { name: 'Try again' });
 
   ctx.updateValue('places.list', {
     places: [buildMockListedPlace()],
@@ -268,7 +268,7 @@ test('it adds a known place with a name, clears the form and shows the place', a
   const ctx = setupTest();
   const rendered = render(<PlacesPage />, { nixie: ctx.nixie });
 
-  await rendered.findByText('No places yet.');
+  await rendered.findByText('No places yet');
   await ctx.user.click(rendered.getByRole('button', { name: 'Add a place' }));
 
   const form = within(rendered.getByRole('form', { name: 'Add a place' }));
@@ -299,7 +299,7 @@ test('it blocks a place that you add as blocked', async () => {
   const ctx = setupTest();
   const rendered = render(<PlacesPage />, { nixie: ctx.nixie });
 
-  await rendered.findByText('No places yet.');
+  await rendered.findByText('No places yet');
   await ctx.user.click(rendered.getByRole('button', { name: 'Add a place' }));
 
   const form = within(rendered.getByRole('form', { name: 'Add a place' }));
@@ -309,7 +309,7 @@ test('it blocks a place that you add as blocked', async () => {
     'ads.example',
   );
 
-  await ctx.user.click(form.getByRole('radio', { name: 'Blocked' }));
+  await ctx.user.click(form.getByRole('button', { name: 'Blocked' }));
   await ctx.user.click(form.getByRole('button', { name: 'Add place' }));
 
   const status = await form.findByRole('status');
@@ -337,7 +337,7 @@ test.each([
 
   const rendered = render(<PlacesPage />, { nixie: ctx.nixie });
 
-  await rendered.findByText('No places yet.');
+  await rendered.findByText('No places yet');
   await ctx.user.click(rendered.getByRole('button', { name: 'Add a place' }));
 
   const form = within(rendered.getByRole('form', { name: 'Add a place' }));
@@ -347,7 +347,7 @@ test.each([
     'seeds.example',
   );
 
-  await ctx.user.click(form.getByRole('radio', { name: level }));
+  await ctx.user.click(form.getByRole('button', { name: level }));
   await ctx.user.click(form.getByRole('button', { name: 'Add place' }));
 
   await expect(form.findByRole('status')).resolves.toHaveTextContent(expected);
@@ -367,7 +367,7 @@ test.each([
 
     const rendered = render(<PlacesPage />, { nixie: ctx.nixie });
 
-    await rendered.findByText('No places yet.');
+    await rendered.findByText('No places yet');
     await ctx.user.click(rendered.getByRole('button', { name: 'Add a place' }));
 
     const form = within(rendered.getByRole('form', { name: 'Add a place' }));
@@ -392,7 +392,10 @@ test('it blocks a known place from the editor with no passkey', async () => {
   const edit = await rendered.findByRole('button', { name: 'Edit seeds.example' });
 
   await ctx.user.click(edit);
-  await ctx.user.click(rendered.getByRole('radio', { name: 'Blocked' }));
+
+  await ctx.user.click(
+    within(rendered.getByRole('dialog')).getByRole('button', { name: 'Blocked' }),
+  );
 
   const block = rendered.getByRole('button', { name: 'Save' });
 
@@ -500,7 +503,7 @@ test('it removes a known place after confirmation', async () => {
   ctx.updateValue('places.list', { places: [], total: 0, nextAfter: null });
 
   await ctx.user.click(remove);
-  await rendered.findByText('No places yet.');
+  await rendered.findByText('No places yet');
 
   expect(ctx.readChanges()).toStrictEqual([['places.remove', { placeID: 'place-1' }]]);
 });
@@ -855,7 +858,7 @@ test('it searches only the latest text after a pause without waiting for Enter',
   const ctx = setupTest();
   const rendered = render(<PlacesPage />, { nixie: ctx.nixie });
 
-  await rendered.findByText('No places yet.');
+  await rendered.findByText('No places yet');
 
   const search = rendered.getByRole('searchbox', { name: 'Search places' });
 
@@ -898,7 +901,7 @@ test('it keeps the form open while adding a place and shows the refusal beside t
   await ctx.user.type(destination, 'fern.example{Enter}');
   await rendered.findByRole('button', { name: 'Adding…' });
 
-  const close = rendered.getByRole('button', { name: 'Close form' });
+  const close = rendered.getByRole('button', { name: 'Close' });
 
   await ctx.user.click(close);
 
@@ -934,7 +937,7 @@ test('it prevents blocking a removed host while refreshing the cached Known list
   ctx.updateValue('places.list', { places: [], total: 0, nextAfter: null });
 
   await ctx.user.click(remove);
-  await rendered.findByText('No places yet.');
+  await rendered.findByText('No places yet');
 
   const gate = ctx.hold('places.list');
 
@@ -990,7 +993,7 @@ test('it requires a successful refresh before loading more places after a failed
   const ctx = setupTest();
   const rendered = render(<PlacesPage />, { nixie: ctx.nixie });
 
-  await rendered.findByText('No places yet.');
+  await rendered.findByText('No places yet');
 
   const known = rendered.getByRole('button', { name: 'Known' });
   const soil = buildMockListedPlace({ placeID: 'place-2', place: 'soil.example' });
@@ -1017,20 +1020,10 @@ test('it requires a successful refresh before loading more places after a failed
 
   await ctx.user.click(known);
 
-  const reload = await rendered.findByRole('button', { name: 'Load them again' });
-
-  const more = rendered.getByRole('button', { name: 'Show more places' });
-
-  ctx.updateValue('places.list', {
-    places: [buildMockListedPlace({ placeID: 'place-3', place: 'pond.example' })],
-    total: 2,
-    nextAfter: null,
-  });
-
-  await ctx.user.click(more);
+  const reload = await rendered.findByRole('button', { name: 'Try again' });
 
   expect(ctx.calls.at(-1)?.input).toStrictEqual({ detail: true, limit: 200, level: 'known' });
-  expect(more).toBeDisabled();
+  expect(rendered.queryByRole('button', { name: 'Show more places' })).toBeNull();
 
   ctx.updateValue('places.list', { places: [soil], total: 2, nextAfter: 'place-2' });
 
@@ -1072,4 +1065,68 @@ test('it keeps matching places visible but prevents changes while the new search
   await waitFor(() => {
     expect(within(row).getByRole('button', { name: 'Edit seeds.example' })).toBeEnabled();
   });
+});
+
+test('it keeps the place editor open on a press outside once you change the status', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('places.list', { places: [buildMockListedPlace()], total: 1, nextAfter: null });
+
+  const rendered = render(<PlacesPage />, { nixie: ctx.nixie });
+
+  const change = await rendered.findByRole('button', { name: 'Edit seeds.example' });
+
+  await ctx.user.click(change);
+
+  const dialog = rendered.getByRole('dialog', { name: 'Edit place' });
+
+  await ctx.user.click(within(dialog).getByRole('button', { name: 'Blocked' }));
+  await ctx.user.click(dialog);
+
+  expect(dialog).toBeInTheDocument();
+});
+
+test('it keeps the add form open on a press outside once you change the status', async () => {
+  const ctx = setupTest();
+  const rendered = render(<PlacesPage />, { nixie: ctx.nixie });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add a place' }));
+
+  const dialog = rendered.getByRole('dialog', { name: 'Add a place' });
+
+  await ctx.user.click(within(dialog).getByRole('button', { name: 'Blocked' }));
+  await ctx.user.click(dialog);
+
+  expect(dialog).toBeInTheDocument();
+});
+
+test('it keeps the places on screen, with every change off, while another level loads', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('places.list', { places: [buildMockListedPlace()], total: 1, nextAfter: null });
+
+  const rendered = render(<PlacesPage />, { nixie: ctx.nixie });
+
+  const row = await rendered.findByRole('listitem', { name: 'seeds.example' });
+
+  const gate = ctx.hold('places.list');
+
+  ctx.updateValue('places.list', { places: [], total: 0, nextAfter: null });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Blocked' }));
+  await rendered.findByText('Searching…');
+
+  expect({
+    isShown: row.isConnected,
+    isEmpty: rendered.queryByText(/No places match/u) !== null,
+    on: within(row)
+      .getAllByRole('button')
+      .filter((button) => !button.hasAttribute('disabled')),
+  }).toStrictEqual({ isShown: true, isEmpty: false, on: [] });
+
+  gate.resolve();
+
+  await rendered.findByText(/No places match/u);
+
+  expect(row).not.toBeInTheDocument();
 });

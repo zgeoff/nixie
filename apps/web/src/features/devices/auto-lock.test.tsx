@@ -195,7 +195,7 @@ test('it offers another read when the lock setting fails to load', async () => {
     nowMs: 0,
   });
 
-  await ctx.user.click(rendered.getByRole('button', { name: 'Load the setting again' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Try again' }));
 
   await expect(rendered.findByRole('spinbutton')).resolves.toHaveValue(5);
 });

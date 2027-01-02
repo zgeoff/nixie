@@ -182,7 +182,7 @@ test('it says that the mailbox did not load, and loads it on a press', async () 
 
   const rendered = ctx.renderPage('/mailbox-settings');
 
-  const again = await rendered.findByRole('button', { name: 'Load the mailbox again' });
+  const again = await rendered.findByRole('button', { name: 'Try again' });
 
   // the form would offer to connect a mailbox while one may be connected
   const forms = rendered.queryAllByRole('form').length;
@@ -206,7 +206,7 @@ test('it says that the mail did not load, and loads it on a press', async () => 
 
   const rendered = ctx.renderPage();
 
-  const again = await rendered.findByRole('button', { name: 'Load it again' });
+  const again = await rendered.findByRole('button', { name: 'Try again' });
 
   ctx.updateValue('mail.list', { mails: [], next: null });
 
@@ -319,8 +319,8 @@ test('it keeps the mailbox when you press Keep', async () => {
 
   expect({
     changes: ctx.readChanges(),
-    groups: rendered.queryAllByRole('group', { name: 'Disconnect the mailbox' }).length,
-  }).toStrictEqual({ changes: [], groups: 0 });
+    dialogs: rendered.queryAllByRole('dialog').length,
+  }).toStrictEqual({ changes: [], dialogs: 0 });
 });
 
 test("it forgets a mail with the feature's own forget, on a second press", async () => {
@@ -496,14 +496,16 @@ test('it retries the failed older page without replacing newer mail', async () =
 
   await ctx.user.click(older);
 
-  const retry = await rendered.findByRole('button', { name: 'Load it again' });
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('Older mail did not load.');
 
   ctx.updateValue('mail.list', {
     mails: [buildMockListedMail({ subject: 'Harbour' })],
     next: null,
   });
 
-  await ctx.user.click(retry);
+  await ctx.user.click(older);
   await rendered.findByText('Harbour');
 
   expect(rendered.queryByText('Shoal')).toBeInTheDocument();
@@ -528,7 +530,7 @@ test('it closes the disconnect question if another mailbox takes its place', asy
 
   await rendered.findByText('reef@mail.example');
 
-  expect(rendered.queryByRole('group', { name: 'Disconnect the mailbox' })).toBeNull();
+  expect(rendered.queryByRole('dialog')).toBeNull();
 });
 
 test('it keeps a forget question attached to its mail while you search and clear with Escape', async () => {
@@ -578,7 +580,7 @@ test('it closes a disconnect question when it can no longer check the connected 
   ctx.updateResult('mail.read-mailbox', { kind: 'unreachable', operation: 'mail.read-mailbox' });
   globalThis.dispatchEvent(new Event('visibilitychange'));
 
-  await rendered.findByRole('button', { name: 'Load the mailbox again' });
+  await rendered.findByRole('button', { name: 'Try again' });
 
   expect(rendered.queryByRole('button', { name: 'Disconnect it' })).toBeNull();
   expect(rendered.queryByRole('form')).toBeNull();
@@ -599,7 +601,7 @@ test('it protects a filled form during a failed refresh and its retry', async ()
   ctx.updateResult('mail.read-mailbox', { kind: 'unreachable', operation: 'mail.read-mailbox' });
   globalThis.dispatchEvent(new Event('visibilitychange'));
 
-  const retry = await rendered.findByRole('button', { name: 'Load the mailbox again' });
+  const retry = await rendered.findByRole('button', { name: 'Try again' });
 
   const connect = rendered.getByRole('button', { name: 'Connect' });
 
@@ -682,7 +684,7 @@ test('it tells you when queued mail expires before you disconnect', async () => 
 
   await ctx.user.click(disconnect);
 
-  expect(rendered.getByRole('group', { name: 'Disconnect the mailbox' })).toHaveTextContent(
+  expect(rendered.getByRole('dialog', { name: 'Disconnect the mailbox?' })).toHaveTextContent(
     '24 hours or if you connect a different address',
   );
 });
@@ -778,4 +780,32 @@ test('it hides the erased mail immediately and keeps it hidden if the refresh fa
   expect(page.queryByText('Morning ferry')).toBeNull();
   expect(page.queryByText('pier@example.org')).toBeNull();
   expect(page.getByText('Evening ferry')).toBeVisible();
+});
+
+test('it keeps the mail on screen until the unread mail arrives', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('mail.list', {
+    mails: [buildMockListedMail({ subject: 'Herb seeds', isUnread: false })],
+    next: null,
+  });
+
+  const rendered = ctx.renderPage();
+
+  const subject = await rendered.findByText('Herb seeds');
+
+  const gate = ctx.hold('mail.list');
+
+  ctx.updateValue('mail.list', { mails: [], next: null });
+
+  await ctx.user.click(rendered.getByRole('checkbox', { name: 'Unread only' }));
+
+  expect(subject).toBeVisible();
+  expect(rendered.queryByText('No unread mail.')).toBeNull();
+
+  gate.resolve();
+
+  await rendered.findByText('No unread mail.');
+
+  expect(subject).not.toBeInTheDocument();
 });

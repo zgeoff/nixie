@@ -491,7 +491,10 @@ test('it keeps the missing desktop visible after a successful availability check
     ctx.page.show();
   });
 
-  expect(rendered.getByRole('status')).toHaveTextContent('No computer configured.');
+  expect(rendered.getByRole('status')).toHaveTextContent(
+    'No computer. Set up a sandbox host to add one.',
+  );
+
   expect(rendered.queryByRole('button')).toBeNull();
   expect(ctx.sockets.opened).toHaveLength(1);
   expect(ctx.viewers.started).toHaveLength(0);

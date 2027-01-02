@@ -1,14 +1,14 @@
 import type { InputOf } from '@heynixie/contract';
-import { ActionMenu, ConfirmButtons, ConfirmationDialog } from '@heynixie/design-system';
+import { ActionMenu, ConfirmDialog } from '@heynixie/design-system';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import type { OpenPress } from '../../system/act/open-presses.ts';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../../system/forget/constants.ts';
 import type { ListedWidget } from './types.ts';
 
@@ -82,32 +82,29 @@ export function WidgetForget(props: WidgetForgetProps): ReactNode {
         ]}
       />
       {question === null ? null : (
-        <ConfirmationDialog
+        <ConfirmDialog
+          cancelLabel="Keep it"
+          confirmLabel="Forget it for good"
           heading={`Forget ${question.input.name}?`}
-          onDismiss={forget.isPending ? null : close}
+          isDisabled={forget.isPending}
+          isPending={forget.isPending && press.openSheet === null}
+          onCancel={close}
+          onConfirm={() => {
+            forget.mutate(question.input);
+          }}
+          status={
+            <>
+              <PressWait press={press} />
+              <PressError error={forget.error}>{`${widget.name} is still there.`}</PressError>
+            </>
+          }
         >
-          <span>
-            This erases every revision of {question.input.name} and its files for good.{' '}
-            {question.names.length === 0
-              ? null
-              : `These instances go with it: ${question.names.join(', ')}. `}
-            What its pages sent and past messages stay. {BACKUPS_KEEP_FORGOTTEN_TEXT}
-          </span>
-          <ConfirmButtons
-            disabled={forget.isPending}
-            pending={forget.isPending}
-            onConfirm={() => {
-              forget.mutate(question.input);
-            }}
-            onCancel={close}
-            confirmLabel="Forget it for good"
-            cancelLabel="Keep it"
-          />
-          <PressWait press={press} />
-          {forget.isError ? (
-            <p role="alert">{describePressError(`${widget.name} is still there.`, forget.error)}</p>
-          ) : null}
-        </ConfirmationDialog>
+          This erases every revision of {question.input.name} and its files for good.{' '}
+          {question.names.length === 0
+            ? null
+            : `These instances go with it: ${question.names.join(', ')}. `}
+          What its pages sent and past messages stay. {BACKUPS_KEEP_FORGOTTEN_TEXT}
+        </ConfirmDialog>
       )}
     </>
   );

@@ -35,6 +35,11 @@ export type LockOpener =
 // Answers at the next press of the button that opens the passkey sheet.
 export type WaitForPress = () => Promise<void>;
 
+export interface NamedPasskey {
+  readonly passkeyID: string;
+  readonly name: string;
+}
+
 export interface VaultModuleOptions {
   readonly passkeysPage?: string;
 }

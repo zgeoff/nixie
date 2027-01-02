@@ -1,11 +1,9 @@
-import { Ground, Pressable, SlippedCard } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { Loading, Notice, Page, PageHeader, Pressable, Section } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { AccountList } from './account-list.tsx';
 import { ClientSection } from './client-section.tsx';
@@ -27,32 +25,22 @@ export function GooglePage(): ReactNode {
     typeof setup.data.returnURL === 'string';
 
   return (
-    <main className={pageStyles.page}>
-      <header>
-        <h1 className={pageStyles.heading}>Google</h1>
-        <p className={pageStyles.muted}>
-          Connect a Google account, and the assistant can work in its Gmail, Calendar and Drive.
-        </p>
-      </header>
+    <Page>
+      <PageHeader
+        facts="Connect a Google account, and the assistant can work in its Gmail, Calendar and Drive."
+        title="Google"
+      />
       {hasNoAddress ? (
-        <div className={css({ paddingInlineEnd: 'slipX', paddingBottom: 'slipY' })}>
-          <SlippedCard variant="panel" role="alert">
-            <div className={css({ padding: '4', display: 'grid', gap: '2' })}>
-              <h2 className={css({ textStyle: 'panelTitle' })}>
-                Set your web address before signing in
-              </h2>
-              <p>
-                Google needs a return address. Set <code>NIXIE_ORIGIN</code> to the HTTPS address
-                you use to open nixie, then restart nixie and reload this page.
-              </p>
-            </div>
-          </SlippedCard>
+        <div role="alert">
+          <Notice title="Set your web address before signing in" tone="pink">
+            Google needs a return address. Set <code>NIXIE_ORIGIN</code> to the HTTPS address you
+            use to open nixie, then restart nixie and reload this page.
+          </Notice>
         </div>
       ) : null}
       {shown?.clientID === null ? (
-        <section className={pageStyles.stack}>
-          <div className={pageStyles.rowHeader}>
-            <h2 className={pageStyles.subheading}>Set up your Google client</h2>
+        <Section
+          actions={
             <Pressable
               size="small"
               kind="plain"
@@ -61,50 +49,22 @@ export function GooglePage(): ReactNode {
                 document.querySelector<HTMLInputElement>('#google-client-id')?.focus();
               }}
             />
-          </div>
+          }
+          title="Set up your Google client"
+        >
           <SetupSteps setup={shown} />
-        </section>
+        </Section>
       ) : null}
-      {typeof shown?.clientID === 'string' ? (
-        <ConnectAccount canSignIn={canSignIn} isEditing={editing !== null} />
-      ) : null}
-      <div>
-        <h2 className={pageStyles.subheading}>Your accounts</h2>
-        <Ground />
-      </div>
-      {listed.isPending ? <p className={pageStyles.muted}>Loading the accounts…</p> : null}
-      {listed.isError ? (
-        <p role="alert">
-          The accounts did not load. {describeRequestError(listed.error)}{' '}
-          <button
-            className={pageStyles.button}
-            onClick={() => {
-              void listed.refetch();
-            }}
-            type="button"
-          >
-            Load them again
-          </button>
-        </p>
-      ) : null}
-      {listed.data === undefined ? null : (
-        <AccountList listed={listed.data} canSignIn={canSignIn} />
-      )}
-      {setup.isPending ? <p className={pageStyles.muted}>Loading the setup…</p> : null}
-      {setup.isError ? (
-        <p role="alert">
-          The setup did not load. {describeRequestError(setup.error)}{' '}
-          <button
-            className={pageStyles.button}
-            onClick={() => {
-              void setup.refetch();
-            }}
-            type="button"
-          >
-            Load it again
-          </button>
-        </p>
-      ) : null}
+      <Section title="Your accounts">
+        {typeof shown?.clientID === 'string' ? <ConnectAccount canSignIn={canSignIn} /> : null}
+        {listed.isPending ? <Loading>Loading the accounts…</Loading> : null}
+        <ReadProblem read={listed}>The accounts did not load.</ReadProblem>
+        {listed.data === undefined ? null : (
+          <AccountList listed={listed.data} canSignIn={canSignIn} />
+        )}
+      </Section>
+      {setup.isPending ? <Loading>Loading the setup…</Loading> : null}
+      <ReadProblem read={setup}>The setup did not load.</ReadProblem>
       {typeof shown?.clientID === 'string' ? (
         <ClientSection
           key={shown.clientID}
@@ -115,6 +75,6 @@ export function GooglePage(): ReactNode {
           setup={shown}
         />
       ) : null}
-    </main>
+    </Page>
   );
 }

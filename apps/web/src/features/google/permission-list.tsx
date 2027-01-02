@@ -1,5 +1,4 @@
-import { Disclosure } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { Badge, Disclosure, List, Row, Stack } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import type { GoogleAccount } from './types.ts';
 
@@ -31,43 +30,23 @@ export function PermissionList(props: PermissionListProps): ReactNode {
       label="Account details"
       detail={`${granted} of ${SHOWN_PERMISSIONS.length} permissions`}
     >
-      <ul
-        aria-label="Permissions"
-        className={css({
-          listStyleType: 'none',
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,16rem),1fr))',
-          gap: '2',
-          paddingBlock: '3',
-        })}
-      >
-        {SHOWN_PERMISSIONS.map((shown) => (
-          <li
-            className={css({
-              textStyle: 'listDetail',
-              display: 'flex',
-              gap: '2',
-              alignItems: 'baseline',
-            })}
-            key={shown.key}
-          >
-            <span
-              aria-hidden="true"
-              className={css({
-                flexShrink: '0',
-                width: '12px',
-                height: '9px',
-                borderRadius: 'ground',
-                backgroundColor: 'bright.pink',
-                '&[data-granted=true]': { backgroundColor: 'bright.sky' },
-              })}
-              data-granted={props.permissions[shown.key] === 'granted'}
-            />
-            {shown.label}: {describePermission(props.permissions[shown.key], shown.tools)}
-          </li>
-        ))}
-      </ul>
-      {props.children}
+      <Stack>
+        <List aria-label="Permissions" density="compact">
+          {SHOWN_PERMISSIONS.map((shown) => {
+            const standing = props.permissions[shown.key];
+
+            return (
+              <Row
+                facts={describePermission(standing, shown.tools)}
+                key={shown.key}
+                mark={standing === 'granted' ? null : <Badge tone="pink">Missing</Badge>}
+                title={shown.label}
+              />
+            );
+          })}
+        </List>
+        {props.children}
+      </Stack>
     </Disclosure>
   );
 }
@@ -77,10 +56,10 @@ function describePermission(
   tools: string,
 ): string {
   if (standing === 'granted') {
-    return 'granted';
+    return 'Granted';
   }
 
   return standing === 'api-off'
-    ? `its API is off in your Google project. This holds back ${tools}. Turn the API on, then sign in again.`
-    : `you left it out on Google's page. This holds back ${tools}. Sign in again to grant it.`;
+    ? `Its API is off in your Google project. This holds back ${tools}. Turn the API on, then sign in again.`
+    : `You left it out on Google's page. This holds back ${tools}. Sign in again to grant it.`;
 }

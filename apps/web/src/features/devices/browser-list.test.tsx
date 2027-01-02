@@ -42,11 +42,11 @@ test('it shows the kind of each browser, and on your own row what ends when you 
 
   expect(rows).toStrictEqual([
     expect.stringMatching(
-      /^LaptopThis browserSigned in .+This also signs out “Porch tablet”, signed in from it\.It may also sign out “Hall screen”, because the browser that signed it in is gone\.$/u,
+      /^LaptopThis browser · Signed in .+This also signs out “Porch tablet”, signed in from it\.It may also sign out “Hall screen”, because the browser that signed it in is gone\.$/u,
     ),
-    expect.stringMatching(/^PhoneBrowserSign outLast used .+/u),
-    expect.stringMatching(/^Porch tabletBrowserSign outLast used .+/u),
-    expect.stringMatching(/^Hall screenScreenSign outLast used .+/u),
+    expect.stringMatching(/^PhoneBrowser · Last used .+Sign out$/u),
+    expect.stringMatching(/^Porch tabletBrowser · Last used .+Sign out$/u),
+    expect.stringMatching(/^Hall screenScreen · Last used .+Sign out$/u),
   ]);
 });
 
@@ -275,7 +275,7 @@ test('it reads the browsers again when they did not load', async () => {
   const stub = buildStubNixie({});
   const rendered = render(<BrowserList />, { nixie: stub.nixie });
 
-  const again = await rendered.findByRole('button', { name: 'Load them again' });
+  const again = await rendered.findByRole('button', { name: 'Try again' });
 
   stub.updateValue('devices.list', [buildMockSession({ deviceName: 'Desk' })]);
 

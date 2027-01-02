@@ -1,14 +1,24 @@
-import { Pressable, SearchForm, SegmentedControl, TickBox } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
-import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import {
+  Empty,
+  List,
+  Loading,
+  Page,
+  PageHeader,
+  SearchForm,
+  SearchToolbar,
+  Section,
+  SegmentedControl,
+  TickRow,
+} from '@heynixie/design-system';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
+import { PressLink } from '../../system/links/press-link.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { collectMandateViews } from './collect-mandate-views.ts';
+import { collectRuleNames } from './collect-rule-names.ts';
 import { MandatesSection } from './mandates-section.tsx';
 import { RuleSummary } from './rule-summary.tsx';
 
@@ -28,7 +38,13 @@ export function RulesPage(): ReactNode {
   const [decision, setDecision] = useState<(typeof decisions)[number]['value']>('all');
   const query = search.trim().toLowerCase();
   const state = isAll ? 'any' : 'active';
-  const listed = useQuery(buildOperationQuery(nixie, 'rules.list', { state }));
+
+  // The rules stay while the retired ones are read in, or left out.
+  const listed = useQuery({
+    ...buildOperationQuery(nixie, 'rules.list', { state }),
+    placeholderData: keepPreviousData,
+  });
+
   const standing = useQuery(buildOperationQuery(nixie, 'rules.list-standing', {}));
   const groups = collectMandateViews(standing.data?.mandates ?? [], listed.data ?? []);
 
@@ -52,112 +68,89 @@ export function RulesPage(): ReactNode {
   );
 
   const matching = found.filter((rule) => decision === 'all' || rule.body?.ruling === decision);
+  const isFiltered = search !== '' || decision !== 'all';
+  const hasAnswer = listed.isSuccess && !listed.isPlaceholderData;
 
   return (
-    <main className={pageStyles.page}>
-      <div className={pageStyles.rowHeader}>
-        <h1 className={pageStyles.heading}>Rules</h1>
-        <Link className={pageStyles.sectionLink} to="/rules/new">
-          New rule
-        </Link>
-      </div>
-      <p className={pageStyles.muted}>
-        Choose when nixie can act, when to ask you first and when to refuse.
-      </p>
-      {standing.isError ? (
-        <div className={pageStyles.actions} role="alert">
-          <p>The mandates did not load. {describeRequestError(standing.error)}</p>
-          <Pressable
-            kind="plain"
-            size="small"
-            type="button"
-            onClick={() => {
-              void standing.refetch();
-            }}
-            label="Retry mandates"
-          />
-        </div>
-      ) : null}
-      {standing.isPending ? <p role="status">Loading mandates…</p> : null}
+    <Page>
+      <PageHeader
+        actions={<PressLink icon="add" kind="sky" label="New rule" size="medium" to="/rules/new" />}
+        title="Rules"
+      />
+      <ReadProblem read={standing}>The mandates did not load.</ReadProblem>
+      {standing.isPending ? <Loading>Loading mandates…</Loading> : null}
       {standing.data === undefined ? null : (
-        <MandatesSection groups={groups} isCurrent={standing.isSuccess} />
+        <MandatesSection
+          groups={groups}
+          isCurrent={standing.isSuccess}
+          names={collectRuleNames(listed.data ?? [])}
+        />
       )}
-      <div className={pageStyles.rowHeader}>
-        <div className={pageStyles.actions}>
-          <h2 className={pageStyles.subheading}>Standing rules</h2>
-          <span className={pageStyles.muted}>Name A–Z</span>
-        </div>
-        <label className={pageStyles.check}>
-          <TickBox label="Show retired rules" isTicked={isAll} onTick={setAll} />
-          Show retired rules
-        </label>
-      </div>
-      {groups.rest.length === 0 && search === '' && decision === 'all' ? null : (
-        <>
-          <SearchForm
-            formLabel="Find standing rules"
-            onSubmit={() => {
-              setSearch(search.trim());
-            }}
-            label="Search standing rules"
-            placeholder="Find a name, action, note or rule ID"
-            words={search}
-            onSearch={setSearch}
-          />
-          <SegmentedControl
-            label="Filter by decision"
-            options={decisions.map((option) => {
-              const count =
-                option.value === 'all'
-                  ? found.length
-                  : found.filter((rule) => rule.body?.ruling === option.value).length;
+      <Section
+        actions={<TickRow isTicked={isAll} label="Show retired rules" onTick={setAll} />}
+        title="Standing rules"
+      >
+        {rules.length === 0 && !isFiltered ? null : (
+          <SearchToolbar
+            isSticky
+            onClear={
+              isFiltered
+                ? () => {
+                    setSearch('');
+                    setDecision('all');
+                  }
+                : undefined
+            }
+            search={
+              <SearchForm
+                formLabel="Find standing rules"
+                label="Search standing rules"
+                onSearch={setSearch}
+                onSubmit={() => {
+                  setSearch(search.trim());
+                }}
+                placeholder="Find a name, action, note or rule ID"
+                words={search}
+              />
+            }
+          >
+            <SegmentedControl
+              label="Filter by decision"
+              onChange={setDecision}
+              options={decisions.map((option) => {
+                const count =
+                  option.value === 'all'
+                    ? found.length
+                    : found.filter((rule) => rule.body?.ruling === option.value).length;
 
-              return { value: option.value, label: `${option.label} ${String(count)}` };
-            })}
-            value={decision}
-            onChange={setDecision}
-          />
-        </>
-      )}
-      {listed.isSuccess && groups.rest.length > 0 && matching.length === 0 ? (
-        <p role="status">
-          {decision === 'all'
-            ? 'No standing rules match your search.'
-            : 'No standing rules match these filters. Pick All to see other decisions.'}
-        </p>
-      ) : null}
-      {listed.isPending ? (
-        <p role="status" className={pageStyles.muted}>
-          Loading the rules…
-        </p>
-      ) : null}
-      {listed.isError ? (
-        <div className={pageStyles.actions}>
-          <p role="alert">The rules did not load. {describeRequestError(listed.error)}</p>
-          <Pressable
-            kind="plain"
-            size="small"
-            onClick={() => {
-              void listed.refetch();
-            }}
-            type="button"
-            label="Load them again"
-          />
-        </div>
-      ) : null}
-      {listed.isSuccess && groups.rest.length === 0 ? (
-        <div
-          className={css({ backgroundColor: 'bg.slip', borderRadius: 'panel', padding: '16px' })}
-        >
-          <p>{isAll ? 'No standing rules.' : 'No active standing rules.'}</p>
-          <p className={pageStyles.muted}>Write a rule and try a sample action before you save.</p>
-        </div>
-      ) : null}
-      <ul aria-label="Rules" className={pageStyles.list}>
-        {matching.map((rule) => (
-          <RuleSummary key={rule.rule} rule={rule} isSearching={query !== ''} />
-        ))}
-      </ul>
-    </main>
+                return { value: option.value, label: `${option.label} ${String(count)}` };
+              })}
+              value={decision}
+            />
+          </SearchToolbar>
+        )}
+        {listed.isPending || (listed.isPlaceholderData && rules.length === 0) ? (
+          <Loading>Loading the rules…</Loading>
+        ) : null}
+        <ReadProblem read={listed}>The rules did not load.</ReadProblem>
+        {hasAnswer && rules.length === 0 ? (
+          <Empty>{isAll ? 'No standing rules.' : 'No active standing rules.'}</Empty>
+        ) : null}
+        {hasAnswer && rules.length > 0 && matching.length === 0 ? (
+          <Empty isSearch>
+            {decision === 'all'
+              ? 'No standing rules match your search.'
+              : 'No standing rules match these filters.'}
+          </Empty>
+        ) : null}
+        {matching.length === 0 ? null : (
+          <List aria-label="Rules">
+            {matching.map((rule) => (
+              <RuleSummary isSearching={query !== ''} key={rule.rule} rule={rule} />
+            ))}
+          </List>
+        )}
+      </Section>
+    </Page>
   );
 }

@@ -1,13 +1,12 @@
 import type { OutputOf } from '@heynixie/contract';
-import { ActionMenu, Pressable } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { ActionMenu, Badge, Inline, ListHeading, Pressable, Row } from '@heynixie/design-system';
+import { css, cva } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { formatFileSize } from '../../system/files/format-file-size.ts';
 import { Thumbnail } from '../../system/files/thumbnail.tsx';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { FILE_SUBJECT_TYPE } from '../../system/subjects/constants.ts';
 import { formatFileName } from '../../system/subjects/format-file-name.ts';
@@ -16,7 +15,7 @@ import { FileFailure } from './file-failure.tsx';
 import { FileOrigins } from './file-origins.tsx';
 import { FullImage } from './full-image.tsx';
 import { isInlineImage } from './is-inline-image.ts';
-import type { NamedFile } from './types.ts';
+import { PictureButton } from './picture-button.tsx';
 import { useFileDownload } from './use-file-download.ts';
 import { useFileOrigins } from './use-file-origins.ts';
 
@@ -36,93 +35,51 @@ const tile = css({
   borderColor: 'border.card',
   borderRadius: 'card',
   borderWidth: 'picture',
-  boxShadow: 'inset 0 0 0 0.25px {colors.border.card}',
+  color: 'text.muted',
   display: 'flex',
   flexDirection: 'column',
   gap: '2',
   minWidth: '0',
   padding: '4',
+  textStyle: 'note',
   '&[hidden]': { display: 'none' },
-  '& [data-facts]': { flex: '1' },
-  '& [data-preview]': {
+  '& h2': { color: 'text' },
+  '& > :last-child': { marginTop: 'auto' },
+});
+
+const preview = cva({
+  base: {
+    borderRadius: 'panelField',
+    color: 'text.muted',
     display: 'grid',
-    placeItems: 'center',
-    borderRadius: 'panelField',
-    backgroundColor: 'bg.slip',
-    height: '9rem',
-  },
-  '& [data-preview] > span:has(img)': {
-    width: 'full',
-    height: 'full',
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    gridTemplateRows: 'minmax(0, 1fr)',
     overflow: 'hidden',
-    borderRadius: 'panelField',
+    placeItems: 'center',
+    textStyle: 'noteStrong',
+    textTransform: 'uppercase',
+    '& > span': {
+      backgroundColor: 'bg.slip',
+      height: 'full',
+      textTransform: 'none',
+      width: 'full',
+    },
+    '& button': { height: 'full', width: 'full' },
+    _empty: { backgroundColor: 'bg.slip', _before: { content: 'attr(data-type)' } },
   },
-});
+  variants: {
+    isLarge: {
+      false: {
+        height: '12',
+        width: '12',
 
-const row = css({
-  display: 'grid',
-  alignItems: 'center',
-  gap: { base: '2', md: '4' },
-  gridTemplateColumns: { base: '3rem minmax(0,1fr) auto', md: '3.5rem minmax(0,1fr) auto' },
-  minWidth: '0',
-  borderBottomWidth: '1px',
-  borderColor: 'border.hairline',
-  paddingBlock: '3',
-  '&[hidden]': { display: 'none' },
-  '& [data-actions]': { _phone: { flexDirection: 'column', gap: '1' } },
-  '& [role=alert]': { gridColumn: '1/-1' },
-  '& [data-preview] > span:first-child': { height: { base: '3rem', md: '3.5rem' } },
-  '& [data-preview] > span:has(img)': { borderRadius: 'panelField', backgroundColor: 'bg.slip' },
-});
-
-const stamp = css({
-  display: 'grid',
-  placeItems: 'center',
-  gridTemplateColumns: 'minmax(0,1fr)',
-  alignSelf: 'center',
-  borderRadius: 'panelField',
-  backgroundColor: 'bg.raised',
-  borderWidth: 'thin',
-  borderColor: 'border.slip',
-  boxShadow: '3px 3px 0 {colors.bg.slip}',
-  maxWidth: 'full',
-  width: { base: '11', md: '14' },
-  minHeight: { base: '12', md: '14' },
-  marginInline: 'auto',
-  padding: '1',
-  textStyle: 'noteStrong',
-  textTransform: 'uppercase',
-  '& > span': { maxWidth: 'full', minWidth: '0', truncate: true },
-  '&::before': {
-    content: "''",
-    width: '5',
-    height: '1.5',
-    borderRadius: 'round',
-    backgroundColor: 'bright.sky',
+        // too small for the words of a picture that waits
+        '& > span': { fontSize: '0' },
+        '& img': { height: 'full', objectFit: 'cover', width: 'full' },
+      },
+      true: { height: '9rem' },
+    },
   },
-});
-
-const nameLine = css({ textStyle: 'listTitle', _phone: { textStyle: 'menuPlace' } });
-
-const facts = css({
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'flex-start',
-  gap: '1',
-  minWidth: '0',
-  overflowWrap: 'anywhere',
-});
-
-const actions = css({
-  display: 'flex',
-  alignItems: 'center',
-  gap: '2',
-  rowGap: '2',
-  flexWrap: 'wrap',
-  maxWidth: 'full',
-  minWidth: '0',
-  paddingBlock: '1',
-  paddingInlineEnd: '2',
 });
 
 // One file of the list. Its bytes load only once you open or download it.
@@ -135,94 +92,67 @@ export function FileTile(props: FileTileProps): ReactNode {
   const isCatchingUp = useCatchingUp('files.list');
   const [isForgetting, setForgetting] = useState(false);
 
-  return (
-    <li aria-label={name} hidden={!props.matches} className={props.gallery ? tile : row}>
-      <div
-        data-preview=""
-        className={css({
-          minWidth: '0',
-          '&:empty': {
-            borderRadius: 'panelField',
-            backgroundColor: 'bg.slip',
-            padding: '1',
-            textAlign: 'center',
-            textStyle: 'note',
-            color: 'text.muted',
-            _before: { content: '"No preview"' },
-          },
-        })}
-      >
-        {isInlineImage(file.mediaType) ? (
-          <ImagePreview file={named} isVisible={props.matches} />
-        ) : (
-          <span aria-hidden="true" className={stamp}>
-            <span>{describeMediaType(file.mediaType)}</span>
-          </span>
-        )}
-      </div>
-      <div className={facts} data-facts="">
-        <div className={pageStyles.rowHeader}>
-          <h2 className={nameLine}>{name}</h2>
-          {props.mark === null ? null : (
-            <span
-              className={css({
-                backgroundColor: 'bg.slip',
-                paddingInline: '2',
-                paddingBlock: '1',
-                borderRadius: 'round',
-                textStyle: 'noteStrong',
-              })}
+  // How many presses opened the image, or 0 while it is closed. A press after a failure reads the
+  // image again.
+  const [opening, setOpening] = useState(0);
+
+  const picture = (
+    <div className={preview({ isLarge: props.gallery })} data-type={pickExtension(name)}>
+      {isInlineImage(file.mediaType) ? (
+        <Thumbnail
+          alt={name}
+          fileID={file.file}
+          wrapPicture={(shown) => (
+            <PictureButton
+              name={name}
+              onOpen={() => {
+                setOpening(opening + 1);
+              }}
             >
-              {props.mark}
-            </span>
+              {shown}
+            </PictureButton>
           )}
-        </div>
-        <div
-          className={css({
-            display: 'flex',
-            gap: '1',
-            columnGap: '3',
-            flexWrap: 'wrap',
-            textStyle: 'note',
-            color: 'text.muted',
-          })}
-        >
-          <span>
-            {describeMediaType(file.mediaType)} · {formatFileSize(file.bytes)}
-          </span>
-          <span>
-            Saved <ShownTime atMs={file.savedAtMs} />
-          </span>
-        </div>
-        <FileOrigins origins={origins} />
-      </div>
-      <div className={actions} data-actions="">
-        <Pressable
-          aria-label={`Download ${name}`}
-          disabled={download.isPending}
-          aria-busy={download.isPending}
-          icon="download"
-          kind="plain"
-          shape="round"
-          onClick={download.start}
-          size="small"
         />
-        <ActionMenu
-          label={`Actions for ${name}`}
-          items={[
-            {
-              label: 'Forget',
-              disabled: isCatchingUp,
-              onSelect: () => {
-                setForgetting(true);
-              },
+      ) : null}
+    </div>
+  );
+
+  const mark = props.mark === null ? null : <Badge tone="plain">{props.mark}</Badge>;
+
+  const facts = (
+    <>
+      <p>
+        {describeMediaType(file.mediaType)} · {formatFileSize(file.bytes)} · Saved{' '}
+        <ShownTime atMs={file.savedAtMs} />
+      </p>
+      <FileOrigins origins={origins} />
+    </>
+  );
+
+  const actions = (
+    <>
+      <Pressable
+        aria-label={`Download ${name}`}
+        disabled={download.isPending}
+        aria-busy={download.isPending}
+        icon="download"
+        kind="plain"
+        shape="round"
+        onClick={download.start}
+        size="small"
+      />
+      <ActionMenu
+        label={`Actions for ${name}`}
+        items={[
+          {
+            label: 'Forget',
+            disabled: isCatchingUp,
+            onSelect: () => {
+              setForgetting(true);
             },
-          ]}
-        />
-      </div>
-      {download.failure === null ? null : (
-        <FileFailure failure={download.failure} sentence="The download did not finish." />
-      )}
+          },
+        ]}
+      />
       {isForgetting ? (
         <ForgetConfirmation
           label="Forget this file"
@@ -235,63 +165,53 @@ export function FileTile(props: FileTileProps): ReactNode {
           subject={{ type: FILE_SUBJECT_TYPE, id: file.file }}
         />
       ) : null}
-    </li>
-  );
-}
-
-interface NamedFileProps {
-  readonly file: NamedFile;
-}
-
-const previewButton = css({
-  cursor: 'zoom-in',
-  height: 'full',
-  width: 'full',
-  maxWidth: 'full',
-  display: 'grid',
-  placeItems: 'center',
-  gridTemplateColumns: 'minmax(0,1fr)',
-  gridTemplateRows: 'minmax(0,1fr)',
-  _focusVisible: { outlineOffset: '-3px' },
-});
-
-interface ImagePreviewProps extends NamedFileProps {
-  readonly isVisible: boolean;
-}
-
-function ImagePreview(props: ImagePreviewProps): ReactNode {
-  // How many presses opened the image, or 0 while it is closed. A press after a failure reads the
-  // image again.
-  const [opening, setOpening] = useState(0);
-
-  return (
-    <>
-      <Thumbnail
-        alt={props.file.name}
-        fileID={props.file.id}
-        wrapPicture={(picture) => (
-          <button
-            aria-label={`Open ${props.file.name} full size`}
-            className={previewButton}
-            onClick={() => {
-              setOpening(opening + 1);
-            }}
-            type="button"
-          >
-            {picture}
-          </button>
-        )}
-      />
-      {opening > 0 ? (
-        <FullImage
-          file={props.file}
-          isVisible={props.isVisible}
-          key={opening}
-          onClose={() => {
-            setOpening(0);
-          }}
-        />
-      ) : null}
     </>
   );
+
+  const below =
+    download.failure === null && opening === 0 ? null : (
+      <>
+        {download.failure === null ? null : (
+          <FileFailure failure={download.failure} sentence="The download did not finish." />
+        )}
+        {opening === 0 ? null : (
+          <FullImage
+            file={named}
+            isVisible={props.matches}
+            key={opening}
+            onClose={() => {
+              setOpening(0);
+            }}
+          />
+        )}
+      </>
+    );
+
+  return props.gallery ? (
+    <li aria-label={name} className={tile} hidden={!props.matches}>
+      {picture}
+      <ListHeading detail={mark} size="group" title={name} />
+      <div>{facts}</div>
+      {below}
+      <Inline>{actions}</Inline>
+    </li>
+  ) : (
+    <Row
+      aria-label={name}
+      end={actions}
+      facts={facts}
+      hidden={!props.matches}
+      lead={picture}
+      mark={mark}
+      title={name}
+      titleLevel={2}
+    >
+      {below}
+    </Row>
+  );
+}
+
+// The end of a name, which is what most people know a file's type by.
+function pickExtension(name: string): string {
+  return /\.(?<extension>[a-z0-9]{1,5})$/iu.exec(name)?.groups?.['extension'] ?? 'file';
 }

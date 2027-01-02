@@ -1,5 +1,4 @@
-import { Disclosure } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { CodeBlock, Disclosure, Stack } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { RuleSentence } from '../../system/questions/rule-sentence.tsx';
 import { RulePatterns } from './rule-patterns.tsx';
@@ -11,17 +10,6 @@ export interface RuleWordsTextProps {
   readonly effects?: readonly string[] | undefined;
 }
 
-const expression = css({
-  fontFamily: 'mono',
-  fontSize: 'sm',
-  whiteSpace: 'pre-wrap',
-  overflowWrap: 'anywhere',
-  padding: '14px',
-  borderRadius: 'panelField',
-  backgroundColor: 'bg.slip',
-  marginTop: '6px',
-});
-
 // A rule in words. A condition shows its note first, then what it says, then itself behind a control.
 export function RuleWordsText(props: RuleWordsTextProps): ReactNode {
   const names = useRuleNames(props.words.words);
@@ -30,7 +18,7 @@ export function RuleWordsText(props: RuleWordsTextProps): ReactNode {
   const sentence = describeActions(props.words.words, effects);
 
   return (
-    <div>
+    <Stack gap="tight">
       <p>
         <RuleSentence names={names} sentence={sentence ?? props.words.words} />
       </p>
@@ -44,12 +32,12 @@ export function RuleWordsText(props: RuleWordsTextProps): ReactNode {
             Only when <RuleSentence sentence={condition.words} />
           </p>
           <Disclosure label="Show the expression">
-            <pre className={expression}>{condition.cel}</pre>
+            <CodeBlock label="Expression">{condition.cel}</CodeBlock>
           </Disclosure>
         </>
       )}
       {sentence === null ? null : <RulePatterns effects={effects} />}
-    </div>
+    </Stack>
   );
 }
 

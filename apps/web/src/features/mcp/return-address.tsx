@@ -1,6 +1,5 @@
-import { css } from '@heynixie/design-system/css';
+import { CopyValue, Notice } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 
 export interface ReturnAddressProps {
   readonly returnURL: string | null;
@@ -9,21 +8,13 @@ export interface ReturnAddressProps {
 // The address that the user adds to the client they register on a server, before they sign in.
 export function ReturnAddress(props: ReturnAddressProps): ReactNode {
   return props.returnURL === null ? (
-    <p role="note">A sign-in needs nixie to have a web address of its own.</p>
+    <Notice tone="yellow">
+      <p role="note">A sign-in needs nixie to have a web address of its own.</p>
+    </Notice>
   ) : (
-    <p className={pageStyles.muted}>
-      Register nixie as a public client on the server with this return address.
-      <code
-        className={css({
-          display: 'block',
-          userSelect: 'all',
-          color: 'text',
-          paddingBlock: '2',
-          overflowWrap: 'anywhere',
-        })}
-      >
-        {props.returnURL}
-      </code>
-    </p>
+    <>
+      <p>Register nixie as a public client on the server with this return address.</p>
+      <CopyValue label="Return address" value={props.returnURL} />
+    </>
   );
 }

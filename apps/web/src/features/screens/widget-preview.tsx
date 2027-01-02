@@ -1,14 +1,24 @@
-import { Pressable } from '@heynixie/design-system';
+import {
+  ErrorNote,
+  Inline,
+  ListHeading,
+  Loading,
+  Note,
+  Notice,
+  Pressable,
+  ReadFailure,
+  Select,
+  Stack,
+} from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import type { OpenPress } from '../../system/act/open-presses.ts';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { useBlobURL } from '../../system/utils/use-blob-url.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -30,33 +40,24 @@ export function WidgetPreview(props: WidgetPreviewProps): ReactNode {
   const selected = widget.instances.find((instance) => instance.instanceID === selection);
 
   return (
-    <div
-      className={css({
-        display: 'grid',
-        gap: '2',
-        minWidth: '0',
-        alignContent: 'start',
-        gridTemplateColumns: 'minmax(0,1fr)',
-      })}
-    >
+    <Stack gap="tight">
+      <ListHeading level={3} size="group" title="Preview" />
       {widget.instances.length === 0 ? null : (
-        <label className={pageStyles.field}>
-          Preview inputs
-          <select
-            value={selected?.instanceID ?? ''}
-            onChange={(event) => {
-              setSelection(event.target.value);
-            }}
-          >
-            <option value="">No inputs</option>
-            {widget.instances.map((instance) => (
-              <option key={instance.instanceID} value={instance.instanceID}>
-                {instance.name}
-                {instance.isRetired ? ' (retired)' : ''}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Select
+          label="Preview inputs"
+          value={selected?.instanceID ?? ''}
+          onChange={(event) => {
+            setSelection(event.target.value);
+          }}
+        >
+          <option value="">No inputs</option>
+          {widget.instances.map((instance) => (
+            <option key={instance.instanceID} value={instance.instanceID}>
+              {instance.name}
+              {instance.isRetired ? ' (retired)' : ''}
+            </option>
+          ))}
+        </Select>
       )}
       <DrawWidget
         key={JSON.stringify([props.revision, selected?.instanceID, selected?.inputs])}
@@ -64,7 +65,7 @@ export function WidgetPreview(props: WidgetPreviewProps): ReactNode {
         revision={props.revision}
         instanceID={selected?.instanceID}
       />
-    </div>
+    </Stack>
   );
 }
 
@@ -94,10 +95,8 @@ function DrawWidget(props: DrawWidgetProps): ReactNode {
 
   return (
     <>
-      <p className={pageStyles.muted}>
-        Each preview saves a private PNG with this widget. No live data.
-      </p>
-      <div>
+      <Note>Each preview saves a private PNG with this widget. No live data.</Note>
+      <Inline>
         <Pressable
           kind="sky"
           size="small"
@@ -107,22 +106,22 @@ function DrawWidget(props: DrawWidgetProps): ReactNode {
             draw.mutate();
           }}
         />
-      </div>
-      {draw.isPending ? <p role="status">Drawing revision {props.revision}…</p> : null}
+      </Inline>
+      {draw.isPending ? <Loading>{`Drawing revision ${String(props.revision)}…`}</Loading> : null}
       <PressWait press={press} />
-      {draw.isError ? (
-        <p role="alert">{describePressError('Couldn’t draw the widget.', draw.error)}</p>
-      ) : null}
+      <PressError error={draw.error}>The widget was not drawn.</PressError>
       {result?.picture === null ? (
-        <p role="status">{formatOutsideText(result.reason ?? 'No picture was returned.')}</p>
+        <div role="status">
+          <Notice tone="plain">
+            {formatOutsideText(result.reason ?? 'No picture was returned.')}
+          </Notice>
+        </div>
       ) : null}
       {file === null || file === undefined ? null : (
         <PreviewPicture key={file} fileID={file} name={props.widget.name} />
       )}
       {result?.errors.map((error, index) => (
-        <p key={index} role="alert">
-          {formatOutsideText(error.message)}
-        </p>
+        <ErrorNote key={index}>{formatOutsideText(error.message)}</ErrorNote>
       ))}
     </>
   );
@@ -154,26 +153,20 @@ function PreviewPicture(props: PreviewPictureProps): ReactNode {
     (url !== null && broken === url)
   ) {
     return (
-      <div className={pageStyles.stack}>
-        <p role="alert">Couldn’t open the saved preview.</p>
-        <div>
-          <Pressable
-            kind="plain"
-            size="small"
-            disabled={query.isFetching}
-            label="Retry picture"
-            onClick={() => {
-              void query.refetch();
-              setBroken(null);
-            }}
-          />
-        </div>
-      </div>
+      <ReadFailure
+        isRetrying={query.isFetching}
+        onRetry={() => {
+          void query.refetch();
+          setBroken(null);
+        }}
+      >
+        The saved preview did not open.
+      </ReadFailure>
     );
   }
 
   return url === null ? (
-    <p role="status">Opening the picture…</p>
+    <Loading>Opening the picture…</Loading>
   ) : (
     <img
       className={css({

@@ -1,7 +1,6 @@
-import { Pressable, TextField } from '@heynixie/design-system';
+import { FormDialog, TextField } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { NAME_LIMIT } from './constants.ts';
 import { PlaceLevel } from './place-level.tsx';
 import type { Level } from './place-level.tsx';
@@ -14,9 +13,10 @@ interface PlaceEditorProps {
   readonly level: Level;
   readonly isSite: boolean;
   readonly isOff: boolean;
-  readonly pending: boolean;
+  readonly isPending: boolean;
+  readonly status: ReactNode;
   readonly onSave: (change: PlaceChange) => void;
-  readonly onClosed: () => void;
+  readonly onClose: () => void;
 }
 
 export function PlaceEditor(props: PlaceEditorProps): ReactNode {
@@ -25,22 +25,19 @@ export function PlaceEditor(props: PlaceEditorProps): ReactNode {
   const nextName = name.trim() === '' ? null : name.trim();
   const renamed = nextName !== props.name;
   const switched = level !== props.level;
-
-  // Rename and status are separate operations. Never submit a pair that could half succeed.
-  const disabled = props.isOff || renamed === switched;
   const placeID = props.placeID;
 
+  // Rename and status are separate operations. Never submit a pair that could half succeed.
+  const canSubmit = !props.isOff && renamed !== switched;
+
   return (
-    <form
-      aria-label="Edit place"
-      className={pageStyles.stack}
-      onSubmit={(event) => {
-        event.preventDefault();
-
-        if (disabled) {
-          return;
-        }
-
+    <FormDialog
+      canSubmit={canSubmit}
+      hasChanges={switched}
+      heading="Edit place"
+      isPending={props.isPending}
+      onClose={props.onClose}
+      onSubmit={() => {
         if (renamed) {
           props.onSave({ kind: 'rename', placeID, name: nextName });
 
@@ -54,6 +51,8 @@ export function PlaceEditor(props: PlaceEditorProps): ReactNode {
 
         props.onSave(next);
       }}
+      status={props.status}
+      submitLabel={props.isPending ? 'Saving…' : 'Save'}
     >
       <TextField
         label="Destination"
@@ -73,29 +72,12 @@ export function PlaceEditor(props: PlaceEditorProps): ReactNode {
         placeholder="Leave empty for no name"
         value={name}
       />
-      <PlaceLevel value={level} disabled={props.isOff || renamed} onChange={setLevel} />
-      <p className={pageStyles.muted}>Save changes to the name and status separately.</p>
+      <PlaceLevel isDisabled={props.isOff || renamed} onChange={setLevel} value={level} />
+      <p>Save changes to the name and status separately.</p>
       {switched && level === 'known' ? <p>Use your passkey to lift the block.</p> : null}
       {switched && level === 'blocked' && props.isSite ? (
         <p>Blocking a site also blocks its subdomains unless it’s a public suffix.</p>
       ) : null}
-      <div className={pageStyles.actions}>
-        <Pressable
-          kind="sky"
-          size="medium"
-          disabled={disabled}
-          label={props.pending ? 'Saving…' : 'Save'}
-          type="submit"
-        />
-        <Pressable
-          kind="plain"
-          size="medium"
-          disabled={props.pending}
-          label="Cancel"
-          type="button"
-          onClick={props.onClosed}
-        />
-      </div>
-    </form>
+    </FormDialog>
   );
 }

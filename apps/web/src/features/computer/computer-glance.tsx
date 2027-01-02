@@ -1,11 +1,10 @@
-import { PictureBlock, Pressable } from '@heynixie/design-system';
+import { ListHeading, Note, PictureBlock, Pressable, Stack } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { match } from 'ts-pattern';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { PressLink } from '../../system/links/press-link.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { makePreviewViewer } from './make-preview-viewer.ts';
 import { STARTING, startLiveDesktop } from './start-live-desktop.ts';
@@ -13,7 +12,6 @@ import type { LiveDesktop, StartViewer } from './types.ts';
 
 const preview = css({
   aspectRatio: '16 / 10',
-  marginBlock: '2',
   backgroundColor: 'canvas',
   borderRadius: 'xl',
   overflow: 'hidden',
@@ -35,7 +33,7 @@ const controls = css({
 
 const descriptions = {
   idle: null,
-  unavailable: 'No computer configured.',
+  unavailable: 'No computer. Set up a sandbox host to add one.',
   connecting: 'Connecting…',
   waking: 'Waking the computer…',
   watching: 'View only',
@@ -174,45 +172,47 @@ export function ComputerGlance(props: ComputerGlanceProps): ReactNode {
 
   return (
     <section aria-label="Computer">
-      <div>
-        <h3>Computer</h3>
-        <Link
-          className={pageStyles.sectionLink}
-          to="/computer"
-          onClick={() => {
-            setMode('off');
-            setDesktop(null);
-          }}
-        >
-          Full view
-        </Link>
-      </div>
-      {isPreview && isShowing ? null : (
-        <div className={controls}>
-          {showMonitor ? <Monitor /> : null}
-          {description === null ? null : (
-            <p className={pageStyles.muted} role="status">
-              {description}
-            </p>
-          )}
-          {label === null ? null : (
-            <Pressable
-              kind={watching ? 'plain' : 'sky'}
+      <Stack gap="tight">
+        <ListHeading
+          actions={
+            <PressLink
+              kind="plain"
+              label="Full view"
+              onClick={() => {
+                setMode('off');
+                setDesktop(null);
+              }}
               size="small"
-              label={label}
-              onClick={toggle}
+              to="/computer"
             />
-          )}
-        </div>
-      )}
-      <div
-        aria-label="Computer preview"
-        className={preview}
-        hidden={!isShowing}
-        inert
-        ref={screen}
-        role="img"
-      />
+          }
+          level={3}
+          size="group"
+          title="Computer"
+        />
+        {isPreview && isShowing ? null : (
+          <div className={controls}>
+            {showMonitor ? <Monitor /> : null}
+            {description === null ? null : <Note role="status">{description}</Note>}
+            {label === null ? null : (
+              <Pressable
+                kind={watching ? 'plain' : 'sky'}
+                size="small"
+                label={label}
+                onClick={toggle}
+              />
+            )}
+          </div>
+        )}
+        <div
+          aria-label="Computer preview"
+          className={preview}
+          hidden={!isShowing}
+          inert
+          ref={screen}
+          role="img"
+        />
+      </Stack>
     </section>
   );
 }

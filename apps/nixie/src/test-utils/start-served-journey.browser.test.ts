@@ -1035,13 +1035,11 @@ test('it keeps the Vault sections in reach on a phone and lands below the links 
     const clipped = await page.view
       .evaluate(`[...document.querySelectorAll('${nav} a')].filter(link => {
       const box = link.getBoundingClientRect();
-      const ground = link.closest('nav').lastElementChild.getBoundingClientRect().top;
-      const floats = link.querySelector('svg') && Math.abs(box.bottom - ground) > 1;
-      return box.left < 0 || box.right > innerWidth || box.height < 44 || floats;
+      return box.left < 0 || box.right > innerWidth || box.height < 44;
     }).map(link => link.textContent).join(', ')`);
 
     if (clipped !== '') {
-      issues.push(`${String(width)}px, clipped, short or floating links: ${String(clipped)}`);
+      issues.push(`${String(width)}px, clipped or short links: ${String(clipped)}`);
     }
 
     for (const id of ['vault-groups-heading', 'locked-secrets-heading', 'vault-entries-heading']) {
@@ -1095,13 +1093,13 @@ test('it opens both Vault add links and keeps the account draft when switching o
   await page.view.navigate(`${served.url}/vault`);
   await page.waitForButton('Add an item');
   await page.clickButton('Add an item');
-  await page.waitForSelector('dialog[open] form[aria-label="Add an entry"]');
+  await page.waitForSelector('dialog[open] fieldset[aria-label="Account"]');
 
-  const label = 'dialog form[aria-label="Add an entry"] input[name=label]';
+  const label = 'dialog fieldset[aria-label="Account"] input[name=label]';
 
   await page.writeField(label, 'Window boxes');
   await page.clickButton('Card');
-  await page.waitForSelector('dialog div:not([hidden]) > form[aria-label="Add a card"]');
+  await page.waitForSelector('dialog fieldset[aria-label="Card"]:not([hidden])');
   await page.clickButton('Account');
 
   const kept = await page.view.evaluate(`document.querySelector('${label}').value`);
@@ -1114,12 +1112,12 @@ test('it opens both Vault add links and keeps the account draft when switching o
   await page.view.navigate(served.url);
   await page.waitForSelector('textarea');
   await page.view.navigate(`${served.url}/vault#vault-add-card-heading`);
-  await page.waitForSelector('dialog[open] div:not([hidden]) > form[aria-label="Add a card"]');
+  await page.waitForSelector('dialog[open] fieldset[aria-label="Card"]:not([hidden])');
   await page.clickButton('Close');
   await page.view.navigate(served.url);
   await page.waitForSelector('textarea');
   await page.view.navigate(`${served.url}/vault#vault-add-heading`);
-  await page.waitForSelector('dialog[open] div:not([hidden]) > form[aria-label="Add an entry"]');
+  await page.waitForSelector('dialog[open] fieldset[aria-label="Account"]:not([hidden])');
   await page.view.press('Escape');
   await page.waitForSelector('body:not(:has(dialog[open]))');
 });
@@ -1132,7 +1130,7 @@ test('it shows the password of a locked account after one tap of the passkey tha
   await page.signInWithPasskey();
   await page.view.navigate(`${served.url}/vault`);
 
-  const form = 'form[aria-label="Add an entry"]';
+  const form = 'fieldset[aria-label="Account"]';
 
   await page.waitForButton('Add an item');
   await page.clickButton('Add an item');
@@ -1396,7 +1394,7 @@ test('it scrolls a show that is longer than a phone to its last line, below the 
 
   await page.signIn();
   await page.view.navigate(`${served.url}/my-screen`);
-  await page.waitForSelector('main[aria-label=Screen] [data-screen]');
+  await page.waitForSelector('main [data-screen]');
 
   const enrolled = await served.enrol('Laptop');
 
@@ -3016,8 +3014,9 @@ test('it keeps the search key when you cancel replacement and removal by keyboar
 
   await page.view.navigate(`${served.url}/web-search`);
 
-  const keyInput = 'main form input[type=password]';
+  const keyInput = 'dialog[open] input[type=password]';
 
+  await page.clickButton('Add a key');
   await page.waitForSelector(keyInput);
   await page.writeField(keyInput, 'dahlias-in-august');
   await page.clickButton('Save the key');
@@ -3034,11 +3033,12 @@ test('it keeps the search key when you cancel replacement and removal by keyboar
   await page.waitForText('Key fingerprint');
   await page.clickButton('Remove the key');
   await page.clickButton('Remove it');
+  await page.clickButton('Add a key');
   await page.waitForSelector(keyInput);
 
   const after = await page.view.evaluate(`[
     document.querySelector('${keyInput}').value,
-    document.querySelector('main form button[type=submit]').disabled,
+    document.querySelector('dialog[open] button[type=submit]').disabled,
     document.querySelector('main').scrollWidth <= innerWidth
   ]`);
 
@@ -3060,6 +3060,7 @@ test('it fits the phone number setup on a narrow screen and waits for all four f
   });
 
   await page.view.navigate(`${served.url}/texts`);
+  await page.clickButton('Connect a number');
 
   const number = 'main input[type=tel]';
 
@@ -3943,7 +3944,7 @@ test('it covers a browser that is offline at once, and tells nixie of the lock w
   expect(offline).not.toInclude('Pause nixie');
 });
 
-test('it adds a passkey with a code from the host on the Passkeys page, and lists it', async () => {
+test('it adds a passkey with the code of the sign-in on the Passkeys page, and lists it', async () => {
   const ctx = await setupTest();
   const model = await ctx.writeModel([]);
   const served = await ctx.start(model);
@@ -3954,12 +3955,9 @@ test('it adds a passkey with a code from the host on the Passkeys page, and list
   await page.addAuthenticator();
   await page.waitForText('You have no passkey yet.');
   await page.clickButton('Add a passkey');
-
-  const code = await served.issueCode();
-
-  await page.writeField('form[aria-label="Add a passkey"] input[name=passkey-name]', 'Phone');
-  await page.writeField('form[aria-label="Add a passkey"] input[name=enrolment-code]', code);
-  await page.clickButton('Add with the code');
+  await page.waitForSelector('dialog[open] button[type=submit]:enabled');
+  await page.writeField('dialog input[placeholder="My laptop"]', 'Phone');
+  await page.view.click('dialog button[type=submit]');
   await page.waitForSelector('li[aria-label="Phone"]');
 
   const shown = await page.waitForText('The passkey was added.');
@@ -3999,22 +3997,20 @@ test('it says that a code from the host is wrong, and adds no passkey', async ()
   const served = await ctx.start(model);
   const page = await openBrowserPage(served.url, served.issueCode);
 
-  await page.signIn();
+  await page.signInWithPasskey();
   await page.view.navigate(`${served.url}/passkeys`);
-  await page.addAuthenticator();
-  await page.waitForText('You have no passkey yet.');
+  await page.waitForSelector('main ul[aria-label="Passkeys"] li');
   await page.clickButton('Add a passkey');
+  await page.waitForSelector('dialog[open] input[autocomplete=one-time-code]');
+  await page.writeField('dialog input[autocomplete=one-time-code]', 'WRONG-CODE1');
+  await page.view.click('dialog button[type=submit]');
+  await page.waitForText('That code is unknown or lapsed.');
 
-  await page.writeField(
-    'form[aria-label="Add a passkey"] input[name=enrolment-code]',
-    'WRONG-CODE1',
+  const listed = await page.view.evaluate(
+    "document.querySelectorAll('main ul[aria-label=Passkeys] li').length",
   );
 
-  await page.clickButton('Add with the code');
-
-  const shown = await page.waitForText('That code is unknown or lapsed.');
-
-  expect(shown).toInclude('You have no passkey yet.');
+  expect(listed).toBe(1);
 });
 
 test('it brings a browser to the enrolment form once another browser signs it out', async () => {

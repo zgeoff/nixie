@@ -14,6 +14,7 @@ export default function IconSection(): ReactNode {
           'copy',
           'down',
           'download',
+          'edit',
           'menu',
           'mic',
           'pause',

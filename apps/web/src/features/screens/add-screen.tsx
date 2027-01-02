@@ -1,29 +1,54 @@
-import { Pressable } from '@heynixie/design-system';
+import { Dialog, ErrorNote, Note, Pressable } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
+import { PressError } from '../../system/act/press-error.tsx';
 import { readDone } from '../../system/act/read-done.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 
+export function AddScreen(): ReactNode {
+  const [isOpen, setOpen] = useState(false);
+
+  return (
+    <>
+      <Pressable
+        icon="add"
+        kind="sky"
+        size="medium"
+        label="Add a screen"
+        aria-haspopup="dialog"
+        onClick={() => {
+          setOpen(true);
+        }}
+      />
+      {isOpen ? (
+        <CodeDialog
+          onClose={() => {
+            setOpen(false);
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+// Large enough to read from across the room, where the user types it.
 const codeStyle = css({
   fontFamily: 'mono',
   fontSize: '2xl',
   fontWeight: 'bold',
   letterSpacing: '0.12em',
-  display: 'inline-block',
-  backgroundColor: 'bright.yellow',
-  color: 'text.onBright',
   overflowWrap: 'anywhere',
-  borderRadius: 'block',
-  paddingInline: '3',
-  paddingBlock: '1',
 });
 
+interface CodeDialogProps {
+  readonly onClose: () => void;
+}
+
 // Gives the code that signs a wall screen in. Such a screen reaches nothing but its own page.
-export function AddScreen(): ReactNode {
+function CodeDialog(props: CodeDialogProps): ReactNode {
   const press = usePress('devices.issue-code', null, 'none');
 
   const issue = useMutation({
@@ -41,58 +66,49 @@ export function AddScreen(): ReactNode {
   const issued = issue.data?.kind === 'issued' ? issue.data : null;
 
   return (
-    <section
-      aria-label="Add a screen"
-      className={css({
-        display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        gap: '3',
-        backgroundColor: 'bg.waiting',
-        borderRadius: 'panel',
-        padding: '4',
-      })}
+    <Dialog
+      closesOnOutsidePress={issued === null}
+      footer={
+        <>
+          <Pressable
+            kind="sky"
+            size="medium"
+            label="Get a code"
+            disabled={issue.isPending}
+            onClick={() => {
+              issue.mutate();
+            }}
+          />
+          <Pressable
+            kind="plain"
+            size="medium"
+            label="Close"
+            disabled={issue.isPending}
+            onClick={props.onClose}
+          />
+        </>
+      }
+      heading="Add a screen"
+      onDismiss={issue.isPending ? null : props.onClose}
     >
-      <div className={css({ flex: '1 1 19rem', minWidth: '0', display: 'grid', gap: '1' })}>
-        <h2 className={pageStyles.subheading}>Add a screen</h2>
-        <p>
-          Open nixie on the wall display and enter the code there. You can only view what nixie
-          shows, tap it and control that screen.
-        </p>
-      </div>
-      <Pressable
-        icon="add"
-        kind="sky"
-        size="medium"
-        label="Get a code"
-        disabled={issue.isPending}
-        onClick={() => {
-          issue.mutate();
-        }}
-      />
+      <p>
+        Open nixie on the wall display and type the code there. The display shows what nixie puts on
+        it and takes taps. It opens nothing else of yours.
+      </p>
       {issued === null ? null : (
-        <p
-          role="status"
-          className={css({
-            width: 'full',
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: '3',
-            alignItems: 'center',
-          })}
-        >
-          <span aria-label="Code" className={codeStyle}>
+        <div role="status">
+          <p aria-label="Code" className={codeStyle}>
             {issued.code}
-          </span>{' '}
-          <span className={pageStyles.muted}>
+          </p>
+          <Note>
             It works once, until <ShownTime atMs={issued.expiresAtMs} />.
-          </span>
-        </p>
+          </Note>
+        </div>
       )}
-      {issue.data?.kind === 'reused' ? <p role="alert">The code did not come. Ask again.</p> : null}
-      {issue.isError ? (
-        <p role="alert">{describePressError('The code did not come.', issue.error)}</p>
+      {issue.data?.kind === 'reused' ? (
+        <ErrorNote>The code did not come. Ask again.</ErrorNote>
       ) : null}
-    </section>
+      <PressError error={issue.error}>The code did not come.</PressError>
+    </Dialog>
   );
 }

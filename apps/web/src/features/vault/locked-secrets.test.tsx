@@ -2,6 +2,8 @@ import { expect, test } from 'bun:test';
 import type { OutputOf } from '@heynixie/contract';
 import { waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { createPasskeyDesk } from '../../system/passkeys/create-passkey-desk.ts';
+import { PasskeyGate } from '../../system/passkeys/passkey-gate.tsx';
 import type { PromptEnd } from '../../system/passkeys/types.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
@@ -441,9 +443,12 @@ test('it takes the recovery code off the page once another tab replaced it', asy
   expect(rendered.queryByLabelText('Recovery code')).toBeNull();
 });
 
-test.each(['vault.read-lock', 'devices.list-passkeys'] as const)(
+test.each([
+  ['vault.read-lock', /^Your locks did not load\./u],
+  ['devices.list-passkeys', /^Your passkeys did not load\./u],
+] as const)(
   'it keeps the recovery code you typed when %s fails later',
-  async (operation) => {
+  async (operation, problem) => {
     const ctx = setupTest();
 
     ctx.stub.updateValue('devices.list-passkeys', [ctx.buildPasskey('passkey-1', 'Shed laptop')]);
@@ -458,7 +463,7 @@ test.each(['vault.read-lock', 'devices.list-passkeys'] as const)(
     ctx.stub.updateResult(operation, { kind: 'unreachable', operation });
     globalThis.dispatchEvent(new Event('visibilitychange'));
 
-    await rendered.findByText('Your locks did not load.', { exact: false });
+    await rendered.findByText(problem);
 
     expect(rendered.queryByDisplayValue('PEAR')).toBeInTheDocument();
   },
@@ -486,7 +491,105 @@ test('it no longer says that every passkey opens your secrets once the passkeys 
 
   globalThis.dispatchEvent(new Event('visibilitychange'));
 
-  await rendered.findByText('Your locks did not load.', { exact: false });
+  await rendered.findByText(/^Your passkeys did not load\./u);
 
   expect(rendered.queryByText('Every passkey opens your locked secrets.')).toBeNull();
+});
+
+test.each(['vault.read-lock', 'devices.list-passkeys'] as const)(
+  'it reads %s again on a press when it did not load',
+  async (operation) => {
+    const ctx = setupTest();
+
+    ctx.stub.updateResult(operation, { kind: 'unreachable', operation });
+
+    const rendered = ctx.show();
+
+    const again = await rendered.findByRole('button', { name: 'Try again' });
+
+    ctx.stub.updateValue('vault.read-lock', { lock: null, isSetUp: false, locked: 0 });
+    ctx.stub.updateValue('devices.list-passkeys', []);
+
+    await userEvent.click(again);
+    await rendered.findByText('Add a passkey first. It is what will open your locked secrets.');
+
+    expect(rendered.queryByRole('alert')).toBeNull();
+  },
+);
+
+test.each([
+  { holders: ['passkey-1'], end: 'asks to give the new passkey access', dialog: 'Passkey added' },
+  { holders: ['passkey-1', 'passkey-2'], end: 'closes', dialog: undefined },
+])('it $end after Vault adds one and $holders open your locks', async (row) => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+  const desk = createPasskeyDesk();
+  const old = ctx.buildPasskey('passkey-1', 'Shed laptop');
+
+  ctx.stub.updateValue('devices.list-passkeys', [old]);
+
+  ctx.stub.updateValue('vault.read-lock', {
+    lock: ctx.buildView(['passkey-1']),
+    isSetUp: true,
+    locked: 2,
+  });
+
+  const nixie = {
+    ...ctx.stub.nixie,
+    passkeys: {
+      prompts: {
+        tap: () =>
+          Promise.resolve<PromptEnd>({
+            kind: 'answered',
+            response: { id: 'fern' },
+            credentialID: 'fern',
+            derived: null,
+          }),
+        makePasskey: () =>
+          Promise.resolve<PromptEnd>({
+            kind: 'answered',
+            response: { id: 'moss' },
+            credentialID: 'moss',
+            derived: null,
+          }),
+      },
+      request: desk.request,
+    },
+  };
+
+  const rendered = render(
+    <>
+      <LockedSecrets />
+      <PasskeyGate desk={desk} isNewlySignedIn={false} />
+    </>,
+    { nixie },
+  );
+
+  const add = await rendered.findByRole('button', { name: 'Add a passkey for Vault' });
+
+  await user.click(add);
+
+  const allow = await rendered.findByRole('button', { name: 'Add with a passkey' });
+
+  ctx.stub.updateValue('devices.list-passkeys', [old, ctx.buildPasskey('passkey-2', 'Moss phone')]);
+
+  ctx.stub.updateValue('vault.read-lock', {
+    lock: ctx.buildView(row.holders),
+    isSetUp: true,
+    locked: 2,
+  });
+
+  await user.click(allow);
+
+  await waitFor(() => {
+    expect(rendered.queryByText('Checking your locks…')).toBeNull();
+    expect(rendered.queryByRole('dialog', { name: 'Add a passkey' })).toBeNull();
+    expect(rendered.queryByRole('dialog')?.getAttribute('aria-label')).toBe(row.dialog);
+  });
+
+  expect(ctx.stub.askedTaps).toStrictEqual([{ kind: 'add-passkey' }]);
+
+  expect(ctx.stub.passkeyAdds.begun).toStrictEqual([
+    { by: { kind: 'tap', evidence: { id: 'fern' } }, endsOthers: false },
+  ]);
 });

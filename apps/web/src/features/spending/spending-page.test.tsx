@@ -90,7 +90,7 @@ test('it shows the charges of a tool once you load a failed read again, and says
 
   ctx.stub.updateValue('spending.list-charges', { charges: [], isCut: false });
 
-  await ctx.user.click(ctx.page.getByRole('button', { name: 'Retry' }));
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Try again' }));
   await ctx.page.findByText('No charges.');
 
   expect({ text, after: ctx.page.queryByRole('alert') }).toStrictEqual({
@@ -115,14 +115,16 @@ test('it opens the charges of a tool, for each period you press, and closes them
 
   await ctx.user.click(open);
 
-  const charges = await ctx.page.findByRole('region', { name: 'Charges for Web search' });
-  const items = await within(charges).findAllByRole('listitem');
+  const heading = await ctx.page.findByRole('heading', {
+    name: 'Charges for Web search',
+    level: 1,
+  });
 
-  await ctx.user.click(within(charges).getByRole('button', { name: 'This month' }));
+  const items = await ctx.page.findAllByRole('listitem');
 
-  await within(charges).findByText('Only the newest charges are here.');
-
-  await ctx.user.click(within(charges).getByRole('button', { name: 'This week' }));
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'This month' }));
+  await ctx.page.findByText('Only the newest charges are here.');
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'This week' }));
   await ctx.user.click(ctx.page.getByRole('link', { name: 'Spending' }));
 
   expect({
@@ -130,19 +132,19 @@ test('it opens the charges of a tool, for each period you press, and closes them
     asked: ctx.stub.calls
       .filter((call) => call.operation === 'spending.list-charges')
       .map((call) => call.input),
-    left: ctx.page.queryByRole('region', { name: 'Charges for Web search' }),
+    left: heading.textContent,
   }).toStrictEqual({
     items: [
       expect.stringMatching(/unknown price$/u),
       expect.stringMatching(/\$1\.00$/u),
-      expect.stringMatching(/\$0\.25Credited back$/u),
+      expect.stringMatching(/Credited back\$0\.25$/u),
     ],
     asked: [
       { tool: 'web.search', period: 'day' },
       { tool: 'web.search', period: 'month' },
       { tool: 'web.search', period: 'week' },
     ],
-    left: null,
+    left: 'Spending',
   });
 });
 
@@ -275,7 +277,7 @@ test('it loads again when you press the button after a failed read', async () =>
 
   gate.reject(new Error('gone'));
 
-  const again = await ctx.page.findByRole('button', { name: 'Retry' });
+  const again = await ctx.page.findByRole('button', { name: 'Try again' });
 
   ctx.stub.release('spending.read');
 

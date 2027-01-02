@@ -1,19 +1,23 @@
 import {
   ActionMenu,
-  ConfirmButtons,
-  ConfirmationDialog,
+  ConfirmDialog,
+  ErrorNote,
+  FormDialog,
+  List,
+  Note,
   Pressable,
+  Row,
+  Section,
   TextField,
 } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { PressError } from '../../system/act/press-error.tsx';
+import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { VaultEntry, VaultGroup } from './types.ts';
 
 export interface VaultGroupsProps {
@@ -54,46 +58,41 @@ export function VaultGroups(props: VaultGroupsProps): ReactNode {
     setName('');
   };
 
-  const problem = change.isError ? (
-    <p role="alert">{describePressError('Nothing changed.', change.error)}</p>
-  ) : null;
+  const problem = <PressError error={change.error}>Nothing changed.</PressError>;
 
   return (
-    <section aria-labelledby="vault-groups-heading" className={pageStyles.stack}>
-      <div className={pageStyles.rowHeader}>
-        <h2 className={pageStyles.subheading} id="vault-groups-heading" tabIndex={-1}>
-          Groups
-        </h2>
+    <Section
+      actions={
         <Pressable
-          kind="plain"
-          size="small"
-          label="Add a group"
           aria-haspopup="dialog"
           disabled={change.isPending}
+          kind="plain"
+          label="Add a group"
           onClick={() => {
             change.reset();
 
             setDialog('add');
           }}
+          size="small"
         />
-      </div>
+      }
+      id="vault-groups-heading"
+      tabIndex={-1}
+      title="Groups"
+    >
       <p>
         Use groups in your rules. New entries go into the default group unless you choose another.
       </p>
-      <ul aria-label="Groups" className={pageStyles.list}>
+      <List aria-label="Groups" density="compact">
         {props.groups.map((group) => {
           const count = props.entries.filter((entry) => entry.groupID === group.groupID).length;
 
           return (
-            <li aria-label={group.name} className={pageStyles.row} key={group.groupID}>
-              <div className={pageStyles.rowHeader}>
-                <div className={css({ display: 'grid', gap: '1', minWidth: '0' })}>
-                  <strong className={css({ textStyle: 'panelTitle' })}>{group.name}</strong>
-                  <span className={pageStyles.muted}>{formatGroup(group, count)}</span>
-                </div>
-                {group.isDefault ? null : (
+            <Row
+              aria-label={group.name}
+              end={
+                group.isDefault ? null : (
                   <ActionMenu
-                    label={`Actions for ${group.name}`}
                     items={[
                       {
                         label: 'Make default',
@@ -112,88 +111,84 @@ export function VaultGroups(props: VaultGroupsProps): ReactNode {
                         },
                       },
                     ]}
+                    label={`Actions for ${group.name}`}
                   />
-                )}
-              </div>
-            </li>
+                )
+              }
+              facts={formatGroup(group, count)}
+              key={group.groupID}
+              title={group.name}
+            />
           );
         })}
-      </ul>
-      <p id="vault-group-removal" className={pageStyles.muted}>
+      </List>
+      <Note>
         You can remove an empty group once another group is the default. Forgotten entries still
         count.
-      </p>
-      {dialog === null ? problem : null}
+      </Note>
+      {dialog === null ? (
+        <>
+          <PressWait press={setDefault} />
+          {problem}
+        </>
+      ) : null}
       {removing === null ? null : (
-        <ConfirmationDialog
+        <ConfirmDialog
+          cancelLabel="Keep"
+          confirmLabel="Remove group"
           heading="Remove this group?"
-          onDismiss={change.isPending ? null : close}
+          isDisabled={!canRemove || change.isPending}
+          isPending={change.isPending && remove.openSheet === null}
+          onCancel={close}
+          onConfirm={() => {
+            change.mutate(() => runOperation(remove, { groupID: removing.groupID }));
+          }}
+          status={
+            <>
+              <PressWait press={remove} />
+              {problem}
+              {!canRemove && !change.isError ? (
+                <ErrorNote>This group changed. Check its entries and default status.</ErrorNote>
+              ) : null}
+            </>
+          }
         >
           <p>{removing.name}</p>
-          {problem}
-          {!canRemove && !change.isError ? (
-            <p role="alert">This group changed. Check its entries and default status.</p>
-          ) : null}
-          <ConfirmButtons
-            cancelLabel="Keep"
-            confirmLabel="Remove group"
-            disabled={!canRemove || change.isPending}
-            pending={change.isPending}
-            onCancel={close}
-            onConfirm={() => {
-              change.mutate(() => runOperation(remove, { groupID: removing.groupID }));
-            }}
-          />
-        </ConfirmationDialog>
+        </ConfirmDialog>
       )}
       {dialog === 'add' ? (
-        <ConfirmationDialog heading="Add a group" onDismiss={change.isPending ? null : close}>
-          <form
-            aria-label="Add a group"
-            className={pageStyles.stack}
-            onSubmit={(event) => {
-              event.preventDefault();
-
-              if (!change.isPending && name !== '') {
-                change.mutate(() => runOperation(add, { name }));
-              }
+        <FormDialog
+          canSubmit={!change.isPending && name !== ''}
+          heading="Add a group"
+          isPending={change.isPending && add.openSheet === null}
+          onClose={close}
+          onSubmit={() => {
+            change.mutate(() => runOperation(add, { name }));
+          }}
+          status={
+            <>
+              <PressWait press={add} />
+              {problem}
+            </>
+          }
+          submitLabel="Add group"
+        >
+          <TextField
+            autoCapitalize="none"
+            data-dialog-focus=""
+            disabled={change.isPending}
+            hint="Use 1 to 32 lowercase letters, digits or hyphens."
+            label="Name of the new group"
+            onChange={(event) => {
+              setName(event.target.value);
             }}
-          >
-            <TextField
-              data-dialog-focus=""
-              label="Name of the new group"
-              placeholder="subscriptions"
-              hint="Use 1 to 32 lowercase letters, digits or hyphens."
-              autoCapitalize="none"
-              spellCheck={false}
-              disabled={change.isPending}
-              onChange={(event) => {
-                setName(event.target.value);
-              }}
-              value={name}
-            />
-            <div className={pageStyles.actions}>
-              <Pressable
-                kind="sky"
-                size="medium"
-                label="Add group"
-                disabled={change.isPending || name === ''}
-                type="submit"
-              />
-              <Pressable
-                kind="plain"
-                size="medium"
-                label="Cancel"
-                disabled={change.isPending}
-                onClick={close}
-                type="button"
-              />
-            </div>
-            {problem}
-          </form>
-        </ConfirmationDialog>
+            placeholder="subscriptions"
+            spellCheck={false}
+            value={name}
+          />
+        </FormDialog>
       ) : null}
-    </section>
+    </Section>
   );
 }
 

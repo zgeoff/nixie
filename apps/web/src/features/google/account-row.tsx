@@ -1,5 +1,4 @@
-import { Pressable } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { Badge, FactList, Inline, Pressable, Row } from '@heynixie/design-system';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -7,7 +6,6 @@ import { match } from 'ts-pattern';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { ConnectButton } from './connect-button.tsx';
@@ -23,18 +21,6 @@ export interface AccountRowProps {
   readonly onForgotten: () => void;
 }
 
-const status = css({
-  textStyle: 'chip',
-  flexShrink: 0,
-  paddingInline: '10px',
-  paddingBlock: '3px',
-  borderRadius: 'block',
-  backgroundColor: 'bright.sky',
-  color: 'text.onBright',
-  '&[data-state=Off]': { backgroundColor: 'bright.yellow' },
-  '&[data-state=Ended], &[data-state=Retrying]': { backgroundColor: 'bright.pink' },
-});
-
 export function AccountRow(props: AccountRowProps): ReactNode {
   const account = props.account;
   const nixie = useNixieClient();
@@ -46,89 +32,94 @@ export function AccountRow(props: AccountRowProps): ReactNode {
   const hasEnded =
     account.state === 'ended' || (account.endsAtMs !== null && account.endsAtMs <= nowMs);
 
-  const state = match({ isOn: account.isOn, hasEnded, state: account.state })
-    .with({ isOn: false }, () => 'Off')
-    .with({ hasEnded: true }, () => 'Ended')
-    .with({ state: 'failing' }, () => 'Retrying')
-    .otherwise(() => 'On');
+  // one that works has no mark
+  const mark = match({ isOn: account.isOn, hasEnded, state: account.state })
+    .with({ isOn: false }, () => <Badge tone="plain">Off</Badge>)
+    .with({ hasEnded: true }, () => <Badge tone="pink">Ended</Badge>)
+    .with({ state: 'failing' }, () => <Badge tone="yellow">Retrying</Badge>)
+    .otherwise(() => null);
 
   return (
-    <li aria-label={account.address} className={pageStyles.row}>
-      <div className={pageStyles.rowHeader}>
-        <div
-          className={css({ display: 'flex', gap: '2', alignItems: 'baseline', flex: '1 1 14rem' })}
-        >
-          <span className={status} data-state={state}>
-            {state}
-          </span>
-          <h3 className={css({ textStyle: 'panelTitle', minWidth: '0' })}>{account.address}</h3>
-        </div>
-        <div className={pageStyles.actions}>
+    <Row
+      aria-label={account.address}
+      end={
+        <>
           <ConnectButton
             input={{ accountID: account.accountID }}
             isDisabled={!props.canSignIn}
             label="Sign in again"
           />
           <TurnControl account={account} key={account.isOn ? 'on' : 'off'} />
-        </div>
-      </div>
-      {account.state === 'working' && account.endsAtMs === null && account.isOn ? null : (
-        <p>{formatAccountState(account, nowMs)}</p>
-      )}
-      {account.endsAtMs === null ? null : (
-        <span className={pageStyles.muted}>
-          Its sign-in {account.endsAtMs <= nowMs ? 'ended' : 'ends'}{' '}
-          <ShownTime atMs={account.endsAtMs} />.
-        </span>
-      )}
-      {account.brokenSinceMs === null ? null : (
-        <span className={pageStyles.muted}>
-          It broke <ShownTime atMs={account.brokenSinceMs} />.
-        </span>
-      )}
-      <PermissionList permissions={account.permissions}>
-        <div className={pageStyles.rowHeader}>
-          <span className={pageStyles.muted}>
-            {account.lastWorkedAtMs === null ? (
-              'nixie has no record of when it last worked.'
-            ) : (
-              <>
-                It last worked <ShownTime atMs={account.lastWorkedAtMs} />.
-              </>
-            )}
-          </span>
-          <span className={pageStyles.muted}>{account.shortID}</span>
-          {isForgetting ? null : (
-            <Pressable
-              label="Forget"
-              kind="plain"
-              size="small"
-              disabled={isCatchingUp}
-              onClick={() => {
-                setForgetting(true);
-              }}
-            />
+        </>
+      }
+      facts={
+        <>
+          {account.state === 'working' && account.endsAtMs === null && account.isOn ? null : (
+            <p>{formatAccountState(account, nowMs)}</p>
           )}
-        </div>
-        {isForgetting ? (
-          <ForgetConfirmation
-            label="Forget this account"
-            onClosed={() => {
-              setForgetting(false);
+          {account.endsAtMs === null ? null : (
+            <p>
+              Its sign-in {account.endsAtMs <= nowMs ? 'ended' : 'ends'}{' '}
+              <ShownTime atMs={account.endsAtMs} />.
+            </p>
+          )}
+          {account.brokenSinceMs === null ? null : (
+            <p>
+              It broke <ShownTime atMs={account.brokenSinceMs} />.
+            </p>
+          )}
+        </>
+      }
+      mark={mark}
+      title={account.address}
+      titleLevel={3}
+    >
+      <PermissionList permissions={account.permissions}>
+        <FactList
+          facts={[
+            {
+              label: 'Last worked',
+              value:
+                account.lastWorkedAtMs === null ? (
+                  'No record'
+                ) : (
+                  <ShownTime atMs={account.lastWorkedAtMs} />
+                ),
+            },
+            { label: 'Account ID', value: account.shortID },
+          ]}
+        />
+        <Inline>
+          <Pressable
+            label="Forget"
+            kind="pink"
+            size="small"
+            aria-haspopup="dialog"
+            disabled={isCatchingUp}
+            onClick={() => {
+              setForgetting(true);
             }}
-            onForgotten={() => {
-              props.onForgotten();
-
-              void queryClient.invalidateQueries({
-                queryKey: buildOperationKey('google.list-accounts'),
-              });
-            }}
-            question={`Forget ${account.address} for good? nixie asks Google to end its sign-in, and erases the account. Previously saved items stay.`}
-            shownBy="google.list-accounts"
-            subject={{ type: ACCOUNT_SUBJECT_TYPE, id: account.accountID }}
           />
-        ) : null}
+        </Inline>
       </PermissionList>
-    </li>
+      {isForgetting ? (
+        <ForgetConfirmation
+          label="Forget this account"
+          onClosed={() => {
+            setForgetting(false);
+          }}
+          onForgotten={() => {
+            props.onForgotten();
+
+            void queryClient.invalidateQueries({
+              queryKey: buildOperationKey('google.list-accounts'),
+            });
+          }}
+          question={`Forget ${account.address} for good? nixie asks Google to end its sign-in, and erases the account. Previously saved items stay.`}
+          shownBy="google.list-accounts"
+          subject={{ type: ACCOUNT_SUBJECT_TYPE, id: account.accountID }}
+        />
+      ) : null}
+    </Row>
   );
 }

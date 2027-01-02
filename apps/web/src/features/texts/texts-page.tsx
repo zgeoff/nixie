@@ -1,58 +1,39 @@
-import { ConnectionHeading, Pressable } from '@heynixie/design-system';
+import { Loading, Page, PageHeader } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { ConnectedNumber } from './connected-number.tsx';
 
-// The assistant's own phone number: the form that connects one, or the one that is connected.
+// The assistant's own phone number.
 export function TextsPage(): ReactNode {
   const nixie = useNixieClient();
-  const connected = useQuery(buildOperationQuery(nixie, 'texts.read-number', {}));
+  const read = useQuery(buildOperationQuery(nixie, 'texts.read-number', {}));
 
   return (
-    <main className={pageStyles.page}>
-      <ConnectionHeading
+    <Page>
+      <PageHeader
+        icon={
+          <svg
+            width="26"
+            height="26"
+            viewBox="0 0 26 26"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          >
+            <path d="M7 4h12a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4h-8l-6 4v-5a4 4 0 0 1-2-3V8a4 4 0 0 1 4-4Z" />
+            <path d="M8 10h10m-10 4h6" />
+          </svg>
+        }
         title="Texts"
-        needsSetup={connected.data === undefined ? undefined : connected.data === null}
-      >
-        <svg
-          width="26"
-          height="26"
-          viewBox="0 0 26 26"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        >
-          <path d="M7 4h12a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4h-8l-6 4v-5a4 4 0 0 1-2-3V8a4 4 0 0 1 4-4Z" />
-          <path d="M8 10h10m-10 4h6" />
-        </svg>
-      </ConnectionHeading>
-      {connected.isPending ? (
-        <p role="status" className={pageStyles.muted}>
-          Loading the number…
-        </p>
-      ) : null}
-      {connected.isError ? (
-        <div className={pageStyles.actions}>
-          <p role="alert">The number did not load. {describeRequestError(connected.error)}</p>
-          <Pressable
-            label="Load it again"
-            kind="plain"
-            size="medium"
-            onClick={() => {
-              void connected.refetch();
-            }}
-          />
-        </div>
-      ) : null}
-      {connected.data === undefined ? null : (
-        <ConnectedNumber number={connected.data?.number ?? null} />
-      )}
-    </main>
+      />
+      {read.isPending ? <Loading>Loading the number…</Loading> : null}
+      <ReadProblem read={read}>The number did not load.</ReadProblem>
+      {read.data === undefined ? null : <ConnectedNumber number={read.data?.number ?? null} />}
+    </Page>
   );
 }

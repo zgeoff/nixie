@@ -1,5 +1,5 @@
+import { CopyValue } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { CopiedAddress } from './copied-address.tsx';
 import type { GoogleSetup } from './types.ts';
 
 export interface NixieAddressesProps {
@@ -13,9 +13,9 @@ export function NixieAddresses(props: NixieAddressesProps): ReactNode {
   return (
     <>
       {setup.returnURL === null ? null : (
-        <CopiedAddress address={setup.returnURL} label="Return address" />
+        <CopyValue label="Return address" value={setup.returnURL} />
       )}
-      {setup.origin === null ? null : <CopiedAddress address={setup.origin} label="Web origin" />}
+      {setup.origin === null ? null : <CopyValue label="Web origin" value={setup.origin} />}
     </>
   );
 }

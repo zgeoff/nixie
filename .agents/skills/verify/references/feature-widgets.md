@@ -118,7 +118,7 @@ To forget the widget, queue calls that clear the layout with `screens_set_layout
 ## Gotchas
 
 - Each successful "Preview" or "Redraw" saves a private PNG with the widget, outside Files and
-  Images. "Retry picture" reopens the same file. The widget can't fetch live data in a preview.
+  Images. "Try again" reopens the same file. The widget can't fetch live data in a preview.
 - When a newer draft exists, choose "Draft" or "Published" before previewing. The selection applies
   to both the picture and the source files.
 - The skill `screens:widgets` starts on. If the assistant tries to write or edit a widget before

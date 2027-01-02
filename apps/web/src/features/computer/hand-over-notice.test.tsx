@@ -37,7 +37,7 @@ test('it says why nixie asks for a take-over, and passes your press on to the pa
   expect(rendered.router.state.location.pathname).toBe('/computer');
 
   expect({ text, asked: asked.count }).toStrictEqual({
-    text: 'nixie asks you to take over the computer. the shop wants a codeTake over',
+    text: '!nixie asks you to take over the computer.the shop wants a codeTake over',
     asked: 1,
   });
 });

@@ -1,9 +1,9 @@
 import { Pressable } from '@heynixie/design-system';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { PressError } from '../../system/act/press-error.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 
 export interface ScreenSwitchProps {
   // whether the screen is on now
@@ -38,9 +38,7 @@ export function ScreenSwitch(props: ScreenSwitchProps): ReactNode {
           change.mutate();
         }}
       />
-      {change.isError ? (
-        <p role="alert">The screen did not switch. {describeRequestError(change.error)}</p>
-      ) : null}
+      <PressError error={change.error}>The screen did not switch.</PressError>
     </>
   );
 }

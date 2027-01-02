@@ -1,21 +1,33 @@
 import type { OutputOf } from '@heynixie/contract';
-import { Pressable, SearchForm, SearchToolbar, SegmentedControl } from '@heynixie/design-system';
+import {
+  Empty,
+  List,
+  LoadMore,
+  Loading,
+  Notice,
+  Page,
+  PageHeader,
+  Pressable,
+  SearchForm,
+  SearchToolbar,
+  SegmentedControl,
+  Select,
+} from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { match } from 'ts-pattern';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { buildSearchOptions } from '../../system/act/build-search-options.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { runRead } from '../../system/act/run-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { dropListedFile } from '../../system/files/omit-forgotten-files.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatFileName } from '../../system/subjects/format-file-name.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import { FileFilter } from './file-filter.tsx';
 import { FileTile } from './file-tile.tsx';
-import { OlderFiles } from './older-files.tsx';
 import type { FileKind } from './types.ts';
 import { useFileMarks } from './use-file-marks.ts';
 
@@ -27,18 +39,6 @@ export interface FilesPageProps {
 const pageSize = 30;
 const firstPage: number | null = null;
 const listKey = [...buildOperationKey('files.list'), 'pages'];
-
-const page = css({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '4',
-  marginInline: 'auto',
-  maxWidth: '5xl',
-  minWidth: '0',
-  overflowWrap: 'anywhere',
-  padding: { base: '4', md: '6' },
-  width: 'full',
-});
 
 const grid = css({
   display: 'grid',
@@ -66,6 +66,7 @@ export function FilesPage(props: FilesPageProps): ReactNode {
 
   const listed = useInfiniteQuery({
     queryKey: [...listKey, kind ?? 'all'],
+    ...buildSearchOptions(),
     queryFn: (context) =>
       runRead(nixie, 'files.list', {
         limit: pageSize,
@@ -75,12 +76,6 @@ export function FilesPage(props: FilesPageProps): ReactNode {
     initialPageParam: firstPage,
     getNextPageParam: (part) => part.next,
   });
-
-  const fetchNextPage = listed.fetchNextPage;
-
-  const loadOlder = useCallback(() => {
-    void fetchNextPage();
-  }, [fetchNextPage]);
 
   // Takes the tile away at once, whatever becomes of the next read of the list, which the live updates
   // start.
@@ -122,14 +117,32 @@ export function FilesPage(props: FilesPageProps): ReactNode {
 
   const browsing = query === '' && order === 'newest';
   const isListFailed = listed.isError && !listed.isFetchNextPageError;
+  const isListed = listed.isSuccess && !listed.isPlaceholderData;
+
+  const tiles = ordered.map((file) => (
+    <FileTile
+      file={file}
+      gallery={view === 'grid'}
+      matches={shown.has(file)}
+      key={file.file}
+      mark={marks.get(file.file) ?? null}
+      onForgotten={() => {
+        setForgotten(true);
+        void dropForgotten(file);
+      }}
+    />
+  ));
 
   return (
-    <main className={page}>
-      <div className={pageStyles.rowHeader}>
-        <h1 className={pageStyles.heading}>Files</h1>
-        <SegmentedControl label="File layout" options={views} value={view} onChange={setView} />
-      </div>
+    <Page>
+      <PageHeader
+        actions={
+          <SegmentedControl label="File layout" options={views} value={view} onChange={setView} />
+        }
+        title="Files"
+      />
       <SearchToolbar
+        isSticky
         search={
           <SearchForm
             onSubmit={() => {
@@ -142,8 +155,9 @@ export function FilesPage(props: FilesPageProps): ReactNode {
           />
         }
       >
-        <select
-          aria-label="Sort files"
+        <Select
+          label="Sort files"
+          labelPlacement="hidden"
           value={order}
           onChange={(event) => {
             setOrder(event.target.value);
@@ -152,67 +166,67 @@ export function FilesPage(props: FilesPageProps): ReactNode {
           <option value="newest">Newest first</option>
           <option value="name">Name A–Z</option>
           <option value="largest">Largest first</option>
-        </select>
+        </Select>
       </SearchToolbar>
-      <FileFilter kind={kind} onKind={props.onKind} />
-      {listed.hasNextPage ? (
-        <p className={pageStyles.muted}>
-          Search and sort cover the {files.length} files loaded so far. Show older files to include
-          more.
-        </p>
-      ) : null}
-
+      {kind === undefined ? null : (
+        <Notice
+          action={
+            <Pressable
+              label="Show all files"
+              kind="plain"
+              size="small"
+              onClick={() => {
+                props.onKind(undefined);
+              }}
+            />
+          }
+          tone="plain"
+        >
+          {kind === 'image' ? 'Image files only' : 'Other files only'}
+        </Notice>
+      )}
       {forgotten === null ? null : <AfterForgetLines />}
-      {listed.isPending ? <p className={pageStyles.muted}>Loading the files…</p> : null}
-      {isListFailed ? (
-        <div className={pageStyles.stack}>
-          <p role="alert">The files did not load. {describeRequestError(listed.error)}</p>
-          <Pressable
-            label="Load them again"
-            kind="plain"
-            size="small"
-            onClick={() => {
-              void listed.refetch();
-            }}
-            type="button"
-          />
-        </div>
+      {listed.isPending ? <Loading>Loading the files…</Loading> : null}
+      {isListFailed ? <ReadProblem read={listed}>The files did not load.</ReadProblem> : null}
+      {isListed && !listed.hasNextPage && files.length === 0 ? (
+        <Empty>{describeEmpty(kind)}</Empty>
       ) : null}
-      {listed.isSuccess && !listed.hasNextPage && files.length === 0 ? (
-        <p className={pageStyles.muted}>{describeEmpty(kind)}</p>
-      ) : null}
-      {query !== '' && listed.isSuccess && files.length > 0 && shown.size === 0 ? (
-        <p role="status" className={pageStyles.muted}>
+      {isListed && files.length > 0 && shown.size === 0 ? (
+        <Empty isSearch>
           {listed.hasNextPage
             ? 'No matches in the files loaded so far.'
             : 'No files match your search.'}
-        </p>
+        </Empty>
       ) : null}
-      <ul aria-label="Files" className={view === 'grid' ? grid : pageStyles.list}>
-        {ordered.map((file) => (
-          <FileTile
-            file={file}
-            gallery={view === 'grid'}
-            matches={shown.has(file)}
-            key={file.file}
-            mark={marks.get(file.file) ?? null}
-            onForgotten={() => {
-              setForgotten(true);
-              void dropForgotten(file);
+      {view === 'grid' ? (
+        <ul aria-label="Files" className={grid}>
+          {tiles}
+        </ul>
+      ) : (
+        <List aria-label="Files" density="compact">
+          {tiles}
+        </List>
+      )}
+      {listed.hasNextPage ? (
+        <>
+          {browsing ? null : <p>Search and sort cover the {files.length} files loaded so far.</p>}
+          <LoadMore
+            failure={
+              listed.isFetchNextPageError
+                ? `The older files did not load. ${describeRequestError(listed.error)}`
+                : undefined
+            }
+            isLoading={listed.isFetching}
+            key={`${kind ?? 'all'}-${browsing ? 'scroll' : 'manual'}`}
+            label="Show older files"
+            loadsOnScroll={browsing}
+            onLoad={() => {
+              void listed.fetchNextPage();
             }}
           />
-        ))}
-      </ul>
-      {listed.hasNextPage ? (
-        <OlderFiles
-          error={listed.isFetchNextPageError ? listed.error : null}
-          isReading={listed.isFetching}
-          autoLoad={browsing}
-          key={`${kind ?? 'all'}-${String(pages.length)}-${browsing ? 'scroll' : 'manual'}`}
-          onLoad={loadOlder}
-        />
+        </>
       ) : null}
-    </main>
+    </Page>
   );
 }
 

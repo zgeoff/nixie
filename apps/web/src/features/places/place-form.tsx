@@ -1,5 +1,5 @@
 import type { OutputOf } from '@heynixie/contract';
-import { ConfirmationDialog, Pressable, TextField } from '@heynixie/design-system';
+import { ErrorNote, FormDialog, TextField } from '@heynixie/design-system';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -7,7 +7,6 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { NAME_LIMIT } from './constants.ts';
 import { describePlaceError } from './describe-place-error.ts';
 import { PlaceLevel } from './place-level.tsx';
@@ -61,88 +60,80 @@ export function PlaceForm(props: PlaceFormProps): ReactNode {
     onSettled: () => queryClient.invalidateQueries({ queryKey: buildOperationKey('places.list') }),
   });
 
+  // The words about the last place go once you write the next one.
+  const resetAnswer = () => {
+    if (add.isSuccess || add.isError) {
+      add.reset();
+    }
+  };
+
   return (
-    <ConfirmationDialog
+    <FormDialog
+      cancelLabel="Close"
+      canSubmit={!props.isOff && !add.isPending && place.trim() !== ''}
+      hasChanges={level !== 'known'}
       heading="Add a place"
-      size="form"
-      onDismiss={add.isPending ? null : props.onClose}
+      isPending={add.isPending && mark.openSheet === null && block.openSheet === null}
+      onClose={props.onClose}
+      onSubmit={() => {
+        add.mutate({ place: place.trim(), level, name: name.trim() });
+      }}
+      status={
+        <>
+          <PressWait press={mark} />
+          <PressWait press={block} />
+          {add.isSuccess ? <p role="status">{formatAdded(add.variables, add.data)}</p> : null}
+          {add.isError ? (
+            <ErrorNote>{describePlaceError('The place was not added.', add.error)}</ErrorNote>
+          ) : null}
+        </>
+      }
+      submitLabel={add.isPending ? 'Adding…' : 'Add place'}
     >
-      <form
-        aria-label="Add a place"
-        className={pageStyles.stack}
-        onChange={() => {
-          if (add.isSuccess || add.isError) {
-            add.reset();
-          }
+      <TextField
+        label="Site, email address or phone number"
+        data-dialog-focus=""
+        disabled={add.isPending}
+        hint={
+          <>
+            {level === 'known'
+              ? 'Use *.example.org for the site and all its subdomains.'
+              : 'Blocking example.org also blocks its subdomains. Public suffixes are an exception.'}{' '}
+            Use @example.org for every address at that domain or @*.example.org to include
+            subdomains. For a phone number, include the country code.
+          </>
+        }
+        autoCapitalize="none"
+        autoComplete="off"
+        onChange={(event) => {
+          resetAnswer();
+          setPlace(event.target.value);
         }}
-        onSubmit={(event) => {
-          event.preventDefault();
-
-          if (!props.isOff && !add.isPending && place.trim() !== '') {
-            add.mutate({ place: place.trim(), level, name: name.trim() });
-          }
+        placeholder="example.org or sam@example.org"
+        spellCheck={false}
+        value={place}
+      />
+      <TextField
+        label="Name (optional)"
+        disabled={add.isPending}
+        placeholder="Garden forum"
+        autoComplete="off"
+        maxLength={NAME_LIMIT}
+        onChange={(event) => {
+          resetAnswer();
+          setName(event.target.value);
         }}
-      >
-        <TextField
-          label="Site, email address or phone number"
-          data-dialog-focus=""
-          disabled={add.isPending}
-          hint={
-            <>
-              {level === 'known'
-                ? 'Use *.example.org for the site and all its subdomains.'
-                : 'Blocking example.org also blocks its subdomains. Public suffixes are an exception.'}{' '}
-              Use @example.org for every address at that domain or @*.example.org to include
-              subdomains. For a phone number, include the country code.
-            </>
-          }
-          autoCapitalize="none"
-          autoComplete="off"
-          onChange={(event) => {
-            setPlace(event.target.value);
-          }}
-          placeholder="example.org or sam@example.org"
-          spellCheck={false}
-          value={place}
-        />
-
-        <TextField
-          label="Name (optional)"
-          disabled={add.isPending}
-          placeholder="Garden forum"
-          autoComplete="off"
-          maxLength={NAME_LIMIT}
-          onChange={(event) => {
-            setName(event.target.value);
-          }}
-          value={name}
-        />
-        <PlaceLevel value={level} disabled={add.isPending} onChange={setLevel} />
-        <div className={pageStyles.actions}>
-          <Pressable
-            label={add.isPending ? 'Adding…' : 'Add place'}
-            kind={level === 'blocked' ? 'pink' : 'sky'}
-            size="medium"
-            disabled={props.isOff || add.isPending || place.trim() === ''}
-            type="submit"
-          />
-          <Pressable
-            label="Close form"
-            kind="plain"
-            size="medium"
-            type="button"
-            onClick={props.onClose}
-            disabled={add.isPending}
-          />
-        </div>
-        <PressWait press={mark} />
-        <PressWait press={block} />
-        {add.isSuccess ? <p role="status">{formatAdded(add.variables, add.data)}</p> : null}
-        {add.isError ? (
-          <p role="alert">{describePlaceError('The place was not added.', add.error)}</p>
-        ) : null}
-      </form>
-    </ConfirmationDialog>
+        value={name}
+      />
+      <PlaceLevel
+        isDisabled={add.isPending}
+        onChange={(next) => {
+          resetAnswer();
+          setLevel(next);
+        }}
+        value={level}
+      />
+    </FormDialog>
   );
 }
 

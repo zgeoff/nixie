@@ -1,8 +1,6 @@
-import { Disclosure } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { Disclosure, Row, Stack } from '@heynixie/design-system';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { RuleDecision } from './rule-decision.tsx';
 import { RuleFacts } from './rule-facts.tsx';
@@ -18,7 +16,6 @@ export interface RuleSummaryProps {
 export function RuleSummary(props: RuleSummaryProps): ReactNode {
   const nixie = useNixieClient();
   const rule = props.rule;
-  const nowMs = nixie.now();
   const count = rule.body?.effects?.length ?? 0;
 
   const words =
@@ -27,44 +24,25 @@ export function RuleSummary(props: RuleSummaryProps): ReactNode {
   const name = rule.body?.name ?? `Rule ${rule.rule}, which would not open`;
 
   return (
-    <li aria-label={name} className={pageStyles.row}>
-      <div className={pageStyles.rowHeader}>
-        <Link
-          className={css({
-            textStyle: 'listTitle',
-            _phone: { textStyle: 'listTitlePhone' },
-            color: 'text',
-            _hover: { color: 'link', textDecoration: 'underline' },
-            display: 'inline-flex',
-            gap: '12px',
-            alignItems: 'center',
-            minHeight: '44px',
-            '&::after': {
-              content: '""',
-              flexShrink: 0,
-              width: '9px',
-              height: '9px',
-              transform: 'rotate(45deg)',
-              borderBlockStartWidth: '2px',
-              borderInlineEndWidth: '2px',
-              borderColor: 'currentColor',
-            },
-          })}
-          params={{ rule: rule.rule }}
-          to="/rules/$rule"
-        >
+    <Row
+      aria-label={name}
+      mark={<RuleDecision rule={rule} />}
+      title={
+        <Link params={{ rule: rule.rule }} to="/rules/$rule">
           {name}
         </Link>
-        <RuleDecision rule={rule} nowMs={nowMs} />
-      </div>
-      {count > 5 && words !== null && props.isSearching !== true ? (
-        <Disclosure label="Full rule" detail={`${String(count)} action patterns`}>
-          {words}
-        </Disclosure>
-      ) : (
-        words
-      )}
-      <RuleFacts nowMs={nowMs} rule={rule} />
-    </li>
+      }
+    >
+      <Stack gap="tight">
+        {count > 5 && words !== null && props.isSearching !== true ? (
+          <Disclosure label="Full rule" detail={`${String(count)} action patterns`}>
+            {words}
+          </Disclosure>
+        ) : (
+          words
+        )}
+        <RuleFacts nowMs={nixie.now()} rule={rule} />
+      </Stack>
+    </Row>
   );
 }

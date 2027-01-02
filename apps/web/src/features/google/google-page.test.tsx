@@ -73,9 +73,7 @@ test('it lists the steps in the console until a client is set, and connects no a
   const steps = await page.findByRole('list', { name: 'Setup steps' });
 
   expect({
-    steps: within(steps)
-      .getAllByRole('listitem')
-      .map((step) => step.getAttribute('aria-label')),
+    steps: [...steps.children].map((step) => step.getAttribute('aria-label')),
     publishing: within(steps).getByRole('listitem', { name: 'Publish the app' }).textContent,
     warning: within(steps).getByText(/Google may first say that it hasn't verified the app/u),
     connect: within(steps).getByRole('button', { name: 'Connect a Google account' }),
@@ -112,9 +110,9 @@ test("it links each step to the page of Google's console that it names", async (
 
   const links = within(steps).getAllByRole('link');
 
-  expect(
-    within(page.getByRole('group', { name: 'Google APIs' })).getAllByRole('link'),
-  ).toHaveLength(5);
+  expect(within(page.getByRole('list', { name: 'Google APIs' })).getAllByRole('link')).toHaveLength(
+    5,
+  );
 
   expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toStrictEqual([
     ['Create a project', 'https://console.cloud.google.com/projectcreate'],
@@ -146,12 +144,12 @@ test('it says how to set a web address when nixie has none, and connects no acco
   const alert = await page.findByRole('alert');
 
   expect({
-    heading: within(alert).getByRole('heading').textContent,
+    title: within(alert).getByText('Set your web address before signing in'),
     instructions: within(alert).getByText(/Google needs a return address/u).textContent,
     connect: page.getByRole('button', { name: 'Connect a Google account' }),
     addresses: page.queryAllByRole('button', { name: 'Copy' }),
   }).toStrictEqual({
-    heading: 'Set your web address before signing in',
+    title: expect.anything(),
     instructions:
       'Google needs a return address. Set NIXIE_ORIGIN to the HTTPS address you use to open nixie, then restart nixie and reload this page.',
     connect: expect.toSatisfy((button: HTMLButtonElement) => button.disabled),
@@ -190,7 +188,7 @@ test('it tells you to copy an address yourself when the browser refuses', async 
   await ctx.user.click(within(group).getByRole('button', { name: 'Copy' }));
 
   await expect(within(group).findByRole('alert')).resolves.toHaveTextContent(
-    'Your browser did not copy it. Select the address and copy it yourself.',
+    'Your browser did not copy it. It is selected, so copy it yourself.',
   );
 });
 
@@ -543,10 +541,10 @@ test('it shows what each account may be used for, and which tools a missing perm
       .getAllByRole('listitem')
       .map((item) => item.textContent),
   ).toStrictEqual([
-    'Gmail: granted',
-    "Calendar events: you left it out on Google's page. This holds back every Calendar tool except the list of calendars. Sign in again to grant it.",
-    "List of calendars: you left it out on Google's page. This holds back the list of calendars. Sign in again to grant it.",
-    'Drive: its API is off in your Google project. This holds back every Drive tool. Turn the API on, then sign in again.',
+    'GmailGranted',
+    "Calendar eventsMissingYou left it out on Google's page. This holds back every Calendar tool except the list of calendars. Sign in again to grant it.",
+    "List of calendarsMissingYou left it out on Google's page. This holds back the list of calendars. Sign in again to grant it.",
+    'DriveMissingIts API is off in your Google project. This holds back every Drive tool. Turn the API on, then sign in again.',
   ]);
 });
 
@@ -680,13 +678,12 @@ test("it forgets an account once you confirm it, then shows the erasure apart fr
   expect({
     before,
     changes: ctx.readChanges(),
-    lines: [...list.querySelectorAll('span')].map((line) => line.textContent),
+    lines: [...list.children].map((line) => line.textContent),
   }).toStrictEqual({
     before: [],
     changes: [['google.forget-account', { accountID: 'account-1' }]],
     lines: [
-      'nixie erased an account that you forgot.',
-      "Google hasn't answered yet. nixie keeps asking it to end the sign-in.",
+      "nixie erased an account that you forgot.Google hasn't answered yet. nixie keeps asking it to end the sign-in.",
     ],
   });
 });
@@ -764,7 +761,7 @@ test('it says that the accounts did not load, and loads them on a press', async 
 
   const page = ctx.renderPage();
 
-  const again = await page.findByRole('button', { name: 'Load them again' });
+  const again = await page.findByRole('button', { name: 'Try again' });
 
   ctx.updateValue('google.list-accounts', { accounts: [buildMockGoogleAccount()], forgotten: [] });
 
@@ -899,7 +896,7 @@ test('it keeps the same editor when the account list recovers during a change', 
 
   const page = ctx.renderPage();
 
-  const retry = await page.findByRole('button', { name: 'Load them again' });
+  const retry = await page.findByRole('button', { name: 'Try again' });
 
   await ctx.user.click(page.getByRole('button', { name: 'Change client' }));
   await ctx.user.type(page.getByLabelText('Client secret'), 'sprout-lace');
@@ -949,7 +946,7 @@ test('it prevents a replacement ID when the account list recovers with an accoun
 
   const page = ctx.renderPage();
 
-  const retry = await page.findByRole('button', { name: 'Load them again' });
+  const retry = await page.findByRole('button', { name: 'Try again' });
 
   await ctx.user.click(page.getByRole('button', { name: 'Change client' }));
   await ctx.user.clear(page.getByLabelText('Client ID'));
@@ -1013,7 +1010,7 @@ test('it shows the account that will need a new sign-in before opening its detai
 
   const second = page.getByRole('listitem', { name: 'hazel@field.example' });
 
-  expect(within(first).getByText('On')).toBeVisible();
+  expect(within(first).getByRole('button', { name: 'Turn off' })).toBeVisible();
   expect(within(first).getByText(/sign-in ends within 3 days/u)).toBeVisible();
   expect(within(second).getByText('Off')).toBeVisible();
 });
@@ -1031,7 +1028,7 @@ test('it blocks repeat sign-in until the setup loads after a failure', async () 
 
   const page = ctx.renderPage();
 
-  const retry = await page.findByRole('button', { name: 'Load it again' });
+  const retry = await page.findByRole('button', { name: 'Try again' });
   const signIn = await page.findByRole('button', { name: 'Sign in again' });
 
   const blocked = signIn.hasAttribute('disabled');
@@ -1143,4 +1140,58 @@ test('it shows the replacement after cancelling an outdated draft', async () => 
   expect(page.getByLabelText('Client ID')).toHaveValue('lime.example');
   expect(page.getByLabelText('Client secret')).toHaveValue('');
   expect(ctx.readChanges()).toStrictEqual([]);
+});
+
+test.each([
+  { account: {}, mark: null },
+  { account: { isOn: false }, mark: 'Off' },
+  { account: { state: 'ended' as const }, mark: 'Ended' },
+  { account: { state: 'failing' as const }, mark: 'Retrying' },
+])('it marks an account as $mark', async (row) => {
+  const ctx = setupTest();
+
+  ctx.updateValue('google.list-accounts', {
+    accounts: [buildMockGoogleAccount(row.account)],
+    forgotten: [],
+  });
+
+  const page = ctx.renderPage();
+
+  const item = await page.findByRole('listitem', { name: 'sam@garden.example' });
+
+  const name = within(item).getByRole('heading', { name: 'sam@garden.example' });
+
+  expect(name.nextElementSibling?.textContent ?? null).toBe(row.mark);
+});
+
+test('it opens the client form on its ID, and gives the focus back when you cancel', async () => {
+  const ctx = setupTest();
+  const page = ctx.renderPage();
+
+  const change = await page.findByRole('button', { name: 'Change client' });
+
+  await ctx.user.click(change);
+
+  const isOnID = page.getByLabelText('Client ID') === document.activeElement;
+
+  await ctx.user.click(page.getByRole('button', { name: 'Cancel' }));
+
+  expect(isOnID).toBeTrue();
+  expect(change).toHaveFocus();
+});
+
+test('it opens the client form on the secret while an account uses the client', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('google.list-accounts', { accounts: [buildMockGoogleAccount()], forgotten: [] });
+
+  const page = ctx.renderPage();
+
+  await page.findByRole('list', { name: 'Google accounts' });
+
+  const change = await page.findByRole('button', { name: 'Change client' });
+
+  await ctx.user.click(change);
+
+  expect(page.getByLabelText('Client secret')).toHaveFocus();
 });

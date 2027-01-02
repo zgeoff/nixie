@@ -132,7 +132,7 @@ test('it says why nixie refused the watch, and asks no more', () => {
     shown: [
       {
         status: 'refused',
-        refusal: 'A rule refuses this: no screens after ten.',
+        refusal: 'A rule refuses this: no screens after ten. To watch, change it in Rules.',
         holder: 'nobody',
         hasLostHold: false,
         connectionID: null,
@@ -165,9 +165,23 @@ test('it says why nixie refused the watch of a desktop that moves, and asks no m
     opened: ctx.sockets.opened.length,
   }).toStrictEqual({
     status: 'refused',
-    refusal: 'This nixie has no computer to watch.',
+    refusal: 'This nixie has no computer to watch. Set up a sandbox host to add one.',
     opened: 2,
   });
+});
+
+test('it counts a watch that broke before it opened as failed, and says why', () => {
+  const ctx = setupTest();
+
+  ctx.sockets.opened[0]?.answer({
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the sandbox host is down',
+  });
+
+  expect(ctx.shown.map((desktop) => [desktop.status, desktop.refusal])).toStrictEqual([
+    ['failed', 'It failed when it ran: the sandbox host is down.'],
+  ]);
 });
 
 test('it says that the watch failed when the desktop ends before it shows', () => {

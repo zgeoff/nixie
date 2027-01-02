@@ -272,7 +272,8 @@ test('it pays with a locked card once you tap for it, and no event, log line, fi
 
   expect(stored.value.purchases[0]?.status).toBe('paid');
   expect(sheets).toBe(1);
-  expect(wallet).toInclude('page total 12.50 EUR');
+  expect(wallet).toInclude('12.50 EUR');
+  expect(wallet).not.toInclude('No checkout total');
   expect(wallet).toInclude('seeds.example');
   expect(heard).toInclude('Thank you. You paid with');
   expect(shop.charges).toStrictEqual([['4000 0000 0000 0002', '09/31', '123']]);
@@ -348,7 +349,7 @@ test('it keeps an unconfirmed purchase marked as never charged after Wallet relo
   await ctx.browser.waitForText('1 purchase has no figure in dollars');
 
   const monthly = await ctx.browser.view.evaluate(`(() => {
-    const panel = document.querySelector('section[aria-labelledby="wallet-spending"]');
+    const panel = document.querySelector('main section:has(input[type=month])');
     return {
       month: panel.querySelector('input').value,
       group: panel.querySelector('button[aria-pressed=true]')?.textContent,
@@ -366,6 +367,8 @@ test('it keeps an unconfirmed purchase marked as never charged after Wallet relo
 
   await ctx.browser.clickButton('By card');
   await ctx.browser.waitForSelector('ul[aria-label="Spent per card"]');
+  await ctx.browser.view.scrollTo('button[aria-label="Actions for a packet of seeds"]');
+  await ctx.browser.view.click('button[aria-label="Actions for a packet of seeds"]');
   await ctx.browser.clickButton('Forget item');
   await ctx.browser.waitForButton('Keep');
 
@@ -374,12 +377,7 @@ test('it keeps an unconfirmed purchase marked as never charged after Wallet relo
   expect(safeChoice).toBe('Keep');
 
   await ctx.browser.view.press('Escape');
-  await ctx.browser.waitForButton('Forget item');
-
-  const returned = await ctx.browser.view.evaluate('document.activeElement.textContent');
-
-  expect(returned).toBe('Forget item');
-
+  await ctx.browser.waitForSelector('button[aria-label="Actions for a packet of seeds"]:focus');
   await ctx.browser.clickButton('Never charged');
   await ctx.browser.waitForButton('Cancel');
   await ctx.browser.view.press('Escape');

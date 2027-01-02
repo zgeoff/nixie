@@ -164,7 +164,7 @@ test('it lists each rule in words, with its problems', async () => {
   const row = await rendered.findByRole('listitem', { name: 'seed orders' });
 
   expect(row.textContent).toBe(
-    'seed ordersAsks you firstAsk before wallet.pay.No operation has the effect wallet.pya.',
+    'seed ordersAsks you firstAsk before wallet.pay.!No operation has the effect wallet.pya.',
   );
 });
 
@@ -518,7 +518,7 @@ test('it says when the rules did not load, and loads them again on a press', asy
 
   const rendered = ctx.renderPage();
 
-  const again = await rendered.findByRole('button', { name: 'Load them again' });
+  const again = await rendered.findByRole('button', { name: 'Try again' });
 
   const alert = rendered.getByRole('alert').textContent;
   const empty = rendered.queryByText('No active standing rules.');
@@ -673,4 +673,65 @@ test('it filters by decision and finds a rule by a note outside its sentence', a
 
   expect(page.getByRole('link', { name: 'outdoor watering' })).toBeInTheDocument();
   expect(page.queryByRole('link', { name: 'seed orders' })).toBeNull();
+});
+
+test('it keeps the rules on screen while it reads the retired ones', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('rules.list', [buildMockListedRule()]);
+
+  const page = ctx.renderPage();
+
+  await page.findByRole('link', { name: 'seed orders' });
+
+  const reading = ctx.hold('rules.list');
+
+  await ctx.user.click(page.getByRole('checkbox', { name: 'Show retired rules' }));
+
+  const during = page.queryByRole('link', { name: 'seed orders' });
+
+  ctx.release('rules.list');
+  reading.resolve();
+
+  expect(during).toBeInTheDocument();
+});
+
+test('it clears the search and the decision together', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('rules.list', [buildMockListedRule()]);
+
+  const page = ctx.renderPage();
+
+  const search = await page.findByRole('searchbox', { name: 'Search standing rules' });
+
+  await ctx.user.type(search, 'seed');
+  await ctx.user.click(page.getByRole('button', { name: /^Refuse/u }));
+
+  expect(page.getByText('No standing rules match these filters.')).toBeInTheDocument();
+
+  await ctx.user.click(page.getByRole('button', { name: 'Clear filters' }));
+
+  expect(page.getByRole('link', { name: 'seed orders' })).toBeInTheDocument();
+  expect(search).toHaveFocus();
+});
+
+test('it names a rule that stays in force after its mandate ends', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('rules.list-standing', { mandates: [buildMockListedMandate({})], rules: [] });
+  ctx.updateValue('rules.list', [buildMockListedRule({ rule: 'rul_2' })]);
+  ctx.updateValue('rules.end-mandate', { retired: [], kept: ['rul_2'] });
+
+  const page = ctx.renderPage();
+
+  const menu = await page.findByRole('button', { name: 'Actions for Garden invites today' });
+
+  await ctx.user.click(menu);
+  await ctx.user.click(page.getByRole('menuitem', { name: 'End now' }));
+  await ctx.user.click(page.getByRole('button', { name: 'End mandate' }));
+
+  const alert = await page.findByRole('alert');
+
+  expect(alert).toHaveTextContent('after the mandate ended: seed orders.');
 });

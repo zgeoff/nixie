@@ -102,9 +102,10 @@ A mandate is a set of rules that ends by itself. On the "Rules" page, press "Sta
 | Actions | `mail.send`                                                                       |
 | Places  | `address bookings@hedges.example` and `address office@slates.example`, one a line |
 
-To allow another action with different limits, press "Add a rule". Switch between rules under
-"Editing". Leave "Ends" blank for the next midnight or choose a time in your time zone. Press "Start
-the mandate" and use your passkey.
+To pick a place that you saved on the "Places" page, press "Find a place". To allow another action
+with different limits, press "Add a rule". Switch between rules under "Mandate rule". Leave "Ends"
+blank for the next midnight or choose a time in your time zone. Press "Start the mandate" and use
+your passkey.
 
 To stop the mandate early, open the three dots by its title, choose "End now" and press "End
 mandate". You can also ask the assistant to end it.

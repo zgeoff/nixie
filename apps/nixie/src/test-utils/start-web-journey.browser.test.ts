@@ -153,7 +153,7 @@ test('it keeps work and session controls beside Options on desktop and reachable
   }
 });
 
-test('it keeps the unavailable computer and its retry button on a narrow phone', async () => {
+test('it says what a missing computer needs on a narrow phone, and offers no retry', async () => {
   const ctx = await setupTest({ conversation: [] });
   const origin = await ctx.view.evaluate<string>('location.origin');
 
@@ -165,19 +165,19 @@ test('it keeps the unavailable computer and its retry button on a narrow phone',
   });
 
   await ctx.view.navigate(`${origin}/computer`);
-  await ctx.waitForText('Watch again');
+  await ctx.waitForText('Set up a sandbox host to add one.');
   await ctx.waitForPaint();
 
-  const fits = await ctx.view.evaluate(`(() => {
-    const button = [...document.querySelectorAll('main button')]
-      .find(candidate => candidate.innerText.trim() === 'Watch again');
-    const box = button.getBoundingClientRect();
-    return button.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
-      document.documentElement.scrollWidth <= innerWidth && box.top >= 0 && box.left >= 0 &&
-      box.right <= innerWidth && box.bottom <= innerHeight && !button.disabled;
+  const shown: unknown = await ctx.view.evaluate(`(() => {
+    const box = document.querySelector('main [role=status]').getBoundingClientRect();
+    return {
+      fits: document.documentElement.scrollWidth <= innerWidth && box.top >= 0 && box.left >= 0 &&
+        box.right <= innerWidth && box.bottom <= innerHeight,
+      buttons: document.querySelectorAll('main button').length,
+    };
   })()`);
 
-  expect(fits).toBe(true);
+  expect(shown).toStrictEqual({ fits: true, buttons: 0 });
 });
 
 test('it keeps keyboard navigation in the main sections without opening another menu', async () => {
@@ -214,16 +214,19 @@ test('it tries one action from a draft on a phone without saving the rule', asyn
   await ctx.clickButton('Find an action');
   await ctx.waitForSelector('dialog[open] input[type=search]:focus');
   await ctx.writeField('dialog[open] input[type=search]', 'notebook.write');
-  await ctx.waitForSelector('dialog[open] input[aria-label="notebook.write"]');
-  await ctx.view.click('dialog[open] input[aria-label="notebook.write"]');
+
+  const found = 'dialog[open] fieldset:only-of-type input[type=checkbox]';
+
+  await ctx.waitForSelector(found);
+  await ctx.view.click(found);
   await ctx.clickButton('Close action list');
   await ctx.clickButton('Use notebook.write');
   await ctx.clickButton('Test');
-  await ctx.waitForSelector('dl[aria-label="Test result"]');
+  await ctx.waitForSelector('main [aria-label="Test result"]');
   await ctx.waitForPaint();
 
   const fits = await ctx.view.evaluate(`(() => {
-    const element = document.querySelector('main dl[aria-label="Test result"]');
+    const element = document.querySelector('main [aria-label="Test result"]');
     const box = element.getBoundingClientRect();
     const label = [...document.querySelectorAll('main summary span')].find(part =>
       part.childElementCount === 0 && part.textContent === 'Optional'
@@ -267,7 +270,7 @@ test('it asks you as the rule that you saved says, writes the note once you appr
   await ctx.clickButton('Save');
 
   // the page of the rule that the save made
-  await ctx.waitForSelector('section[aria-label="Edit the rule"]');
+  await ctx.waitForText('Edit the rule');
   await ctx.openPage('Threads');
   await ctx.openPageLink('Conversation');
 
@@ -318,6 +321,26 @@ test('it asks you as the rule that you saved says, writes the note once you appr
   await ctx.waitForText('Write a note → done');
 });
 
+test('it offers your places to a rule, and leaves the choice to your tick', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.navigate(`${origin}/places`);
+  await ctx.clickButton('Add a place');
+  await ctx.writeLabelled('Site, email address or phone number', 'harbour.example');
+  await ctx.clickButton('Add place');
+  await ctx.waitForText('Added “harbour.example” as known.');
+  await ctx.view.navigate(`${origin}/rules/new`);
+  await ctx.clickButton('Find a place');
+  await ctx.waitForText('harbour.example');
+
+  const ticked = await ctx.view.evaluate<number>(
+    'document.querySelectorAll("dialog input[type=checkbox]:checked").length',
+  );
+
+  expect(ticked).toBe(0);
+});
+
 test('it keeps the places form and filtered results on a narrow phone', async () => {
   const ctx = await setupTest({ conversation: [] });
   const origin = await ctx.view.evaluate<string>('location.origin');
@@ -358,7 +381,7 @@ test('it keeps the places form and filtered results on a narrow phone', async ()
   const row = 'li[aria-label="seed-shop.example"]';
 
   await ctx.waitForText('Added “seed-shop.example” as known.');
-  await ctx.clickButton('Close form');
+  await ctx.clickButton('Close');
   await ctx.waitForSelector(row);
   await ctx.clickButton('Known');
 
@@ -1240,7 +1263,7 @@ test('it checks weekly tool charges on a phone without using the tool', async ()
   await ctx.waitForPaint();
 
   const fits = await ctx.view.evaluate(`(() => {
-    const charges = document.querySelector('main section[aria-labelledby]');
+    const charges = document.querySelector('main [aria-label="Charge period"]').parentElement;
     const period = charges.querySelector('button[aria-pressed=true]');
     if (period?.textContent !== 'This week') return false;
     for (let ancestor = charges; ancestor; ancestor = ancestor.parentElement) {
@@ -1740,7 +1763,7 @@ test('it keeps the reply in the thread the agent opens when you ask', async () =
   await ctx.updateLabelled('What nixie does', 'allow');
   await ctx.writeLabelled('Actions', 'conversation.create');
   await ctx.clickButton('Save');
-  await ctx.waitForSelector('section[aria-label="Edit the rule"]');
+  await ctx.waitForText('Edit the rule');
   await ctx.openPage('Threads');
   await ctx.openPageLink('New thread');
 

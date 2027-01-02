@@ -172,7 +172,7 @@ test.each([
   expect(page.getByRole('switch', { name: 'Notifications' })).toBeDisabled();
 });
 
-test('it says so when the browser fails to say whether notices are on', async () => {
+test('it reads the browser again on a press after it fails to say whether notices are on', async () => {
   const ctx = setupTest();
 
   ctx.reading.failure = new Error('the shed tablet has no storage left');
@@ -181,7 +181,17 @@ test('it says so when the browser fails to say whether notices are on', async ()
 
   const alert = await page.findByRole('alert');
 
-  expect(alert.textContent).toBe('Couldn’t check notifications. Reload the page to try again.');
+  const text = alert.textContent;
+
+  ctx.reading.failure = null;
+
+  await ctx.user.click(page.getByRole('button', { name: 'Try again' }));
+  await ctx.findToggle(page);
+
+  expect({ text, after: page.queryByRole('alert') }).toStrictEqual({
+    text: 'Couldn’t check notifications.',
+    after: null,
+  });
 });
 
 test('it says that the browser blocks notices once you refuse its prompt', async () => {
@@ -291,7 +301,7 @@ test.each([
   },
 );
 
-test('it shows your notices once you load a failed read again', async () => {
+test('it shows your quiet hours once you load a failed read again', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateResult('notifications.read', { kind: 'stopped', hasBegun: false });
@@ -308,11 +318,11 @@ test('it shows your notices once you load a failed read again', async () => {
     quietHours: null,
   });
 
-  await ctx.user.click(page.getByRole('button', { name: 'Load them again' }));
+  await ctx.user.click(page.getByRole('button', { name: 'Try again' }));
   await page.findByRole('form', { name: 'Quiet hours' });
 
   expect({ text, after: page.queryByRole('alert') }).toStrictEqual({
-    text: expect.stringMatching(/^Your notices did not load\. nixie is stopping/u),
+    text: expect.stringMatching(/^Your quiet hours did not load\. nixie is stopping/u),
     after: null,
   });
 });

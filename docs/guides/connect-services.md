@@ -67,7 +67,7 @@ needs a key from Kagi, and Kagi charges for each search.
 1. In your Kagi account, open the [API page](https://kagi.com/api).
 2. Add credit.
 3. Make an API key. Kagi shows it once, so copy it now.
-4. On nixie's "Web search" page, paste it in "Key" and press "Save the key".
+4. On nixie's "Web search" page, press "Add a key". Paste it in and press "Save the key".
 
 Look for "Key fingerprint" and a short mark that identifies the key. The assistant has its search
 tool from the next turn. To change keys, press "Replace the key".

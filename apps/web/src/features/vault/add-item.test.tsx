@@ -5,7 +5,7 @@ import { userEvent } from '@testing-library/user-event';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
-import { AddEntryForm } from './add-entry-form.tsx';
+import { AddItem } from './add-item.tsx';
 
 test('it leaves no copy of a password that got no answer once the form is gone', async () => {
   const stub = buildStubNixie({});
@@ -26,11 +26,12 @@ test('it leaves no copy of a password that got no answer once the form is gone',
 
   const page = render(
     <QueryClientProvider client={queryClient}>
-      <AddEntryForm groups={[{ groupID: 'home', name: 'Home', isDefault: true }]} />
+      <AddItem groups={[{ groupID: 'home', name: 'Home', isDefault: true }]} takesCards={false} />
     </QueryClientProvider>,
     { nixie: stub.nixie },
   );
 
+  await user.click(page.getByRole('button', { name: 'Add an item' }));
   await user.type(page.getByLabelText('Label'), 'Cedar');
   await user.type(page.getByLabelText(/^Site/u), 'https://cedar.example');
   await user.type(page.getByLabelText('Password'), 'inert text');

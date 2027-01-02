@@ -9,6 +9,7 @@ import {
   buildAgentsModule,
   buildMomentsModule,
   buildNotebookModule,
+  buildRulesModule,
   buildVaultModule,
   buildWalletModule,
   callsModule,
@@ -29,7 +30,6 @@ import {
   notificationsModule,
   placesModule,
   recordingsModule,
-  rulesModule,
   scheduledThreadsModule,
   screensModule,
   skillsModule,
@@ -61,6 +61,46 @@ const scriptsModule: WebModule<'scripts'> = {
 
 const general = { label: 'General', to: '/general', group: 'Assistant' };
 const browser = { label: 'This browser', to: '/this-browser', group: 'Devices and sign-in' };
+
+type PlaceSource = NonNullable<Parameters<typeof buildRulesModule>[0]['places']>;
+
+// The places that an agent's access and a rule's form offer to pick from.
+const places: PlaceSource = {
+  operation: 'places.list',
+  read: async (read) => {
+    const choices = [];
+    let after: string | null = null;
+
+    do {
+      const input: { after?: string } = after === null ? {} : { after };
+
+      const page = await read('places.list', input);
+
+      for (const entry of page.places) {
+        if (
+          entry.level === 'blocked' ||
+          entry.place === null ||
+          (entry.kind !== 'site' && entry.kind !== 'address')
+        ) {
+          continue;
+        }
+
+        const kind = entry.kind === 'site' ? 'host' : 'address';
+
+        choices.push({
+          value: `${kind} ${entry.place}`,
+          label: entry.name ?? entry.place,
+          ...(entry.name === null ? {} : { detail: entry.place }),
+          group: entry.kind === 'site' ? 'Sites' : 'Email addresses',
+        });
+      }
+
+      after = page.nextAfter;
+    } while (after !== null);
+
+    return choices;
+  },
+};
 
 // The standard build groups the pages its modules contribute.
 export const webModules: readonly WebModule<string>[] = [
@@ -174,47 +214,12 @@ export const webModules: readonly WebModule<string>[] = [
             }));
         },
       },
-      places: {
-        operation: 'places.list',
-        read: async (read) => {
-          const choices = [];
-          let after: string | null = null;
-
-          do {
-            const input: { after?: string } = after === null ? {} : { after };
-
-            const page = await read('places.list', input);
-
-            for (const entry of page.places) {
-              if (
-                entry.level === 'blocked' ||
-                entry.place === null ||
-                (entry.kind !== 'site' && entry.kind !== 'address')
-              ) {
-                continue;
-              }
-
-              const kind = entry.kind === 'site' ? 'host' : 'address';
-
-              choices.push({
-                value: `${kind} ${entry.place}`,
-                label: entry.name ?? entry.place,
-                ...(entry.name === null ? {} : { detail: entry.place }),
-                group: entry.kind === 'site' ? 'Sites' : 'Email addresses',
-              });
-            }
-
-            after = page.nextAfter;
-          } while (after !== null);
-
-          return choices;
-        },
-      },
+      places,
     }),
   },
   { ...instructionsModule, area: 'Friends' },
   { ...skillsModule, area: 'Friends' },
-  { ...rulesModule, area: 'Tinker', group: 'Access' },
+  { ...buildRulesModule({ places }), area: 'Tinker', group: 'Access' },
   { ...placesModule, area: 'Tinker', group: 'Access' },
   { ...textsModule, area: 'Tinker', group: 'Connections' },
   { ...modelsModule, area: 'Friends', settingsGroup: 'Assistant' },

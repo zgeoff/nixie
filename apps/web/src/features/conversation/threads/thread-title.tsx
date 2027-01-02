@@ -1,4 +1,4 @@
-import { EditButton, FormDialog, TextField } from '@heynixie/design-system';
+import { FormDialog, Pressable, TextField } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode, Ref } from 'react';
@@ -39,11 +39,16 @@ export function ThreadTitle(props: ThreadTitleProps): ReactNode {
       <h1 ref={props.headingRef} className={heading} title={props.thread.subject}>
         {props.thread.subject}
       </h1>
-      <EditButton
-        label="Rename thread"
+      <Pressable
+        aria-haspopup="dialog"
+        aria-label="Rename thread"
+        icon="edit"
+        kind="quiet"
         onClick={() => {
           setOpen(true);
         }}
+        shape="round"
+        size="medium"
       />
       {isOpen ? (
         <RenameThread

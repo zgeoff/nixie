@@ -79,11 +79,8 @@ test('it opens a locked password with the recovery code after every passkey was 
   expect(fits).toBe(true);
 
   await found.clickButton('Remove them and add this one');
-
-  await found.waitForText(
-    'Use your recovery code in Vault to open locked secrets with this passkey.',
-  );
-
+  await found.waitForText('opens no locked secret yet.');
+  await found.waitForButton('Use the recovery code');
   await found.view.press('Escape');
   await found.waitForSelector('body:not(:has(dialog[open]))');
   await found.view.cdp('Emulation.clearDeviceMetricsOverride');

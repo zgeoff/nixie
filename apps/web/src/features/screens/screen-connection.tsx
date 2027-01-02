@@ -1,3 +1,4 @@
+import { Loading, ReadFailure } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import type { ScreenState } from './types.ts';
 
@@ -5,6 +6,7 @@ interface ScreenConnectionProps {
   readonly state: ScreenState;
 }
 
+// Floats over the last scene, which stays while the connection is away.
 const note = css({
   backgroundColor: 'bg.card',
   color: 'text',
@@ -27,11 +29,19 @@ export function ScreenConnection(props: ScreenConnectionProps) {
     return null;
   }
 
-  return (
-    <p className={state.scene?.isOn === true ? note : undefined} role="status">
-      {state.connection === 'refused'
-        ? 'nixie refused this screen. Reload to try again.'
-        : 'Connecting to nixie…'}
-    </p>
-  );
+  const isRefused = state.connection === 'refused';
+
+  const words = isRefused
+    ? 'nixie refused this screen. Reload to try again.'
+    : 'Connecting to nixie…';
+
+  if (state.scene?.isOn === true) {
+    return (
+      <p className={note} role="status">
+        {words}
+      </p>
+    );
+  }
+
+  return isRefused ? <ReadFailure>{words}</ReadFailure> : <Loading>{words}</Loading>;
 }

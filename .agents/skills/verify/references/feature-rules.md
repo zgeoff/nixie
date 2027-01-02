@@ -50,7 +50,7 @@ and a starter rule allows a change that can:
 ```wringer
 bun verify browser goto /rules/new
 bun verify browser type --role textbox --name Name --value 'forget notes'
-bun verify browser type --role textbox --name 'Actions, one a line, such as mail.send or mail.*' --value 'notebook.forget'
+bun verify browser type --role textbox --name Actions --value 'notebook.forget'
 bun verify browser type --role textbox --name Operation --value 'notebook.forget'
 bun verify browser uncheck --role checkbox --name 'Can be undone'
 bun verify browser click --role button --name Test
@@ -86,14 +86,14 @@ When a thread proposes a mandate, nixie tells that thread when the mandate start
 start one from the "Rules" page, nixie tells no thread.
 
 Open "Start a mandate". Limit each rule by action, place or another condition. A price alone won't
-do. Use "Add a rule" for another rule and switch between rules with "Editing". Leave "Ends" blank
-for the next midnight.
+do. Use "Add a rule" for another rule and switch between rules with "Mandate rule". Leave "Ends"
+blank for the next midnight.
 
 ```wringer
 bun verify browser goto /rules
 bun verify browser click --role button --name 'Start a mandate'
 bun verify browser type --role textbox --name Title --value 'Clear out the notebook'
-bun verify browser type --role textbox --name 'Actions, one a line, such as mail.send or mail.*' --value 'notebook.forget'
+bun verify browser type --role textbox --name Actions --value 'notebook.forget'
 bun verify browser click --role button --name 'Start the mandate'
 ```
 

@@ -1,8 +1,7 @@
-import { Pressable } from '@heynixie/design-system';
+import { Dialog, Pressable } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { writeBlobDownload } from '../../system/utils/write-blob-download.ts';
 
 export interface ImageViewerProps {
@@ -12,59 +11,21 @@ export interface ImageViewerProps {
   readonly source: string;
 }
 
-const dialog = css({
-  backgroundColor: 'bg.card',
-  color: 'text',
-  borderRadius: 'panel',
-  borderWidth: 'thin',
-  borderColor: 'border.slip',
-  margin: 'auto',
-  maxHeight: 'calc(100dvh - 1rem)',
-  maxWidth: 'calc(100vw - 1rem)',
-  width: 'fit-content',
-  minWidth: 'min(24rem, 100vw - 1rem)',
-  padding: '3',
-  '&[open]': { display: 'flex', flexDirection: 'column', gap: '3' },
-  '&::backdrop': { backgroundColor: 'rgb(0 0 0 / 0.8)' },
-});
-
 const frame = css({
   backgroundColor: 'bg.slip',
   borderRadius: 'panelField',
-  overflow: 'auto',
-  minWidth: '0',
-  minHeight: '0',
   display: 'flex',
-  '& img': {
-    display: 'block',
-    margin: 'auto',
-    maxHeight: 'min(78dvh, calc(100dvh - 9rem))',
-    maxWidth: 'calc(100vw - 3rem)',
-    objectFit: 'contain',
-  },
+  minWidth: '0',
+  overflow: 'auto',
+  '&, & img': { maxHeight: 'max(10rem, 100dvh - 15rem)' },
+  '& img': { display: 'block', margin: 'auto', maxWidth: 'full', objectFit: 'contain' },
   '&[data-original] img': { maxHeight: 'none', maxWidth: 'none', flexShrink: '0' },
 });
 
 export function ImageViewer(props: ImageViewerProps): ReactNode {
-  const ref = useRef<HTMLDialogElement>(null);
   const picture = useRef<HTMLDivElement>(null);
   const [original, setOriginal] = useState(false);
   const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    const element = ref.current;
-    const opener = document.activeElement;
-
-    if (element !== null && !element.open) {
-      element.showModal();
-    }
-
-    return () => {
-      if (opener instanceof HTMLElement && opener.isConnected) {
-        opener.focus({ preventScroll: true });
-      }
-    };
-  }, []);
 
   useEffect(() => {
     if (original) {
@@ -73,46 +34,42 @@ export function ImageViewer(props: ImageViewerProps): ReactNode {
   }, [original]);
 
   return (
-    <dialog
-      aria-label={props.alt}
-      className={dialog}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          props.onClose();
-        }
-      }}
-      onClose={props.onClose}
-      ref={ref}
+    <Dialog
+      footer={
+        <>
+          <Pressable
+            aria-label="Download image"
+            icon="download"
+            kind="sky"
+            label="Download"
+            onClick={() => {
+              writeBlobDownload(props.file, props.alt);
+            }}
+            size="medium"
+          />
+          {failed ? null : (
+            <Pressable
+              kind="plain"
+              label={original ? 'Fit image' : 'Actual size'}
+              onClick={() => {
+                setOriginal(!original);
+              }}
+              size="medium"
+            />
+          )}
+          <Pressable
+            data-dialog-focus=""
+            kind="plain"
+            label="Close"
+            onClick={props.onClose}
+            size="medium"
+          />
+        </>
+      }
+      heading={props.alt}
+      onDismiss={props.onClose}
+      size="wide"
     >
-      <div
-        className={css({
-          display: 'flex',
-          gap: '2',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          '& button': { flexShrink: '0' },
-        })}
-      >
-        <h2
-          className={css({
-            textStyle: 'menuGroup',
-            minWidth: '0',
-            lineClamp: '2',
-            overflowWrap: 'anywhere',
-          })}
-          title={props.alt}
-        >
-          {props.alt}
-        </h2>
-        <Pressable
-          aria-label="Close"
-          icon="close"
-          shape="round"
-          kind="plain"
-          size="small"
-          onClick={props.onClose}
-        />
-      </div>
       {failed ? (
         <p role="alert">Couldn’t display this image. You can still download it.</p>
       ) : (
@@ -133,28 +90,6 @@ export function ImageViewer(props: ImageViewerProps): ReactNode {
           />
         </div>
       )}
-      <div className={pageStyles.rowHeader}>
-        {failed ? null : (
-          <Pressable
-            kind="plain"
-            size="small"
-            label={original ? 'Fit image' : 'Actual size'}
-            onClick={() => {
-              setOriginal(!original);
-            }}
-          />
-        )}
-        <Pressable
-          kind="sky"
-          icon="download"
-          size="small"
-          label="Download"
-          aria-label="Download image"
-          onClick={() => {
-            writeBlobDownload(props.file, props.alt);
-          }}
-        />
-      </div>
-    </dialog>
+    </Dialog>
   );
 }

@@ -1,12 +1,18 @@
-import { Pressable, TextField } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import {
+  FieldGrid,
+  Inline,
+  Notice,
+  Pressable,
+  Section,
+  Stack,
+  TextField,
+} from '@heynixie/design-system';
 import { hashKey } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { describeWrongTargets } from './describe-wrong-targets.ts';
 import { parseTargets } from './parse-targets.ts';
 import type { ConnectedService } from './types.ts';
@@ -88,21 +94,6 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
   return (
     <form
       aria-label="Connect the coding service"
-      className={css({
-        display: 'grid',
-        gridTemplateColumns: 'minmax(0,1fr)',
-        gap: '5',
-        '& section': {
-          display: 'grid',
-          alignItems: 'start',
-          gridTemplateColumns: { base: 'minmax(0,1fr)', md: 'minmax(0,1fr) minmax(0,2fr)' },
-          gap: '4',
-          borderTopWidth: '1px',
-          borderColor: 'border.hairline',
-          paddingTop: '4',
-        },
-        '& section > div': { minWidth: '0' },
-      })}
       onSubmit={(event) => {
         event.preventDefault();
 
@@ -142,139 +133,126 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
         });
       }}
     >
-      <section aria-label="Connection">
-        <h2 className={pageStyles.subheading}>
-          {props.service === null ? 'Connect a service' : 'Change the connection'}
-        </h2>
-        <div className={pageStyles.stack}>
+      <Stack>
+        <Section title={props.service === null ? 'Connect a service' : 'Change the connection'}>
           <TextField
-            label="Address"
-            placeholder="https://coding.example.org"
-            required
             autoCapitalize="none"
-            spellCheck={false}
-            value={draft.url}
+            label="Address"
             onChange={(event) => {
               change('url', event.target.value);
             }}
+            placeholder="https://coding.example.org"
+            required
+            spellCheck={false}
+            value={draft.url}
           />
-          <div
-            className={css({
-              display: 'grid',
-              gap: '4',
-              gridTemplateColumns: { md: 'repeat(2,minmax(0,1fr))' },
-            })}
-          >
+          <FieldGrid>
             <TextField
-              label="The name nixie signs in with"
-              placeholder="nixie"
-              required
               autoCapitalize="none"
-              spellCheck={false}
-              value={draft.principal}
+              label="The name nixie signs in with"
               onChange={(event) => {
                 change('principal', event.target.value);
               }}
+              placeholder="nixie"
+              required
+              spellCheck={false}
+              value={draft.principal}
             />
             <TextField
-              label="Key"
-              required
-              hint={props.service === null ? undefined : 'Paste the key again to save any changes.'}
-              placeholder="Paste the service key"
               autoComplete="off"
+              hint={props.service === null ? undefined : 'Paste the key again to save any changes.'}
+              label="Key"
               onChange={(event) => {
                 setSaved(false);
                 setEdits(true);
 
                 connect.setSecret(event.target.value);
               }}
+              placeholder="Paste the service key"
+              required
               type="password"
               value={connect.secret}
             />
-          </div>
+          </FieldGrid>
           <TextField
-            label="Private range, if the service is in one"
-            placeholder="192.168.1.0/24"
             autoCapitalize="none"
-            spellCheck={false}
-            value={draft.within}
+            label="Private range, if the service is in one"
             onChange={(event) => {
               change('within', event.target.value);
             }}
-          />
-        </div>
-      </section>
-      <section aria-label="Where sessions run">
-        <h2 className={pageStyles.subheading}>Where sessions run</h2>
-        <div className={pageStyles.stack}>
-          <TextField
-            label="Machines, the usual one first"
-            required
-            placeholder="studio/default, attic/default"
-            autoCapitalize="none"
+            placeholder="192.168.1.0/24"
             spellCheck={false}
-            value={draft.targets}
-            hint="Separate daemon/target pairs with commas. The first is the default."
-            {...(isHeldBack && wrongTargets !== null
-              ? { error: `The coding service was not connected. ${wrongTargets}` }
-              : {})}
+            value={draft.within}
+          />
+        </Section>
+        <Section title="Where sessions run">
+          <TextField
+            autoCapitalize="none"
+            label="Machines, the usual one first"
             onChange={(event) => {
               change('targets', event.target.value);
             }}
+            error={
+              isHeldBack && wrongTargets !== null
+                ? `The coding service was not connected. ${wrongTargets}`
+                : undefined
+            }
+            hint="Separate daemon/target pairs with commas. The first is the default."
+            placeholder="studio/default, attic/default"
+            required
+            spellCheck={false}
+            value={draft.targets}
           />
           <TextField
-            label="The usual coding agent, if not the service’s own"
-            placeholder="Use the service default"
             autoCapitalize="none"
-            spellCheck={false}
-            value={draft.agent}
+            label="The usual coding agent, if not the service’s own"
             onChange={(event) => {
               change('agent', event.target.value);
             }}
+            placeholder="Use the service default"
+            spellCheck={false}
+            value={draft.agent}
           />
-        </div>
-      </section>
-      {hasConflict ? (
-        <div className={pageStyles.stack}>
-          <p role="alert">
-            The connection changed while you were editing. Copy any changes you want to keep before
-            loading the current settings.
-          </p>
-          <div>
-            <Pressable
-              kind="plain"
-              size="small"
-              label="Discard my edits"
-              disabled={connect.isPending || props.isBlocked === true}
-              onClick={() => {
-                connect.drop();
+        </Section>
+        {hasConflict ? (
+          <div role="alert">
+            <Notice
+              action={
+                <Pressable
+                  disabled={connect.isPending || props.isBlocked === true}
+                  kind="plain"
+                  label="Discard my edits"
+                  onClick={() => {
+                    connect.drop();
 
-                setSubmitted(null);
-                setEdits(false);
-              }}
-            />
+                    setSubmitted(null);
+                    setEdits(false);
+                  }}
+                  size="small"
+                />
+              }
+              tone="yellow"
+            >
+              The connection changed while you were editing. Copy any changes you want to keep
+              before loading the current settings.
+            </Notice>
           </div>
-        </div>
-      ) : null}
-      <div>
-        <Pressable
-          kind="sky"
-          size="medium"
-          label={connect.isPending ? 'Connecting…' : 'Save'}
-          disabled={!isReady}
-          type="submit"
-        />
-      </div>
-      <PressWait press={connect.press} />
-
-      {isSaved && !connect.isPending && props.isBlocked !== true ? (
-        <p role="status">Saved.</p>
-      ) : null}
-      {connect.error === null ? null : (
-        <p role="alert">
-          {describePressError('The coding service was not connected.', connect.error)}
-        </p>
-      )}
+        ) : null}
+        <Inline>
+          <Pressable
+            disabled={!isReady}
+            kind="sky"
+            label={connect.isPending ? 'Connecting…' : 'Save'}
+            size="medium"
+            type="submit"
+          />
+          {isSaved && !connect.isPending && props.isBlocked !== true ? (
+            <p role="status">Saved.</p>
+          ) : null}
+        </Inline>
+        <PressWait press={connect.press} />
+        <PressError error={connect.error}>The coding service was not connected.</PressError>
+      </Stack>
     </form>
   );
 }

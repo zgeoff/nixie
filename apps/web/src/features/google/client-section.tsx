@@ -1,7 +1,6 @@
-import { Pressable } from '@heynixie/design-system';
+import { Inline, Note, Pressable, Section } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { useRef, useState } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { useState } from 'react';
 import { ClientForm } from './client-form.tsx';
 import { NixieAddresses } from './nixie-addresses.tsx';
 import { RemoveClientControl } from './remove-client-control.tsx';
@@ -19,12 +18,10 @@ export interface ClientSectionProps {
 export function ClientSection(props: ClientSectionProps): ReactNode {
   const [action, setAction] = useState<'remove' | 'saved' | null>(null);
   const [showSteps, setShowSteps] = useState(false);
-  const change = useRef<HTMLButtonElement>(null);
 
   return (
-    <section className={pageStyles.stack}>
-      <div className={pageStyles.rowHeader}>
-        <h2 className={pageStyles.subheading}>Your Google client</h2>
+    <Section
+      actions={
         <Pressable
           label={showSteps ? 'Hide setup steps' : 'Show setup steps'}
           size="small"
@@ -34,7 +31,9 @@ export function ClientSection(props: ClientSectionProps): ReactNode {
             setShowSteps(!showSteps);
           }}
         />
-      </div>
+      }
+      title="Your Google client"
+    >
       {props.clientID === null ? (
         <p>The saved client was removed.</p>
       ) : (
@@ -42,18 +41,17 @@ export function ClientSection(props: ClientSectionProps): ReactNode {
       )}
       {showSteps ? <SetupSteps setup={props.setup} /> : <NixieAddresses setup={props.setup} />}
       {props.isClientInUse ? (
-        <p className={pageStyles.muted}>
+        <Note>
           You can update the secret. To change the client ID or remove the client, first forget
           every account, including those you turned off.
-        </p>
+        </Note>
       ) : null}
-      <div className={pageStyles.actions}>
+      <Inline>
         <Pressable
-          ref={change}
           label="Change client"
           kind="plain"
           size="medium"
-          aria-expanded={props.isEditing}
+          aria-haspopup="dialog"
           disabled={action === 'remove'}
           onClick={() => {
             setAction(null);
@@ -71,7 +69,7 @@ export function ClientSection(props: ClientSectionProps): ReactNode {
             setAction(next);
           }}
         />
-      </div>
+      </Inline>
       {props.isEditing ? (
         <ClientForm
           setup={props.setup}
@@ -79,17 +77,15 @@ export function ClientSection(props: ClientSectionProps): ReactNode {
           isClientInUse={props.isClientInUse}
           onClose={() => {
             props.onEdit(null);
-            change.current?.focus();
           }}
           onSaved={() => {
             setAction('saved');
 
             props.onEdit(null);
-            change.current?.focus();
           }}
         />
       ) : null}
       {action === 'saved' ? <p role="status">Client saved.</p> : null}
-    </section>
+    </Section>
   );
 }

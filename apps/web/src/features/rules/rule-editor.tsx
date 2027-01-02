@@ -1,6 +1,14 @@
 import type { InputOf } from '@heynixie/contract';
-import { Disclosure, Pressable } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import {
+  CodeBlock,
+  Disclosure,
+  ErrorNote,
+  Inline,
+  Notice,
+  Pressable,
+  Section,
+  Stack,
+} from '@heynixie/design-system';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -10,7 +18,6 @@ import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { isSameValue } from '../../system/utils/is-same-value.ts';
 import { formatRuling } from './format-ruling.ts';
 import type { SaveOutcome } from './pick-save-outcome.ts';
@@ -94,22 +101,11 @@ export function RuleEditor(props: RuleEditorProps): ReactNode {
   const outcome = save.isError ? pickSaveOutcome(save.error) : null;
   const effects = parseLines(draft.effects);
 
-  return (
-    <section
-      aria-label={opened === null ? 'Write the rule' : 'Edit the rule'}
-      className={pageStyles.stack}
-    >
-      {opened === null ? null : (
-        <>
-          <h2 className={pageStyles.subheading}>Edit</h2>
-          <p className={pageStyles.muted}>
-            Your draft changes version {base}. Test it before you save.
-          </p>
-        </>
-      )}
+  const form = (
+    <Stack>
       <RuleForm
-        canBrowseActions
         agents={choices.agents}
+        canBrowseActions
         draft={draft}
         isDisabled={save.isPending}
         label="Draft"
@@ -122,74 +118,43 @@ export function RuleEditor(props: RuleEditorProps): ReactNode {
       />
       <RuleTester draft={built} names={props.names} rule={opened?.rule ?? null} />
       {built.kind === 'built' ? (
-        <div
-          className={css({
-            display: 'grid',
-            gap: '8px',
-            gridTemplateColumns: 'minmax(0,1fr)',
-            paddingBlock: '10px',
-          })}
+        <Section
+          detail={`${formatRuling(draft.ruling)} when the rule matches.`}
+          level={3}
+          size="group"
+          title={built.body.name}
         >
-          <h2 className={pageStyles.subheading}>{built.body.name}</h2>
-          <p>
-            <strong>{formatRuling(draft.ruling)}</strong> when the rule matches.
-          </p>
           {effects.length === 0 ? null : <RulePatterns effects={effects} />}
           {draft.rest.trim() === '' ? null : (
-            <p className={pageStyles.muted}>
-              You’re also saving advanced settings. Review them in the draft below.
-            </p>
+            <p>You’re also saving advanced settings. Review them in the draft below.</p>
           )}
           <Disclosure label="Review the whole draft" detail="JSON">
-            <pre
-              className={css({
-                fontFamily: 'mono',
-                fontSize: 'sm',
-                whiteSpace: 'pre-wrap',
-                overflowWrap: 'anywhere',
-                padding: '14px',
-                backgroundColor: 'bg.slip',
-                borderRadius: 'panelField',
-              })}
-            >
-              {JSON.stringify(built.body, null, 2)}
-            </pre>
+            <CodeBlock label="The whole draft">{JSON.stringify(built.body, null, 2)}</CodeBlock>
           </Disclosure>
-        </div>
-      ) : null}
-      {built.kind === 'invalid' ? (
-        <p role="status" className={pageStyles.muted}>
-          {built.message}
-        </p>
-      ) : null}
+        </Section>
+      ) : (
+        <p role="status">{built.message}</p>
+      )}
       {built.kind === 'built' && built.body.effects === undefined ? (
-        <p
-          className={css({
-            padding: '12px',
-            borderRadius: 'panelField',
-            backgroundColor: 'bg.kept',
-            textStyle: 'noteStrong',
-          })}
-        >
+        <Notice tone="yellow">
           You haven’t limited this rule to specific actions. It can apply to any action that meets
           the other conditions.
-        </p>
+        </Notice>
       ) : null}
       {props.blockedBy === null ? null : <p role="alert">{props.blockedBy}</p>}
-      <div>
+      <Inline>
         <Pressable
-          label={save.isPending ? 'Saving…' : 'Save'}
-          size="medium"
-          kind="sky"
           disabled={save.isPending || built.kind === 'invalid' || props.blockedBy !== null}
+          kind="sky"
+          label={save.isPending ? 'Saving…' : 'Save'}
           onClick={() => {
             if (built.kind === 'built') {
               save.mutate({ body: built.body, base });
             }
           }}
-          type="button"
+          size="medium"
         />
-      </div>
+      </Inline>
       <PressWait press={press} />
       {saved === null || save.isPending ? null : <p role="status">Saved as version {saved}.</p>}
       {outcome === null ? null : (
@@ -205,7 +170,15 @@ export function RuleEditor(props: RuleEditorProps): ReactNode {
           outcome={outcome}
         />
       )}
-    </section>
+    </Stack>
+  );
+
+  return opened === null ? (
+    form
+  ) : (
+    <Section detail={`Your draft changes version ${String(base)}.`} title="Edit the rule">
+      {form}
+    </Section>
   );
 }
 
@@ -222,34 +195,40 @@ interface SaveProblemProps {
 }
 
 function SaveProblem(props: SaveProblemProps): ReactNode {
-  return match(props.outcome)
-    .with({ kind: 'stale' }, (stale) => (
-      <div className={pageStyles.confirmation} role="alert">
-        <span>
-          The rule changed to version {stale.current} while you edited, so nothing was saved. Your
-          draft is kept. Read the newer version above, then save your draft over it.
-        </span>
-        <button
-          onClick={() => {
-            props.onSaveOver(stale.current);
-          }}
-          type="button"
+  const outcome = props.outcome;
+
+  if (outcome.kind === 'stale') {
+    return (
+      <div role="alert">
+        <Notice
+          action={
+            <Pressable
+              kind="plain"
+              label={`Save over version ${String(outcome.current)}`}
+              onClick={() => {
+                props.onSaveOver(outcome.current);
+              }}
+              size="small"
+            />
+          }
+          tone="pink"
         >
-          Save over version {stale.current}
-        </button>
+          The rule changed to version {outcome.current} while you edited, so nothing was saved. Your
+          draft is kept. Read the newer version above, then save your draft over it.
+        </Notice>
       </div>
-    ))
-    .with({ kind: 'unchanged' }, () => (
-      <p role="alert">Nothing was saved: the draft matches the rule.</p>
-    ))
-    .with({ kind: 'missing' }, () => (
-      <p role="alert">This rule is no longer in force, so nothing was saved.</p>
-    ))
-    .with({ kind: 'damaged' }, (damaged) => (
-      <p role="alert">The stored rule would not open ({damaged.detail}), so nothing was saved.</p>
-    ))
-    .with({ kind: 'failed' }, () => (
-      <p role="alert">{describePressError('The rule did not save.', props.error)}</p>
-    ))
+    );
+  }
+
+  const words = match(outcome)
+    .with({ kind: 'unchanged' }, () => 'Nothing was saved: the draft matches the rule.')
+    .with({ kind: 'missing' }, () => 'This rule is no longer in force, so nothing was saved.')
+    .with(
+      { kind: 'damaged' },
+      (damaged) => `The stored rule would not open (${damaged.detail}), so nothing was saved.`,
+    )
+    .with({ kind: 'failed' }, () => describePressError('The rule did not save.', props.error))
     .exhaustive();
+
+  return <ErrorNote>{words}</ErrorNote>;
 }

@@ -202,10 +202,12 @@ test('it takes over once for a press of the banner, and not again after you hand
 
   const reason = await rendered.findByText(/the shop wants a code/u);
 
-  invariant(reason.parentElement !== null, 'the banner holds its reason');
+  const banner = reason.closest<HTMLElement>('[role=status]');
+
+  invariant(banner !== null, 'the banner holds its reason');
 
   ctx.showDesktop();
-  fireEvent.click(within(reason.parentElement).getByRole('button', { name: 'Take over' }));
+  fireEvent.click(within(banner).getByRole('button', { name: 'Take over' }));
 
   await waitFor(() => {
     expect(ctx.stub.calls.map((call) => call.operation)).toContain('computer.take-over');
@@ -574,7 +576,7 @@ test('it offers no take-over while the computer moves, and takes it over once it
   });
 });
 
-test('it says why nixie refused the watch, and offers to watch again', () => {
+test('it says what to change after a refused watch, and offers no retry', () => {
   const ctx = setupTest();
   const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
 
@@ -587,10 +589,29 @@ test('it says why nixie refused the watch, and offers to watch again', () => {
   });
 
   expect(rendered.getByRole('status').textContent).toBe(
-    'A rule refuses this: no screens after ten.',
+    'A rule refuses this: no screens after ten. To watch, change it in Rules.',
   );
 
-  expect(rendered.getAllByRole('button', { name: 'Watch again' })).toHaveLength(1);
+  expect(rendered.queryByRole('button')).toBeNull();
+});
+
+test('it offers to watch again after the watch breaks', () => {
+  const ctx = setupTest();
+  const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
+
+  act(() => {
+    ctx.sockets.opened[0]?.answer({
+      kind: 'failed',
+      actionID: 'action-1',
+      reason: 'the sandbox host is down',
+    });
+  });
+
+  expect(rendered.getByRole('status')).toHaveTextContent(
+    'It failed when it ran: the sandbox host is down.',
+  );
+
+  expect(rendered.getByRole('button', { name: 'Watch again' })).toBeEnabled();
 });
 
 test('it closes the connection as you leave the page', () => {
@@ -703,9 +724,11 @@ test.each([
 
     const reason = await rendered.findByText(/Choose the delivery window/u);
 
-    invariant(reason.parentElement !== null, 'the notice has a reason');
+    const banner = reason.closest<HTMLElement>('[role=status]');
 
-    await user.click(within(reason.parentElement).getByRole('button', { name: 'Take over' }));
+    invariant(banner !== null, 'the notice has a reason');
+
+    await user.click(within(banner).getByRole('button', { name: 'Take over' }));
 
     ctx.stub.updateValue('computer.read', { hold: null, ask: row.ask });
 
@@ -757,9 +780,11 @@ test('it explains a queued request and lets you cancel it while the desktop conn
 
   const reason = await rendered.findByText(/Choose a seat/u);
 
-  invariant(reason.parentElement !== null, 'the notice has a reason');
+  const banner = reason.closest<HTMLElement>('[role=status]');
 
-  await user.click(within(reason.parentElement).getByRole('button', { name: 'Take over' }));
+  invariant(banner !== null, 'the notice has a reason');
+
+  await user.click(within(banner).getByRole('button', { name: 'Take over' }));
 
   const queued = await rendered.findByText('Waiting for the desktop before requesting control.');
 
@@ -837,9 +862,11 @@ test.each([
 
     const reason = await rendered.findByText(/Pick a window/u);
 
-    invariant(reason.parentElement !== null, 'the notice has a reason');
+    const banner = reason.closest<HTMLElement>('[role=status]');
 
-    await user.click(within(reason.parentElement).getByRole('button', { name: 'Take over' }));
+    invariant(banner !== null, 'the notice has a reason');
+
+    await user.click(within(banner).getByRole('button', { name: 'Take over' }));
 
     const gate = ctx.stub.hold('computer.read');
     const refresh = client.invalidateQueries({ queryKey: buildOperationKey('computer.read') });

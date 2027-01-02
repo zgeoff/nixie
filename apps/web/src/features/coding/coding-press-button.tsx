@@ -2,10 +2,10 @@ import type { InputOf, OperationName } from '@heynixie/contract';
 import { Pressable } from '@heynixie/design-system';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import type { CODING_READS } from './constants.ts';
 import { useCodingRefresh } from './use-coding-refresh.ts';
@@ -61,7 +61,9 @@ export function useCodingAction<Name extends OperationName>(
 
   return {
     disabled: isCatchingUp || change.isPending,
-    pending: change.isPending,
+
+    // false while a dialog offers the passkey button, which can wait for good
+    isBusy: change.isPending && press.openSheet === null,
     reset: change.reset,
     send: () => {
       change.mutate();
@@ -69,9 +71,7 @@ export function useCodingAction<Name extends OperationName>(
     feedback: (
       <>
         <PressWait press={press} />
-        {change.isError ? (
-          <p role="alert">{describePressError(props.failure, change.error)}</p>
-        ) : null}
+        <PressError error={change.error}>{props.failure}</PressError>
       </>
     ),
   };

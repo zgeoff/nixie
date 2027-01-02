@@ -31,13 +31,13 @@ test('it waits for the saved connection and offers a retry before asking for a k
 
   await ctx.page.findByText('Loading the search key…');
 
-  expect(ctx.page.queryByLabelText('Key')).toBeNull();
+  expect(ctx.page.queryByLabelText('Kagi API key')).toBeNull();
 
   gate.reject(new ORPCError('FORBIDDEN'));
 
-  const again = await ctx.page.findByRole('button', { name: 'Load it again' });
+  const again = await ctx.page.findByRole('button', { name: 'Try again' });
 
-  expect(ctx.page.queryByLabelText('Key')).toBeNull();
+  expect(ctx.page.queryByLabelText('Kagi API key')).toBeNull();
 
   ctx.stub.release('web.connection');
 
@@ -50,9 +50,10 @@ test('it waits for the saved connection and offers a retry before asking for a k
 test('it saves the key you paste, then shows its fingerprint and drops the key', async () => {
   const ctx = setupTest({ isConnected: false, provider: 'Kagi', fingerprint: null });
 
-  const field = await ctx.page.findByLabelText('Key');
+  const add = await ctx.page.findByRole('button', { name: 'Add a key' });
 
-  await ctx.user.type(field, 'pear-pear-pear');
+  await ctx.user.click(add);
+  await ctx.user.type(ctx.page.getByLabelText('Kagi API key'), 'pear-pear-pear');
 
   ctx.stub.updateValue('web.connection', {
     isConnected: true,
@@ -63,7 +64,10 @@ test('it saves the key you paste, then shows its fingerprint and drops the key',
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Save the key' }));
   await ctx.page.findByText('1a2b3c4d');
 
-  expect({ presses: ctx.readPresses(), field: ctx.page.queryByLabelText('Key') }).toStrictEqual({
+  expect({
+    presses: ctx.readPresses(),
+    field: ctx.page.queryByLabelText('Kagi API key'),
+  }).toStrictEqual({
     presses: [{ operation: 'web.connect', input: { key: 'pear-pear-pear' } }],
     field: null,
   });
@@ -86,7 +90,7 @@ test('it removes the key only once you confirm it', async () => {
   });
 
   await ctx.user.click(within(group).getByRole('button', { name: 'Remove it' }));
-  await ctx.page.findByRole('button', { name: 'Save the key' });
+  await ctx.page.findByRole('button', { name: 'Add a key' });
 
   expect([before, ctx.readPresses()]).toStrictEqual([
     [],
@@ -97,7 +101,7 @@ test('it removes the key only once you confirm it', async () => {
 test('it asks for the key again when nixie cannot open the one it has', async () => {
   const ctx = setupTest({ isConnected: true, provider: 'Kagi', fingerprint: null });
 
-  const words = await ctx.page.findByText("nixie can't open its key for Kagi. Paste it again.");
+  const words = await ctx.page.findByText('nixie can’t open its key for Kagi. Paste it again.');
 
   expect(words).toBeVisible();
 });
@@ -109,9 +113,9 @@ test('it keeps a newer key in the editor while a replacement is saved', async ()
   const button = await ctx.page.findByRole('button', { name: 'Replace the key' });
 
   await ctx.user.click(button);
-  await ctx.user.type(ctx.page.getByLabelText('Key'), 'first-draft{Enter}');
+  await ctx.user.type(ctx.page.getByLabelText('Kagi API key'), 'first-draft{Enter}');
   await ctx.page.findByRole('button', { name: 'Saving…' });
-  await ctx.user.type(ctx.page.getByLabelText('Key'), '-edited{Enter}');
+  await ctx.user.type(ctx.page.getByLabelText('Kagi API key'), '-edited{Enter}');
 
   ctx.stub.updateValue('web.connection', {
     isConnected: true,
@@ -123,7 +127,7 @@ test('it keeps a newer key in the editor while a replacement is saved', async ()
 
   await ctx.page.findByText(/aabbccdd/u);
 
-  expect(ctx.page.getByLabelText('Key')).toHaveValue('first-draft-edited');
+  expect(ctx.page.getByLabelText('Kagi API key')).toHaveValue('first-draft-edited');
 
   expect(ctx.readPresses()).toStrictEqual([
     { operation: 'web.connect', input: { key: 'first-draft' } },
@@ -138,7 +142,7 @@ test('it returns to the saved key without removing it on Escape', async () => {
   await ctx.user.click(button);
   await ctx.user.keyboard('{Escape}');
 
-  expect(ctx.page.getByRole('button', { name: 'Remove the key' })).toHaveFocus();
+  expect(button).toHaveFocus();
   expect(ctx.readPresses()).toStrictEqual([]);
 });
 
@@ -150,14 +154,14 @@ test('it keeps the new key for retry on a failed save and discards it on cancell
   const replace = await ctx.page.findByRole('button', { name: 'Replace the key' });
 
   await ctx.user.click(replace);
-  await ctx.user.type(ctx.page.getByLabelText('Key'), 'sand-piper{Enter}');
+  await ctx.user.type(ctx.page.getByLabelText('Kagi API key'), 'sand-piper{Enter}');
   await ctx.page.findByRole('alert');
 
-  expect(ctx.page.getByLabelText('Key')).toHaveValue('sand-piper');
+  expect(ctx.page.getByLabelText('Kagi API key')).toHaveValue('sand-piper');
 
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Cancel' }));
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Replace the key' }));
 
-  expect(ctx.page.getByLabelText('Key')).toHaveValue('');
+  expect(ctx.page.getByLabelText('Kagi API key')).toHaveValue('');
   expect(ctx.page.queryByRole('alert')).toBeNull();
 });

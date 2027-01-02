@@ -1,10 +1,9 @@
-import { ListHeading, Pressable } from '@heynixie/design-system';
+import { Empty, List, Loading, Section } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { BrowserRow } from './browser-row.tsx';
 import { buildSessionNames } from './build-session-names.ts';
@@ -26,45 +25,30 @@ export function BrowserList(): ReactNode {
 
   return (
     <>
-      {listed.isPending ? (
-        <p role="status" className={pageStyles.muted}>
-          Loading the browsers…
-        </p>
-      ) : null}
-      {listed.isError ? (
-        <p role="alert">
-          The browsers did not load. {describeRequestError(listed.error)}{' '}
-          <Pressable
-            kind="plain"
-            size="medium"
-            label="Load them again"
-            disabled={listed.isFetching}
-            onClick={() => {
-              void listed.refetch();
-            }}
-          />
-        </p>
-      ) : null}
+      {listed.isPending ? <Loading>Loading the browsers…</Loading> : null}
+      <ReadProblem read={listed}>The browsers did not load.</ReadProblem>
       {ended === null ? null : <p role="status">{describeSignedOut(ended)}</p>}
       {listed.data === undefined ? null : (
-        <ListHeading
-          title={listed.isError ? 'Last known devices' : 'Signed in'}
+        <Section
           detail={sessions.length}
-        />
-      )}
-      {listed.isSuccess && sessions.length === 0 ? <p>No devices are signed in.</p> : null}
-      {listed.data === undefined ? null : (
-        <ul aria-label="Browsers" className={pageStyles.list}>
-          {sessions.map((session) => (
-            <BrowserRow
-              key={session.sessionID}
-              names={names}
-              onSignedOut={setEnded}
-              session={session}
-              sessions={sessions}
-            />
-          ))}
-        </ul>
+          title={listed.isError ? 'Last known devices' : 'Signed in'}
+        >
+          {sessions.length === 0 ? (
+            <Empty>No devices are signed in.</Empty>
+          ) : (
+            <List aria-label="Browsers">
+              {sessions.map((session) => (
+                <BrowserRow
+                  key={session.sessionID}
+                  names={names}
+                  onSignedOut={setEnded}
+                  session={session}
+                  sessions={sessions}
+                />
+              ))}
+            </List>
+          )}
+        </Section>
       )}
     </>
   );

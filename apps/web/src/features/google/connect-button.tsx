@@ -2,10 +2,10 @@ import type { InputOf } from '@heynixie/contract';
 import { Pressable } from '@heynixie/design-system';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
 
 export interface ConnectButtonProps {
   readonly label: string;
@@ -43,9 +43,7 @@ export function ConnectButton(props: ConnectButtonProps): ReactNode {
         }}
       />
       <PressWait press={press} />
-      {connect.isError ? (
-        <p role="alert">{describePressError('The sign-in did not start.', connect.error)}</p>
-      ) : null}
+      <PressError error={connect.error}>The sign-in did not start.</PressError>
     </>
   );
 }

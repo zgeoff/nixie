@@ -1,9 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationResult } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { Press } from '../../system/act/types.ts';
 import { buildPasskeysQuery } from '../../system/passkeys/build-passkeys-query.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { buildLockViewQuery } from './build-lock-view-query.ts';
+import { LockStepError } from './lock-step-error.ts';
 import type { ConfirmedCode, WaitForPress } from './types.ts';
 
 export interface LockChange {
@@ -14,8 +16,8 @@ export interface LockChange {
   >;
   readonly waitForPress: WaitForPress;
 
-  // Opens the passkey sheet, when the browser refused to open it without another press.
-  readonly openSheet: (() => void) | null;
+  // What the change waits for, as the wait of any press.
+  readonly press: Pick<Press<never>, 'openSheet' | 'state'>;
 
   // The new code of the last change that made one. It sits in this part of the page alone, and goes
   // when you leave the page.
@@ -26,17 +28,24 @@ export interface LockChange {
 export function useLockChange(): LockChange {
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
-  const [openSheet, setOpenSheet] = useState<(() => void) | null>(null);
+  const [waiting, setWaiting] = useState<PromiseWithResolvers<void> | null>(null);
   const [recoveryCode, setRecoveryCode] = useState<ConfirmedCode | null>(null);
 
-  const waitForPress: WaitForPress = () =>
-    new Promise((resolve) => {
-      // a function in state is called, so wrap it
-      setOpenSheet(() => () => {
-        setOpenSheet(null);
-        resolve();
-      });
-    });
+  const waitForPress: WaitForPress = () => {
+    const next = Promise.withResolvers<void>();
+
+    setWaiting(next);
+
+    return next.promise;
+  };
+
+  // A change that waits as the page goes ends, so it overwrites the key it holds.
+  useEffect(
+    () => () => {
+      waiting?.reject(new LockStepError('You left before the passkey, so nothing changed.'));
+    },
+    [waiting],
+  );
 
   const change = useMutation({
     mutationFn: (run: () => Promise<ConfirmedCode | null>) => run(),
@@ -55,7 +64,7 @@ export function useLockChange(): LockChange {
       }
     },
     onSettled: async () => {
-      setOpenSheet(null);
+      setWaiting(null);
 
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: buildLockViewQuery(nixie).queryKey }),
@@ -64,5 +73,19 @@ export function useLockChange(): LockChange {
     },
   });
 
-  return { change, waitForPress, openSheet, recoveryCode };
+  const openSheet =
+    waiting === null
+      ? null
+      : () => {
+          setWaiting(null);
+
+          waiting.resolve();
+        };
+
+  return {
+    change,
+    waitForPress,
+    press: { state: change.isPending ? 'waiting-for-tap' : 'idle', openSheet },
+    recoveryCode,
+  };
 }

@@ -150,8 +150,8 @@ test('it shows what a session was asked, what it waits for and what happened in 
     state: true,
     waits: true,
     events: [
-      expect.stringMatching(/^Waiting for an answer .*Oak or pine\?$/u),
-      expect.stringMatching(/^Progress .*Measured the gate\.$/u),
+      expect.stringMatching(/^Waiting for an answer.*Oak or pine\?$/u),
+      expect.stringMatching(/^Progress.*Measured the gate\.$/u),
     ],
   });
 });
@@ -178,9 +178,9 @@ test('it shows what you wrote to a session among what happened in it', async () 
       .getAllByRole('listitem')
       .map((item) => item.textContent),
   ).toStrictEqual([
-    expect.stringMatching(/^Message not delivered · .*Still there\?$/u),
-    expect.stringMatching(/^Reply · .*The upper one\.$/u),
-    expect.stringMatching(/^Message sent · .*Which hinge\?$/u),
+    expect.stringMatching(/^Message not delivered.*Still there\?$/u),
+    expect.stringMatching(/^Reply.*The upper one\.$/u),
+    expect.stringMatching(/^Message sent.*Which hinge\?$/u),
   ]);
 });
 
@@ -383,7 +383,7 @@ test('it takes the words of a session away once you forget it in another tab', a
     ctx.passBurst();
 
     expect(rendered.getByRole('main').textContent).toBe(
-      'CodingNo session has this ID. It may be forgotten.',
+      'CodingSession goneNo session has this ID. It may be forgotten.',
     );
   });
 });
@@ -438,7 +438,7 @@ test('it keeps the words of a forgotten session away when a later read of it fai
   await ctx.readAgainAfterErase();
 
   expect(rendered.getByRole('main').textContent).toBe(
-    'CodingNo session has this ID. It may be forgotten.',
+    'CodingSession goneNo session has this ID. It may be forgotten.',
   );
 });
 
@@ -459,7 +459,7 @@ test('it takes the words of a session away once its earlier history finds it for
 
   await waitFor(() => {
     expect(rendered.getByRole('main').textContent).toBe(
-      'CodingNo session has this ID. It may be forgotten.',
+      'CodingSession goneNo session has this ID. It may be forgotten.',
     );
   });
 });
@@ -497,7 +497,7 @@ test('it keeps the words of a forgotten session away when an answer from before 
   await ctx.readAgainAfterErase();
 
   expect(rendered.getByRole('main').textContent).toBe(
-    'CodingNo session has this ID. It may be forgotten.',
+    'CodingSession goneNo session has this ID. It may be forgotten.',
   );
 });
 
@@ -570,7 +570,7 @@ test('it shows none of the words of a session that you forgot here when you go b
   await ctx.openSession('session-1');
 
   await waitFor(() => {
-    expect(rendered.getByRole('main').textContent).toBe('CodingLoading the session…');
+    expect(rendered.getByRole('main').textContent).toBe('CodingCoding sessionLoading the session…');
   });
 });
 
@@ -595,7 +595,7 @@ test('it shows none of the words of a session forgotten in another tab when you 
   await ctx.openSession('session-1');
 
   await waitFor(() => {
-    expect(rendered.getByRole('main').textContent).toBe('CodingLoading the session…');
+    expect(rendered.getByRole('main').textContent).toBe('CodingCoding sessionLoading the session…');
   });
 });
 
@@ -625,7 +625,7 @@ test('it shows none of the words of a session that you left while nixie read it 
   await ctx.openSession('session-1');
 
   await waitFor(() => {
-    expect(rendered.getByRole('main').textContent).toBe('CodingLoading the session…');
+    expect(rendered.getByRole('main').textContent).toBe('CodingCoding sessionLoading the session…');
   });
 });
 
@@ -719,9 +719,9 @@ test('it names an unnamed session just as the session list does', async () => {
   const ctx = setupTest(buildMockSession({ name: '' }));
   const rendered = ctx.render();
 
-  const heading = await rendered.findByRole('heading', { level: 1 });
-
-  expect(heading).toHaveTextContent('Unnamed session');
+  await expect(
+    rendered.findByRole('heading', { level: 1, name: 'Unnamed session' }),
+  ).resolves.toBeVisible();
 });
 
 test('it retries the missing page of earlier events and keeps recent events in view', async () => {
@@ -744,9 +744,9 @@ test('it retries the missing page of earlier events and keeps recent events in v
 
   await ctx.user.click(earlier);
 
-  const retry = await rendered.findByRole('button', { name: 'Load it again' });
+  const alert = await rendered.findByRole('alert');
 
-  expect(rendered.getByRole('alert')).toHaveTextContent('Earlier events did not load.');
+  expect(alert).toHaveTextContent('Earlier events did not load.');
 
   ctx.stub.updateValue(
     'coding.open',
@@ -755,7 +755,7 @@ test('it retries the missing page of earlier events and keeps recent events in v
     }),
   );
 
-  await ctx.user.click(retry);
+  await ctx.user.click(earlier);
   await rendered.findByText('Fit the frame.');
 
   expect(rendered.getByText('Set the latch.')).toBeVisible();

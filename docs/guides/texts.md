@@ -10,11 +10,12 @@ number and for each text.
 2. Copy the Account SID, which starts with `AC`.
 3. Make a standard API key. Twilio shows its secret once, so copy the secret now. Copy the key's SID
    too, which starts with `SK`.
-4. On nixie's "Texts" page, fill in "Phone number" with the country code, such as `+15550100002`.
-   Fill in "Account SID", "API key SID" and "API key secret", then press "Connect".
+4. On nixie's "Texts" page, press "Connect a number". Fill in "Phone number" with the country code,
+   such as `+15550100002`. Fill in "Account SID", "API key SID" and "API key secret", then press
+   "Connect".
 
-   Check the number above or beside "Connected to Twilio". nixie reads texts that come from now on,
-   and none from before.
+   Check the number that the page shows. nixie reads texts that come from now on, and none from
+   before.
 
 5. Send the number a text from your phone. Then ask the assistant to read it. Expect: its words.
 

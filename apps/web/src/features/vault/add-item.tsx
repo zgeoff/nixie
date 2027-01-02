@@ -1,12 +1,12 @@
-import { ConfirmationDialog, Pressable, SegmentedControl } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
-import { useIsMutating } from '@tanstack/react-query';
+import { FormDialog, Notice, Pressable, SegmentedControl, Stack } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
-import { AddCardForm } from './add-card-form.tsx';
-import { AddEntryForm } from './add-entry-form.tsx';
+import { PressError } from '../../system/act/press-error.tsx';
+import { PressWait } from '../../system/act/press-wait.tsx';
+import { AccountFields, readAccount } from './account-fields.tsx';
+import { CardFields, readCard } from './card-fields.tsx';
 import type { VaultGroup } from './types.ts';
-import { ADD_ITEM_KEY } from './use-entry-add.ts';
+import { useEntryAdd } from './use-entry-add.ts';
 
 interface AddItemProps {
   readonly groups: readonly VaultGroup[];
@@ -15,15 +15,8 @@ interface AddItemProps {
 
 type Item = 'account' | 'card';
 
-const options = [
-  { label: 'Account', value: 'account' },
-  { label: 'Card', value: 'card' },
-] as const;
-
 export function AddItem(props: AddItemProps): ReactNode {
   const [item, setItem] = useState<Item | null>(null);
-  const pending = useIsMutating({ mutationKey: ADD_ITEM_KEY }) > 0;
-  const card = props.takesCards && item === 'card';
 
   useEffect(() => {
     const openLinkedForm = () => {
@@ -70,39 +63,81 @@ export function AddItem(props: AddItemProps): ReactNode {
         }}
       />
       {item === null ? null : (
-        <ConfirmationDialog heading="Add an item" size="form" onDismiss={pending ? null : close}>
-          <div
-            className={css({
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: '2',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-            })}
-          >
-            {props.takesCards ? (
-              <fieldset disabled={pending}>
-                <SegmentedControl<Item>
-                  label="Item type"
-                  options={options}
-                  value={item}
-                  onChange={setItem}
-                />
-              </fieldset>
-            ) : null}
-            <Pressable label="Close" size="small" kind="plain" disabled={pending} onClick={close} />
-          </div>
-          {/* Keep the inputs in their own forms while switching. Closing discards both drafts. */}
-          <div hidden={card}>
-            <AddEntryForm groups={props.groups} />
-          </div>
-          {props.takesCards ? (
-            <div hidden={!card}>
-              <AddCardForm groups={props.groups} />
-            </div>
-          ) : null}
-        </ConfirmationDialog>
+        <AddItemDialog {...props} item={item} onClose={close} onItem={setItem} />
       )}
     </>
+  );
+}
+
+interface AddItemDialogProps extends AddItemProps {
+  readonly item: Item;
+  readonly onItem: (item: Item) => void;
+  readonly onClose: () => void;
+}
+
+const options = [
+  { label: 'Account', value: 'account' },
+  { label: 'Card', value: 'card' },
+] as const;
+
+function AddItemDialog(props: AddItemDialogProps): ReactNode {
+  const account = useEntryAdd(readAccount);
+  const card = useEntryAdd(readCard);
+  const isCard = props.takesCards && props.item === 'card';
+  const shown = isCard ? card : account;
+  const add = shown.add;
+  const noun = isCard ? 'card' : 'entry';
+
+  return (
+    <FormDialog
+      canSubmit={!add.isPending}
+      cancelLabel="Close"
+      heading="Add an item"
+      isPending={add.isPending && shown.press.openSheet === null}
+      onClose={props.onClose}
+      onSubmit={() => {
+        add.mutate();
+      }}
+      status={
+        <>
+          <PressWait press={shown.press} />
+          <PressError error={add.error}>{`The ${noun} was not added.`}</PressError>
+          {add.isSuccess ? <p role="status">The {noun} is added.</p> : null}
+          {add.data?.warning === undefined ? null : (
+            <div role="alert">
+              <Notice tone="yellow">Warning: {add.data.warning}</Notice>
+            </div>
+          )}
+        </>
+      }
+      submitLabel={`Add ${noun}`}
+    >
+      {props.takesCards ? (
+        <SegmentedControl<Item>
+          isDisabled={add.isPending}
+          label="Item type"
+          onChange={props.onItem}
+          options={options}
+          value={props.item}
+        />
+      ) : null}
+      <fieldset
+        aria-label="Account"
+        hidden={isCard}
+        onChange={account.onChange}
+        ref={account.fields}
+      >
+        <Stack key={account.round}>
+          <AccountFields groups={props.groups} isShown={!isCard} />
+        </Stack>
+      </fieldset>
+      {props.takesCards ? (
+        <fieldset aria-label="Card" hidden={!isCard} onChange={card.onChange} ref={card.fields}>
+          <Stack key={card.round}>
+            <CardFields groups={props.groups} isShown={isCard} />
+          </Stack>
+        </fieldset>
+      ) : null}
+    </FormDialog>
   );
 }

@@ -1,18 +1,16 @@
-import { ActionMenu, ConfirmButtons, ConfirmationDialog, Pressable } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { ActionMenu, ConfirmDialog, Notice, Pressable, Row, Stack } from '@heynixie/design-system';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
+import { InlineLink } from '../../system/links/inline-link.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useThreadOrigin } from '../../system/subjects/use-thread-origin.ts';
 import { PurchaseAllowance } from './purchase-allowance.tsx';
@@ -31,106 +29,108 @@ export function PurchaseRow(props: PurchaseRowProps): ReactNode {
   const [forget, setForget] = useState<'closed' | 'asking' | 'forgotten'>('closed');
   const purchase = props.purchase;
   const item = forget === 'forgotten' ? null : purchase.item;
-  const pageTotal = props.detail?.pageTotal ?? null;
+  const notes = collectAmountNotes(purchase, props.detail?.pageTotal ?? null);
   const threadID = props.detail?.threadID ?? null;
   const source = item === null || threadID === null ? null : { threadID, atMs: null };
   const payer = useThreadOrigin(source).origin;
+  const isNoted = forget === 'forgotten' || purchase.status !== 'paid';
 
   return (
-    <li className={pageStyles.row}>
-      <div className={pageStyles.rowHeader}>
-        <div className={css({ flex: '1 1 50%' })}>
-          <strong className={css({ textStyle: 'panelTitle' })}>
-            {item ?? 'Something you forgot'}
-          </strong>
-          <p className={css({ textStyle: 'listDetail' })}>{purchase.shop}</p>
-        </div>
-        <div
-          className={css({
-            marginInlineStart: 'auto',
-            textAlign: 'end',
-            fontVariantNumeric: 'tabular-nums',
-          })}
-        >
-          <p className={css({ textStyle: 'panelTitle' })}>{purchase.amount}</p>
-          {purchase.charged === purchase.amount ? null : (
-            <p className={pageStyles.muted}>
-              {purchase.charged === null ? 'No USD estimate' : `About ${purchase.charged}`}
-            </p>
-          )}
-        </div>
-      </div>
-      <p className={pageStyles.muted}>
-        <ShownTime atMs={purchase.atMs} />
-      </p>
-      {pageTotal === purchase.amount && purchase.repeats === null ? null : (
-        <div className={pageStyles.actions}>
-          {pageTotal === purchase.amount ? null : (
-            <span className={pageStyles.muted}>
-              {pageTotal === null ? 'No checkout total' : `Checkout total ${pageTotal}`}
-            </span>
-          )}
-          {purchase.repeats === null ? null : (
-            <span className={pageStyles.muted}>Repeats {purchase.repeats}</span>
-          )}
-        </div>
-      )}
-      <div className={pageStyles.rowHeader}>
-        <span className={pageStyles.muted}>
-          <PurchaseAllowance
-            actionID={props.detail?.actionID ?? null}
-            allowedBy={purchase.allowedBy}
-          />
-        </span>
-        {item === null ? null : (
-          <ActionMenu
-            label={`Actions for ${item}`}
-            items={[
-              {
-                label: 'Forget item',
-                disabled: isCatchingUp,
-                onSelect: () => {
-                  setForget('asking');
+    <Row
+      end={
+        <>
+          <strong>{purchase.amount}</strong>
+          {item === null ? null : (
+            <ActionMenu
+              items={[
+                {
+                  label: 'Forget item',
+                  disabled: isCatchingUp,
+                  onSelect: () => {
+                    setForget('asking');
+                  },
                 },
-              },
-            ]}
-          />
-        )}
-      </div>
-      {payer === null ? null : (
-        <div>
-          <Link className={pageStyles.sectionLink} to={payer.to}>
-            {payer.to === '/' ? 'View in Yap' : `View in Yap · ${payer.label}`}
-          </Link>
-        </div>
-      )}
-      {item !== null && forget === 'asking' ? (
-        <ForgetConfirmation
-          label="Forget item"
-          subject={{ type: 'wallet.purchase', id: purchase.purchaseID }}
-          call={{ operation: 'wallet.forget', input: { purchaseID: purchase.purchaseID } }}
-          question="Forget what you bought and its private checkout page? The shop, date and amounts stay."
-          shownBy="wallet.read"
-          onClosed={() => {
-            setForget('closed');
-          }}
-          onForgotten={() => {
-            setForget('forgotten');
-            void queryClient.invalidateQueries({ queryKey: buildOperationKey('wallet.read') });
-          }}
-        />
+              ]}
+              label={`Actions for ${item}`}
+            />
+          )}
+          {item !== null && forget === 'asking' ? (
+            <ForgetConfirmation
+              call={{ operation: 'wallet.forget', input: { purchaseID: purchase.purchaseID } }}
+              label="Forget item"
+              onClosed={() => {
+                setForget('closed');
+              }}
+              onForgotten={() => {
+                setForget('forgotten');
+                void queryClient.invalidateQueries({ queryKey: buildOperationKey('wallet.read') });
+              }}
+              question="Forget what you bought and its private checkout page? The shop, date and amounts stay."
+              shownBy="wallet.read"
+              subject={{ type: 'wallet.purchase', id: purchase.purchaseID }}
+            />
+          ) : null}
+        </>
+      }
+      facts={
+        <>
+          <p>
+            <span>{purchase.shop}</span> · <ShownTime atMs={purchase.atMs} />
+            {payer === null ? null : (
+              <>
+                {' '}
+                ·{' '}
+                <InlineLink to={payer.to}>
+                  {payer.to === '/' ? 'View in Yap' : `View in Yap · ${payer.label}`}
+                </InlineLink>
+              </>
+            )}
+          </p>
+          <p>
+            <span>
+              <PurchaseAllowance
+                actionID={props.detail?.actionID ?? null}
+                allowedBy={purchase.allowedBy}
+              />
+            </span>
+            {notes.map((note) => (
+              <Fragment key={note}>
+                {' '}
+                · <span>{note}</span>
+              </Fragment>
+            ))}
+          </p>
+        </>
+      }
+      title={item ?? 'Something you forgot'}
+    >
+      {isNoted ? (
+        <Stack gap="tight">
+          {forget === 'forgotten' ? <AfterForgetLines /> : null}
+          {purchase.status === 'unconfirmed' ? (
+            <NeverCharged
+              amount={purchase.amount}
+              purchaseID={purchase.purchaseID}
+              shop={purchase.shop}
+            />
+          ) : null}
+          {purchase.status === 'not-charged' ? <p>You marked it as never charged.</p> : null}
+        </Stack>
       ) : null}
-      {forget === 'forgotten' ? <AfterForgetLines /> : null}
-      {purchase.status === 'unconfirmed' ? (
-        <NeverCharged
-          purchaseID={purchase.purchaseID}
-          shop={purchase.shop}
-          amount={purchase.amount}
-        />
-      ) : null}
-      {purchase.status === 'not-charged' ? <p>You marked it as never charged.</p> : null}
-    </li>
+    </Row>
   );
+}
+
+// What the amount leaves out: the estimate, a checkout total that differs, and how often it repeats.
+function collectAmountNotes(purchase: ShownPurchase, pageTotal: string | null): readonly string[] {
+  const estimate = purchase.charged === null ? 'No USD estimate' : `About ${purchase.charged}`;
+  const checkout = pageTotal === null ? 'No checkout total' : `Checkout total ${pageTotal}`;
+
+  return [
+    ...(purchase.charged === purchase.amount ? [] : [estimate]),
+    ...(pageTotal === purchase.amount ? [] : [checkout]),
+    ...(purchase.repeats === null ? [] : [`Repeats ${purchase.repeats}`]),
+  ];
 }
 
 function NeverCharged(props: Pick<ShownPurchase, 'purchaseID' | 'shop' | 'amount'>): ReactNode {
@@ -156,39 +156,43 @@ function NeverCharged(props: Pick<ShownPurchase, 'purchaseID' | 'shop' | 'amount
 
   return (
     <>
-      <div
-        role="group"
-        aria-label="Unconfirmed purchase"
-        className={css({
-          backgroundColor: 'bg.needsYou',
-          borderRadius: 'panelField',
-          padding: '14px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '12px',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-        })}
-      >
-        <p className={css({ textStyle: 'reason', flex: '1 1 18rem' })}>
+      <div aria-label="Unconfirmed purchase" role="group">
+        <Notice
+          action={
+            <Pressable
+              aria-haspopup="dialog"
+              disabled={isCatchingUp || mark.isPending}
+              kind="plain"
+              label="Never charged"
+              onClick={() => {
+                setConfirmation('asking');
+              }}
+              size="small"
+            />
+          }
+          tone="pink"
+        >
           <strong>Unconfirmed. </strong>
           Check your bank’s app to see if the charge went through.
-        </p>
-        <Pressable
-          kind="plain"
-          size="small"
-          label="Never charged"
-          aria-haspopup="dialog"
-          disabled={isCatchingUp || mark.isPending}
-          onClick={() => {
-            setConfirmation('asking');
-          }}
-        />
+        </Notice>
       </div>
       {confirmation === 'asking' ? (
-        <ConfirmationDialog
+        <ConfirmDialog
+          cancelLabel="Cancel"
+          confirmLabel="Mark as never charged"
           heading="Mark as never charged?"
-          onDismiss={mark.isPending ? null : close}
+          isDisabled={isCatchingUp || mark.isPending}
+          isPending={mark.isPending && press.openSheet === null}
+          onCancel={close}
+          onConfirm={() => {
+            mark.mutate();
+          }}
+          status={
+            <>
+              <PressWait press={press} />
+              <PressError error={mark.error}>The purchase was not marked.</PressError>
+            </>
+          }
         >
           <strong>
             {props.shop} · {props.amount}
@@ -197,21 +201,7 @@ function NeverCharged(props: Pick<ShownPurchase, 'purchaseID' | 'shop' | 'amount
             Only confirm if your bank shows no charge. This removes the purchase from totals and
             stops duplicate payment warnings. You can’t undo this or cancel a payment here.
           </p>
-          <ConfirmButtons
-            cancelLabel="Cancel"
-            confirmLabel="Mark as never charged"
-            disabled={isCatchingUp || mark.isPending}
-            pending={mark.isPending}
-            onCancel={close}
-            onConfirm={() => {
-              mark.mutate();
-            }}
-          />
-          <PressWait press={press} />
-          {mark.isError ? (
-            <p role="alert">{describePressError('The purchase was not marked.', mark.error)}</p>
-          ) : null}
-        </ConfirmationDialog>
+        </ConfirmDialog>
       ) : null}
     </>
   );

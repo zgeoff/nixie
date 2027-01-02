@@ -1,12 +1,11 @@
-import { Pressable } from '@heynixie/design-system';
+import { Inline, Page, PageHeader, Pressable } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { PressError } from '../../system/act/press-error.tsx';
 import { SignOutDialog } from '../../system/session/sign-out-dialog.tsx';
 import { useSignOut } from '../../system/session/use-sign-out.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { MESSAGE_PREFIX } from '../../system/unsent/constants.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { DrawnScreen } from './drawn-screen.tsx';
@@ -23,6 +22,16 @@ export interface FullScreenPageProps {
 }
 
 const fullWindow = css({ inset: '0', position: 'fixed' });
+
+// A screen that is off says so in the middle of the wall, with no app around it.
+const middle = css({
+  display: 'grid',
+  alignItems: 'safe center',
+  gridTemplateColumns: 'minmax(0,1fr)',
+  minHeight: '100dvh',
+  backgroundColor: 'bg.page',
+  color: 'text',
+});
 
 const controls = css({
   display: 'flex',
@@ -83,11 +92,7 @@ export function FullScreenPage(props: FullScreenPageProps): ReactNode {
             signOut.mutate();
           }}
         >
-          {signOut.isError ? (
-            <p role="alert">
-              This screen is still signed in. {describeRequestError(signOut.error)}
-            </p>
-          ) : null}
+          <PressError error={signOut.error}>This screen is still signed in.</PressError>
         </SignOutDialog>
       ) : null}
     </>
@@ -95,42 +100,30 @@ export function FullScreenPage(props: FullScreenPageProps): ReactNode {
 
   const closeButton =
     props.onClose === null ? null : (
-      <Pressable kind="sky" size="medium" onClick={props.onClose} label="Close" />
+      <Pressable kind="plain" size="medium" onClick={props.onClose} label="Close" />
     );
 
   if (scene?.isOn !== true) {
     return (
-      <main
-        className={css({
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'safe center',
-          gap: '4',
-          minHeight: '100dvh',
-          padding: '5',
-          textAlign: 'center',
-          overflowWrap: 'anywhere',
-          backgroundColor: 'bg.page',
-          color: 'text',
-        })}
-      >
-        <h1 className={pageStyles.heading}>{scene?.name ?? 'Screen'}</h1>
-        <ScreenConnection state={held.state} />
-        {scene === null ? null : (
-          <>
-            <p>This screen is off, so the assistant can’t put anything on it.</p>
-            <ScreenSwitch isOn={false} />
-          </>
-        )}
-        <div
-          className={css({ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '3' })}
-        >
-          <FullscreenButton />
-          {closeButton}
-          {signOutButton}
-        </div>
-      </main>
+      <div className={middle}>
+        <Page width="narrow">
+          <PageHeader title={scene?.name ?? 'Screen'} />
+          <ScreenConnection state={held.state} />
+          {scene === null ? null : (
+            <>
+              <p>This screen is off, so the assistant can’t put anything on it.</p>
+              <Inline>
+                <ScreenSwitch isOn={false} />
+              </Inline>
+            </>
+          )}
+          <Inline>
+            <FullscreenButton />
+            {closeButton}
+            {signOutButton}
+          </Inline>
+        </Page>
+      </div>
     );
   }
 

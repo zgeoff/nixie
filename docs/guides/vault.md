@@ -78,9 +78,13 @@ opens the locks can give another passkey access to locked passwords.
 1. Get a fresh code with `nixie enrol-code` on the host. Follow the command for
    [Compose](compose.md#install) or [Kubernetes](kubernetes.md#install).
 2. Under "Locked secrets" in Vault, follow "Manage passkeys". On "Passkeys", press "Add a passkey".
-   Enter the code in "Code from nixie enrol-code" and press "Add with the code".
+   If the dialog shows "Code from nixie enrol-code", enter the code. Press "Add a passkey" in the
+   dialog.
 3. Follow the browser prompt. If nixie requires removal of other passkeys, check the
-   [recovery steps](#recover-access) before confirming. Return to "Locked secrets" in Vault.
+   [recovery steps](#recover-access) before confirming.
+4. If "Passkey added" says that the passkey "opens no locked secret yet", give it access there. Use
+   the recovery code or a passkey that opens the locks. To do this under "Locked secrets" in Vault
+   instead, press "Later".
 
 If your installation has no "Passkeys" page, press "Add a passkey" under "Locked secrets" for your
 first passkey. Enter the code if prompted.
@@ -90,9 +94,9 @@ first passkey. Enter the code if prompted.
 1. On the second device, sign in at the same nixie address. If this browser can't use a passkey that
    opens the locks, [add a passkey with a code](#add-a-passkey-with-a-code) and follow steps 3 and 4
    of [Recover access](#recover-access).
-2. Otherwise, under "Locked secrets" in Vault, press "Add a passkey for Vault". Use a passkey that
-   opens the locks, then follow the prompt to create the new one. If your browser supports it, the
-   new passkey gets access at the same time.
+2. Otherwise, under "Locked secrets" in Vault, press "Add a passkey for Vault". Leave the code blank
+   and press "Add with a passkey". Use a passkey that opens the locks, then follow the prompt to
+   create the new one. If your browser supports it, the new passkey gets access at the same time.
 3. If the new passkey "opens no locked secret yet", press "Use a passkey that does". Use the passkey
    that allowed it, then the new one.
 4. [Reveal a password](#reveal-or-unlock-a-password) from a locked entry with the new passkey to
@@ -110,8 +114,8 @@ first passkey. Enter the code if prompted.
    replacing passkeys. If "Remove my other passkeys" is ticked, "Remove them and add this one"
    revokes all the others. To keep them, clear the box. If you can't clear it, press "Not now" to
    cancel.
-3. On "Vault", under "Locked secrets", find the passkey that "opens no locked secret yet". Type the
-   saved recovery code in "Recovery code" beside that passkey.
+3. In "Passkey added", or under "Locked secrets" in Vault, find the passkey that "opens no locked
+   secret yet". Type the saved recovery code in "Recovery code" below it.
 4. Press "Use the recovery code". Follow the prompt for that passkey. Its message disappears. The
    entries stay locked.
 
@@ -126,7 +130,8 @@ You need a passkey that still opens the locks. Without one, nixie can't replace 
 
 ## Update the entry
 
-1. In "Entries", search by label, site, username or group. Press the pencil beside the account.
+1. In "Entries", search by label, site, username or group. Open the three dots beside the account
+   and choose "Edit".
 2. After changing the password on the site, type it in "New password".
 3. Press "Save changes". For a locked entry, use a passkey that opens the locks. The field clears.
    Only the saved copy changes. The entry keeps its lock.

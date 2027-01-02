@@ -1,15 +1,13 @@
-import { ConfirmationDialog, Pressable, TextField } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { FormDialog, Select, Stack, TextField } from '@heynixie/design-system';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import type { OpenPress } from '../../system/act/open-presses.ts';
+import { PressError } from '../../system/act/press-error.tsx';
+import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
-import { PasskeyWait } from './passkey-wait.tsx';
 import type { VaultEntry, VaultGroup } from './types.ts';
 
 export interface EntryChangeFormProps {
@@ -66,73 +64,51 @@ export function EntryChangeForm(props: EntryChangeFormProps): ReactNode {
   });
 
   return (
-    <ConfirmationDialog
+    <FormDialog
+      canSubmit={!save.isPending}
       heading={`Edit ${entry.label ?? 'entry'}`}
-      onDismiss={save.isPending ? null : props.onClose}
+      isPending={save.isPending && press.openSheet === null}
+      onClose={props.onClose}
+      onSubmit={() => {
+        save.mutate();
+      }}
+      status={
+        <>
+          <PressWait press={press} />
+          <PressError error={save.error}>Nothing changed.</PressError>
+        </>
+      }
+      submitLabel="Save changes"
     >
-      <form
+      <Stack
         onChange={() => {
           presses.clear();
         }}
-        aria-label={`Change ${entry.label ?? entry.entryID}`}
-        className={css({
-          display: 'grid',
-          gridTemplateColumns: 'minmax(0,1fr)',
-          gap: '3',
-        })}
-        onSubmit={(event) => {
-          event.preventDefault();
-          save.mutate();
-        }}
       >
-        <label className={pageStyles.field}>
-          Group{' '}
-          <select
-            className={pageStyles.select}
-            onChange={(event) => {
-              setChosen(event.target.value);
-            }}
-            value={groupID}
-          >
-            {props.groups.map((group) => (
-              <option key={group.groupID} value={group.groupID}>
-                {group.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Select
+          label="Group"
+          onChange={(event) => {
+            setChosen(event.target.value);
+          }}
+          value={groupID}
+        >
+          {props.groups.map((group) => (
+            <option key={group.groupID} value={group.groupID}>
+              {group.name}
+            </option>
+          ))}
+        </Select>
         {entry.kind === 'card' ? null : (
           <TextField
+            autoComplete="new-password"
+            hint="Only the saved copy changes."
             label="New password"
             placeholder="Keep current password"
-            hint="Only the saved copy changes."
-            autoComplete="new-password"
             ref={passwordInput}
             type="password"
           />
         )}
-        <div className={pageStyles.actions}>
-          <Pressable
-            kind="sky"
-            size="medium"
-            label="Save changes"
-            disabled={save.isPending}
-            type="submit"
-          />
-          <Pressable
-            type="button"
-            kind="plain"
-            size="medium"
-            label="Cancel"
-            disabled={save.isPending}
-            onClick={props.onClose}
-          />
-        </div>
-        <PasskeyWait press={press} />
-        {save.isError ? (
-          <p role="alert">{describePressError('Nothing changed.', save.error)}</p>
-        ) : null}
-      </form>
-    </ConfirmationDialog>
+      </Stack>
+    </FormDialog>
   );
 }

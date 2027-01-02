@@ -430,7 +430,7 @@ test('it hides old effects during a refresh and after a failed refresh', async (
   ctx.release('rules.list-effects');
   refresh.resolve();
 
-  await ctx.rendered.findByRole('button', { name: 'Retry actions' });
+  await ctx.rendered.findByRole('button', { name: 'Try again' });
 
   expect({
     during,
@@ -488,7 +488,7 @@ test('it offers only confirmed samples after you retry a failed effect list', as
   await ctx.user.type(ctx.rendered.getByLabelText(/^Actions/u), 'garden.sow');
   await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Find an action' }));
 
-  const retry = await ctx.rendered.findByRole('button', { name: 'Retry actions' });
+  const retry = await ctx.rendered.findByRole('button', { name: 'Try again' });
 
   ctx.updateValue('rules.list-effects', [{ effect: 'garden.sow', operations: ['garden.plant'] }]);
 

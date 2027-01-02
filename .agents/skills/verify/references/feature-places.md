@@ -45,10 +45,15 @@ bun verify browser goto /places
 bun verify browser click --role button --name 'Add a place'
 bun verify browser type --role textbox --name 'Site, email address or phone number' --value 'Sam@Shop.example'
 bun verify browser click --role button --name 'Add place'
-bun verify browser check --role radio --name 'Blocked'
+```
+
+Take a `browser snapshot`, and press "Blocked" in the dialog by its ref, because the filter behind
+the dialog has a button of the same name. Then add the next place:
+
+```wringer
 bun verify browser type --role textbox --name 'Site, email address or phone number' --value 'https://ads.example/offer'
 bun verify browser click --role button --name 'Add place'
-bun verify browser click --role button --name 'Close form'
+bun verify browser click --role button --name 'Close'
 ```
 
 Find the address and press "Edit". Change the name and check that the status stays fixed. Press

@@ -1,13 +1,12 @@
-import { ConfirmButtons, ConfirmationDialog } from '@heynixie/design-system';
+import { ConfirmDialog } from '@heynixie/design-system';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { hasConnectionChanged } from './has-connection-changed.ts';
 import type { ShownServer } from './types.ts';
 
@@ -31,35 +30,34 @@ export function DisconnectControl(props: DisconnectControlProps): ReactNode {
   });
 
   return (
-    <ConfirmationDialog
+    <ConfirmDialog
+      cancelLabel="Keep"
+      confirmLabel={disconnect.isPending ? 'Disconnecting…' : 'Disconnect it'}
       heading={`Disconnect ${server.name}?`}
-      onDismiss={disconnect.isPending ? null : props.onClose}
+      isDisabled={disconnect.isPending || hasChanged}
+      isPending={disconnect.isPending && press.openSheet === null}
+      onCancel={props.onClose}
+      onConfirm={() => {
+        disconnect.mutate();
+      }}
+      status={
+        <>
+          {hasChanged ? (
+            <p role="alert">
+              This connection changed. Choose Keep and review the new address and settings before
+              disconnecting.
+            </p>
+          ) : null}
+          <PressWait press={press} />
+          <PressError error={disconnect.error}>It did not disconnect.</PressError>
+        </>
+      }
     >
-      <p className={pageStyles.muted}>{server.url}</p>
+      <p>{server.url}</p>
       <p>
         Your agents will lose its tools and nixie will forget{' '}
         {server.access === 'key' ? 'the saved key' : 'your sign-in'}.
       </p>
-      {hasChanged ? (
-        <p role="alert">
-          This connection changed. Choose Keep and review the new address and settings before
-          disconnecting.
-        </p>
-      ) : null}
-      <ConfirmButtons
-        disabled={disconnect.isPending || hasChanged}
-        pending={disconnect.isPending}
-        confirmLabel={disconnect.isPending ? 'Disconnecting…' : 'Disconnect it'}
-        cancelLabel="Keep"
-        onConfirm={() => {
-          disconnect.mutate();
-        }}
-        onCancel={props.onClose}
-      />
-      <PressWait press={press} />
-      {disconnect.isError ? (
-        <p role="alert">{describePressError('It did not disconnect.', disconnect.error)}</p>
-      ) : null}
-    </ConfirmationDialog>
+    </ConfirmDialog>
   );
 }

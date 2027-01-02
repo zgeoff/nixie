@@ -1,5 +1,12 @@
-import { ConfirmationDialog, Pressable, TextField } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import {
+  ErrorNote,
+  FieldGrid,
+  FormDialog,
+  Inline,
+  Pressable,
+  Select,
+  TextField,
+} from '@heynixie/design-system';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -7,7 +14,6 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { MandateDraft } from './build-mandate-input.ts';
 import { buildMandateInput } from './build-mandate-input.ts';
 import { describeMandateError } from './describe-mandate-error.ts';
@@ -24,13 +30,6 @@ export interface MandateFormProps {
 }
 
 const MOST_RULES = 10;
-
-const pair = css({
-  display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%, 15rem),1fr))',
-  gap: '14px',
-  alignItems: 'start',
-});
 
 // A mandate of 1 to 10 allow rules, which starts when you press and ends by itself.
 export function MandateForm(props: MandateFormProps): ReactNode {
@@ -58,181 +57,125 @@ export function MandateForm(props: MandateFormProps): ReactNode {
       ]),
   });
 
+  const error = problem ?? (start.isError ? describeMandateError(start.error, props.zone) : null);
+
   return (
-    <ConfirmationDialog
+    <FormDialog
+      canSubmit={!start.isPending}
+      hasChanges={draft.rules.length > 1}
       heading="Start a mandate"
-      size="form"
-      onDismiss={start.isPending ? null : props.onClose}
-    >
-      <form
-        aria-label="Start a mandate"
-        className={pageStyles.stack}
-        onSubmit={(event) => {
-          event.preventDefault();
+      isPending={start.isPending && press.openSheet === null}
+      onClose={props.onClose}
+      onSubmit={() => {
+        const built = buildMandateInput(draft, props.zone);
 
-          if (start.isPending) {
-            return;
-          }
+        if (built.kind === 'invalid') {
+          setProblem(built.message);
 
-          const built = buildMandateInput(draft, props.zone);
+          return;
+        }
 
-          if (built.kind === 'invalid') {
-            setProblem(built.message);
+        setProblem(null);
 
-            return;
-          }
-
-          setProblem(null);
-
-          start.mutate(built.input);
-        }}
-      >
-        <div className={pair}>
-          <TextField
-            data-dialog-focus=""
-            label="Title"
-            placeholder="Handle invitations"
-            disabled={start.isPending}
-            maxLength={120}
-            onChange={(event) => {
-              setDraft({ ...draft, title: event.target.value });
-            }}
-            value={draft.title}
-          />
-          <TextField
-            label={`Ends (${props.zone})`}
-            hint="Leave empty to end at the next midnight."
-            disabled={start.isPending}
-            onChange={(event) => {
-              setDraft({ ...draft, ends: event.target.value });
-            }}
-            type="datetime-local"
-            value={draft.ends}
-          />
-        </div>
-        <div className={pageStyles.actions}>
-          <label className={pageStyles.check}>
-            Editing
-            <select
-              aria-label="Mandate rule"
-              value={selected}
-              disabled={start.isPending}
-              onChange={(event) => {
-                setSelected(Number(event.currentTarget.value));
-              }}
-            >
-              {draft.rules.map((_, index) => (
-                <option key={index} value={index}>
-                  Rule {index + 1}
-                </option>
-              ))}
-            </select>
-          </label>
-          {draft.rules.length < MOST_RULES ? (
-            <div>
-              <Pressable
-                kind="plain"
-                size="small"
-                icon="add"
-                label="Add a rule"
-                disabled={start.isPending}
-                onClick={() => {
-                  setSelected(draft.rules.length);
-                  setDraft({ ...draft, rules: [...draft.rules, buildEmptyRuleDraft()] });
-                }}
-              />
-            </div>
-          ) : null}
-
+        start.mutate(built.input);
+      }}
+      size="wide"
+      status={
+        <>
           {draft.rules.length > 1 ? (
-            <div>
-              <Pressable
-                kind="plain"
-                size="small"
-                label={`Remove rule ${String(selected + 1)}`}
-                disabled={start.isPending}
-                onClick={() => {
-                  setSelected(Math.max(0, selected - 1));
-                  setDraft({ ...draft, rules: draft.rules.toSpliced(selected, 1) });
-                }}
-              />
-            </div>
+            <p>All {draft.rules.length} rules will start together.</p>
           ) : null}
-        </div>
-        {draft.rules.map((rule, index) =>
-          index === selected ? (
-            <section
-              className={css({
-                display: 'grid',
-                gridTemplateColumns: 'minmax(0,1fr)',
-                gap: '12px',
-                borderRadius: 'panel',
-                borderWidth: '1px',
-                borderColor: 'border.hairline',
-                padding: { base: '12px', md: '18px' },
-              })}
-              key={index}
-            >
-              <p className={pageStyles.muted}>
-                Allow matching actions until the mandate ends. Choose at least one action or other
-                limit.
-              </p>
-              <RuleForm
-                canBrowseActions
-                agents={choices.agents}
-                draft={rule}
-                isDisabled={start.isPending}
-                isInMandate
-                label={`Rule ${String(index + 1)}`}
-                onDraft={(next) => {
-                  setDraft({ ...draft, rules: draft.rules.with(index, next) });
-                }}
-                zone={props.zone}
-              />
-            </section>
-          ) : null,
-        )}
-        <div
-          className={css({
-            position: 'sticky',
-            bottom: '0',
-            backgroundColor: 'bg.card',
-            zIndex: '1',
-            borderTopWidth: '1px',
-            borderColor: 'border.hairline',
-            paddingBlock: '3',
-            display: 'grid',
-            gap: '2',
-            '& [role=alert]': { maxHeight: '24dvh', overflowY: 'auto' },
-          })}
-        >
-          {draft.rules.length > 1 ? (
-            <strong>All {draft.rules.length} rules will start together.</strong>
-          ) : null}
-          <div className={pageStyles.actions}>
-            <Pressable
-              kind="sky"
-              size="medium"
-              label={start.isPending ? 'Starting…' : 'Start the mandate'}
-              disabled={start.isPending}
-              type="submit"
-            />
-            <Pressable
-              kind="plain"
-              label="Cancel"
-              disabled={start.isPending}
-              size="medium"
-              onClick={props.onClose}
-              type="button"
-            />
-          </div>
           <PressWait press={press} />
-          {problem === null ? null : <p role="alert">{problem}</p>}
-          {start.isError && problem === null ? (
-            <p role="alert">{describeMandateError(start.error, props.zone)}</p>
-          ) : null}
-        </div>
-      </form>
-    </ConfirmationDialog>
+          {error === null ? null : <ErrorNote>{error}</ErrorNote>}
+        </>
+      }
+      submitLabel={start.isPending ? 'Starting…' : 'Start the mandate'}
+    >
+      <FieldGrid>
+        <TextField
+          data-dialog-focus=""
+          disabled={start.isPending}
+          label="Title"
+          maxLength={120}
+          onChange={(event) => {
+            setDraft({ ...draft, title: event.target.value });
+          }}
+          placeholder="Handle invitations"
+          value={draft.title}
+        />
+        <TextField
+          disabled={start.isPending}
+          hint="Leave empty to end at the next midnight."
+          label={`Ends (${props.zone})`}
+          onChange={(event) => {
+            setDraft({ ...draft, ends: event.target.value });
+          }}
+          type="datetime-local"
+          value={draft.ends}
+        />
+      </FieldGrid>
+      <Inline>
+        {draft.rules.length > 1 ? (
+          <Select
+            disabled={start.isPending}
+            label="Mandate rule"
+            labelPlacement="side"
+            onChange={(event) => {
+              setSelected(Number(event.currentTarget.value));
+            }}
+            value={selected}
+          >
+            {draft.rules.map((_, index) => (
+              <option key={index} value={index}>
+                Rule {index + 1}
+              </option>
+            ))}
+          </Select>
+        ) : null}
+        {draft.rules.length < MOST_RULES ? (
+          <Pressable
+            disabled={start.isPending}
+            icon="add"
+            kind="plain"
+            label="Add a rule"
+            onClick={() => {
+              setSelected(draft.rules.length);
+              setDraft({ ...draft, rules: [...draft.rules, buildEmptyRuleDraft()] });
+            }}
+            size="small"
+          />
+        ) : null}
+        {draft.rules.length > 1 ? (
+          <Pressable
+            disabled={start.isPending}
+            kind="plain"
+            label={`Remove rule ${String(selected + 1)}`}
+            onClick={() => {
+              setSelected(Math.max(0, selected - 1));
+              setDraft({ ...draft, rules: draft.rules.toSpliced(selected, 1) });
+            }}
+            size="small"
+          />
+        ) : null}
+      </Inline>
+      <p>Each rule allows matching actions. Give it at least one action or other limit.</p>
+      {draft.rules.map((rule, index) =>
+        index === selected ? (
+          <RuleForm
+            agents={choices.agents}
+            canBrowseActions
+            draft={rule}
+            isDisabled={start.isPending}
+            isInMandate
+            key={index}
+            label={`Rule ${String(index + 1)}`}
+            onDraft={(next) => {
+              setDraft({ ...draft, rules: draft.rules.with(index, next) });
+            }}
+            zone={props.zone}
+          />
+        ) : null,
+      )}
+    </FormDialog>
   );
 }

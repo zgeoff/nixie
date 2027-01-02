@@ -1,4 +1,4 @@
-import { Pressable } from '@heynixie/design-system';
+import { ErrorNote, ReadFailure, Stack } from '@heynixie/design-system';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
@@ -120,6 +120,41 @@ export function BrowserControl(props: BrowserControlProps): ReactNode {
     .with('off', () => (publicKey === null ? 'Unavailable' : 'Off'))
     .exhaustive();
 
+  const help = match(state.data)
+    .with('unsupported', () => 'This browser cannot receive notices. Try another browser.')
+    .with(
+      'install',
+      () =>
+        'In Safari, tap Share, then Add to Home Screen. Turn on Open as Web App if shown, then open nixie from its icon.',
+    )
+    .with(
+      'blocked-app',
+      () => 'Open Settings, then Notifications. Select nixie and turn on Allow Notifications.',
+    )
+    .with(
+      'blocked',
+      () => 'This browser blocks notices from nixie. Allow them in its site settings.',
+    )
+    .with(undefined, 'confirming', 'unconfirmed', 'on', 'off', () =>
+      read.data?.publicKey === null ? 'Notifications aren’t ready yet. Try again later.' : null,
+    )
+    .exhaustive();
+
+  const isUnchecked = (read.isError && !isOn) || state.isError;
+  const isUnconfirmed = state.data === 'unconfirmed';
+  const didNotTurnOn = change.isError && state.data === 'off' && change.variables !== null;
+  const didNotTurnOff = change.isError && isOn && change.variables === null;
+
+  const isLeftOver =
+    !pending &&
+    !isOn &&
+    ((change.isError && change.variables === null) ||
+      (state.data === 'off' && read.data?.isOn === true));
+
+  const hasProblem = [isUnchecked, isUnconfirmed, didNotTurnOn, didNotTurnOff, isLeftOver].includes(
+    true,
+  );
+
   return (
     <PermissionRow
       name="Notifications"
@@ -139,6 +174,7 @@ export function BrowserControl(props: BrowserControlProps): ReactNode {
       }
       status={pending ? changing : status}
       description="Messages, calls and approvals."
+      help={help}
       isOn={isOn}
       isDisabled={
         pending || (!isOn && (state.isFetching || state.data !== 'off' || publicKey === null))
@@ -151,65 +187,41 @@ export function BrowserControl(props: BrowserControlProps): ReactNode {
         }
       }}
     >
-      {(read.isError && !isOn) || state.isError ? (
-        <p role="alert">Couldn’t check notifications. Reload the page to try again.</p>
-      ) : null}
-      {read.data?.publicKey === null ? (
-        <p>Notifications aren’t ready yet. Try again later.</p>
-      ) : null}
-      {state.data === 'unsupported' ? (
-        <p>This browser cannot receive notices. Try another browser.</p>
-      ) : null}
-      {state.data === 'install' ? (
-        <p>
-          In Safari, tap Share, then Add to Home Screen. Turn on Open as Web App if shown, then open
-          nixie from its icon.
-        </p>
-      ) : null}
-      {state.data === 'blocked-app' ? (
-        <p>Open Settings, then Notifications. Select nixie and turn on Allow Notifications.</p>
-      ) : null}
-      {state.data === 'blocked' ? (
-        <p>This browser blocks notices from nixie. Allow them in its site settings.</p>
-      ) : null}
-      {state.data === 'unconfirmed' ? (
-        <p role="alert">
-          This browser is subscribed, but nixie couldn’t confirm delivery.{' '}
-          <Pressable
-            kind="plain"
-            size="small"
-            label="Try again"
-            onClick={() => {
-              if (publicKey === null) {
-                void read.refetch();
-              } else {
-                void refetch();
-              }
-            }}
-          />
-        </p>
-      ) : null}
-      {change.isError && state.data === 'off' && change.variables !== null ? (
-        <p role="alert">Notices did not turn on. Try again.</p>
-      ) : null}
-      {!pending &&
-      !isOn &&
-      ((change.isError && change.variables === null) ||
-        (state.data === 'off' && read.data?.isOn === true)) ? (
-        <p role="alert">
-          This browser stopped notifications, but nixie couldn’t confirm removal of its address.{' '}
-          <Pressable
-            kind="plain"
-            size="small"
-            label="Try again"
-            onClick={() => {
-              change.mutate(null);
-            }}
-          />
-        </p>
-      ) : null}
-      {change.isError && isOn && change.variables === null ? (
-        <p role="alert">Notices did not turn off. Try again.</p>
+      {hasProblem ? (
+        <Stack gap="tight">
+          {isUnchecked ? (
+            <ReadFailure
+              isRetrying={read.isFetching || state.isFetching}
+              onRetry={() => {
+                // A new answer of nixie can hold another key, which reads the browser again by itself.
+                void (read.isError ? read.refetch() : refetch());
+              }}
+            >
+              Couldn’t check notifications.
+            </ReadFailure>
+          ) : null}
+          {isUnconfirmed ? (
+            <ReadFailure
+              isRetrying={read.isFetching || state.isFetching}
+              onRetry={() => {
+                void (publicKey === null ? read.refetch() : refetch());
+              }}
+            >
+              This browser is subscribed, but nixie couldn’t confirm delivery.
+            </ReadFailure>
+          ) : null}
+          {didNotTurnOn ? <ErrorNote>Notices did not turn on. Try again.</ErrorNote> : null}
+          {isLeftOver ? (
+            <ReadFailure
+              onRetry={() => {
+                change.mutate(null);
+              }}
+            >
+              This browser stopped notifications, but nixie couldn’t confirm removal of its address.
+            </ReadFailure>
+          ) : null}
+          {didNotTurnOff ? <ErrorNote>Notices did not turn off. Try again.</ErrorNote> : null}
+        </Stack>
       ) : null}
     </PermissionRow>
   );

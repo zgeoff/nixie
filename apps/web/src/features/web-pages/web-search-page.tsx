@@ -1,71 +1,22 @@
-import { ConnectionHeading, Icon, Pressable } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { Icon, Loading, Page, PageHeader } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import { SearchKeyForm } from './search-key-form.tsx';
+import { SearchKey } from './search-key.tsx';
 
 // The key that nixie searches the web with.
 export function WebSearchPage(): ReactNode {
   const nixie = useNixieClient();
   const read = useQuery(buildOperationQuery(nixie, 'web.connection', {}));
-  const connection = read.data;
 
   return (
-    <main className={pageStyles.page}>
-      <ConnectionHeading
-        title="Web search"
-        needsSetup={
-          connection === undefined
-            ? undefined
-            : !connection.isConnected || connection.fingerprint === null
-        }
-      >
-        <Icon name="search" size="26" />
-      </ConnectionHeading>
-      {read.isPending ? (
-        <p role="status" className={pageStyles.muted}>
-          Loading the search key…
-        </p>
-      ) : null}
-      {read.isError ? (
-        <div className={pageStyles.actions}>
-          <p role="alert">The search key did not load. {describeRequestError(read.error)}</p>
-          <Pressable
-            label="Load it again"
-            kind="plain"
-            size="medium"
-            onClick={() => {
-              void read.refetch();
-            }}
-          />
-        </div>
-      ) : null}
-      {connection === undefined ? null : (
-        <div className={pageStyles.stack}>
-          <div className={pageStyles.actions}>
-            <h2 className={pageStyles.subheading}>{connection.provider}</h2>
-            {connection.isConnected && connection.fingerprint !== null ? (
-              <span className={pageStyles.muted}>Key saved</span>
-            ) : null}
-          </div>
-          {connection.isConnected && connection.fingerprint === null ? (
-            <p role="alert">nixie can't open its key for {connection.provider}. Paste it again.</p>
-          ) : null}
-          {connection.isConnected && connection.fingerprint !== null ? (
-            <p>
-              Key fingerprint{' '}
-              <strong className={css({ fontVariantNumeric: 'tabular-nums' })}>
-                {connection.fingerprint}
-              </strong>
-            </p>
-          ) : null}
-          <SearchKeyForm connection={connection} />
-        </div>
-      )}
-    </main>
+    <Page>
+      <PageHeader icon={<Icon name="search" size="26" />} title="Web search" />
+      {read.isPending ? <Loading>Loading the search key…</Loading> : null}
+      <ReadProblem read={read}>The search key did not load.</ReadProblem>
+      {read.data === undefined ? null : <SearchKey connection={read.data} />}
+    </Page>
   );
 }

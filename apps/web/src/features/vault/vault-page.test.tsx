@@ -120,9 +120,9 @@ test('it keeps both drafts while switching item types and drops both on close', 
 });
 
 test.each([
-  ['#vault-add-heading', 'Add an entry'],
-  ['#vault-add-card-heading', 'Add a card'],
-])('it opens the right form for %s', async (hash, form) => {
+  ['#vault-add-heading', 'Account'],
+  ['#vault-add-card-heading', 'Card'],
+])('it opens the right fields for %s', async (hash, fields) => {
   const ctx = setupTest();
   const previous = globalThis.location.hash;
 
@@ -134,7 +134,7 @@ test.each([
 
   const page = ctx.show();
 
-  await page.findByRole('form', { name: form });
+  await page.findByRole('group', { name: fields });
 
   expect(page.getByRole('dialog', { name: 'Add an item' })).toBeVisible();
 
@@ -284,7 +284,8 @@ test('it keeps an unfinished edit as the filtered row changes', async () => {
 
   const shown = await ctx.showEntries(ctx.buildEntry());
 
-  await user.click(shown.rows.getByRole('button', { name: 'Edit Tide shop' }));
+  await user.click(shown.rows.getByRole('button', { name: 'Actions for Tide shop' }));
+  await user.click(shown.rows.getByRole('menuitem', { name: 'Edit' }));
   await user.selectOptions(shown.rows.getByLabelText('Group'), 'market');
   await user.type(shown.rendered.getByRole('searchbox'), 'woodland');
   await user.click(shown.rendered.getByRole('button', { name: 'Clear the search' }));
@@ -299,9 +300,10 @@ test('it cancels an entry edit without moving the list or keeping a discarded dr
 
   const shown = await ctx.showEntries(ctx.buildEntry());
 
-  const edit = shown.rows.getByRole('button', { name: 'Edit Tide shop' });
+  const menu = shown.rows.getByRole('button', { name: 'Actions for Tide shop' });
 
-  await user.click(edit);
+  await user.click(menu);
+  await user.click(shown.rows.getByRole('menuitem', { name: 'Edit' }));
 
   const dialog = shown.rows.getByRole('dialog', { name: 'Edit Tide shop' });
 
@@ -309,9 +311,10 @@ test('it cancels an entry edit without moving the list or keeping a discarded dr
   await user.keyboard('{Escape}');
 
   expect(shown.rows.queryByRole('dialog')).toBeNull();
-  expect(edit).toHaveFocus();
+  expect(menu).toHaveFocus();
 
-  await user.click(edit);
+  await user.click(menu);
+  await user.click(shown.rows.getByRole('menuitem', { name: 'Edit' }));
 
   expect(shown.rows.getByLabelText('Group')).toHaveValue('group-1');
   expect(ctx.listCalls('vault.edit')).toStrictEqual([]);
@@ -322,9 +325,9 @@ test('it keeps edit controls and forgetting out of the way until you edit an ent
 
   const shown = await ctx.showEntries(ctx.buildEntry());
 
-  expect(shown.rows.getByRole('button', { name: 'Edit Tide shop' })).toHaveAttribute(
+  expect(shown.rows.getByRole('button', { name: 'Actions for Tide shop' })).toHaveAttribute(
     'aria-haspopup',
-    'dialog',
+    'menu',
   );
 
   expect(shown.rows.queryByRole('form')).toBeNull();
@@ -382,7 +385,7 @@ test('it loads the entries on a press when they did not load', async () => {
 
   ctx.stub.updateValue('vault.read-entries', { ...ctx.vault, entries: [ctx.buildEntry()] });
 
-  await userEvent.click(rendered.getByRole('button', { name: 'Load it again' }));
+  await userEvent.click(rendered.getByRole('button', { name: 'Try again' }));
   await rendered.findByRole('listitem', { name: 'Tide shop' });
 
   expect(alert).not.toBeInTheDocument();
@@ -428,15 +431,15 @@ test('it shows each entry with its group and its marks, and names a forgotten on
 
   const facts = shown.rows
     .getAllByRole('listitem')
-    .map((row) => [row.getAttribute('aria-label'), row.querySelector('span')?.textContent]);
+    .map((row) => [row.getAttribute('aria-label'), row.textContent]);
 
   expect(facts).toStrictEqual([
     [
       'Tide shop',
-      'Group default · Locked · Pending, no sign-in yet · https://tide.example · marlow',
+      'Tide shopGroup default · Locked · Pending, no sign-in yet · https://tide.example · marlowReveal passwordUnlock',
     ],
-    ['Garden card', 'Group market · Card'],
-    ['Forgotten entry acc_p7w2', undefined],
+    ['Garden card', 'Garden cardGroup market · CardReveal cardLock'],
+    ['Forgotten entry acc_p7w2', 'Forgotten entry'],
   ]);
 });
 
@@ -529,7 +532,8 @@ test('it moves an entry and replaces its password in one change, and hides the o
 
   await userEvent.click(shown.rows.getByRole('button', { name: 'Reveal password' }));
   await shown.rows.findByLabelText('Password');
-  await userEvent.click(shown.rows.getByRole('button', { name: 'Edit Tide shop' }));
+  await userEvent.click(shown.rows.getByRole('button', { name: 'Actions for Tide shop' }));
+  await userEvent.click(shown.rows.getByRole('menuitem', { name: 'Edit' }));
   await userEvent.selectOptions(shown.rows.getByLabelText('Group'), 'market');
 
   const field = shown.rows.getByLabelText('New password');
@@ -564,7 +568,8 @@ test('it keeps the new password you typed when nixie refuses the change, and say
 
   const shown = await ctx.showEntries(ctx.buildEntry());
 
-  await userEvent.click(shown.rows.getByRole('button', { name: 'Edit Tide shop' }));
+  await userEvent.click(shown.rows.getByRole('button', { name: 'Actions for Tide shop' }));
+  await userEvent.click(shown.rows.getByRole('menuitem', { name: 'Edit' }));
 
   const field = shown.rows.getByLabelText<HTMLInputElement>('New password');
 
@@ -584,7 +589,8 @@ test('it sends no change when you changed nothing', async () => {
 
   const shown = await ctx.showEntries(ctx.buildEntry());
 
-  await userEvent.click(shown.rows.getByRole('button', { name: 'Edit Tide shop' }));
+  await userEvent.click(shown.rows.getByRole('button', { name: 'Actions for Tide shop' }));
+  await userEvent.click(shown.rows.getByRole('menuitem', { name: 'Edit' }));
   await userEvent.click(shown.rows.getByRole('button', { name: 'Save changes' }));
 
   expect(ctx.listCalls('vault.edit')).toStrictEqual([]);
@@ -595,7 +601,8 @@ test('it takes no new password for a card', async () => {
 
   const shown = await ctx.showEntries(ctx.buildEntry({ kind: 'card' }));
 
-  await userEvent.click(shown.rows.getByRole('button', { name: 'Edit Tide shop' }));
+  await userEvent.click(shown.rows.getByRole('button', { name: 'Actions for Tide shop' }));
+  await userEvent.click(shown.rows.getByRole('menuitem', { name: 'Edit' }));
 
   expect(shown.rows.queryByLabelText('New password')).toBeNull();
 });
@@ -882,11 +889,11 @@ test.each([
     await userEvent.click(rendered.getByRole('button', { name: 'Card' }));
   }
 
-  const form = await rendered.findByRole('form', { name: row.form });
+  const form = await rendered.findByRole('dialog', { name: 'Add an item' });
 
   const fields = within(form);
   const label = fields.getByLabelText(row.label);
-  const submit = fields.getByRole('button', { name: /^Add/u });
+  const submit = fields.getByRole('button', { name: /^Add (?:entry|card)$/u });
 
   await user.type(label, 'Sample');
 
@@ -921,7 +928,7 @@ test('it adds an account with the origin of its site, and empties the form', asy
 
   await userEvent.click(open);
 
-  const form = await rendered.findByRole('form', { name: 'Add an entry' });
+  const form = await rendered.findByRole('dialog', { name: 'Add an item' });
 
   const fields = within(form);
 
@@ -965,7 +972,7 @@ test('it warns about a password that is too short to keep out of what nixie writ
 
   await userEvent.click(open);
 
-  const form = await rendered.findByRole('form', { name: 'Add an entry' });
+  const form = await rendered.findByRole('dialog', { name: 'Add an item' });
 
   const fields = within(form);
 
@@ -993,7 +1000,7 @@ test('it keeps what you typed when nixie refuses the entry, and says why', async
 
   await userEvent.click(open);
 
-  const form = await rendered.findByRole('form', { name: 'Add an entry' });
+  const form = await rendered.findByRole('dialog', { name: 'Add an item' });
 
   const fields = within(form);
 
@@ -1025,7 +1032,7 @@ test('it adds a card', async () => {
   await userEvent.click(open);
   await userEvent.click(rendered.getByRole('button', { name: 'Card' }));
 
-  const form = await rendered.findByRole('form', { name: 'Add a card' });
+  const form = await rendered.findByRole('dialog', { name: 'Add an item' });
 
   const fields = within(form);
 
@@ -1057,10 +1064,10 @@ test('it offers no card form while nixie takes no cards', async () => {
   const open = await rendered.findByRole('button', { name: 'Add an item' });
 
   await userEvent.click(open);
-  await rendered.findByRole('form', { name: 'Add an entry' });
+  await rendered.findByRole('group', { name: 'Account' });
 
-  expect(rendered.queryByRole('form', { name: 'Add a card' })).toBeNull();
-  expect(rendered.queryByRole('link', { name: 'Add a card' })).toBeNull();
+  expect(rendered.queryByLabelText('Card number')).toBeNull();
+  expect(rendered.queryByRole('button', { name: 'Card' })).toBeNull();
 });
 
 test('it lists a card with no buttons while nixie takes no cards, and leaves a password as it is', async () => {
@@ -1087,13 +1094,12 @@ test('it lists a card with no buttons while nixie takes no cards, and leaves a p
 
   const password = rendered.getByRole('listitem', { name: 'Tide shop' });
 
-  await userEvent.click(within(password).getByRole('button', { name: 'Edit Tide shop' }));
+  await userEvent.click(within(password).getByRole('button', { name: 'Actions for Tide shop' }));
 
   expect({
     card: card.textContent,
     cardButtons: within(card).queryAllByRole('button').length,
-    passwordForget:
-      within(password).queryByRole('button', { name: 'Actions for Tide shop' }) !== null,
+    passwordForget: within(password).queryByRole('menuitem', { name: 'Forget' }) !== null,
   }).toStrictEqual({
     card: 'Garden cardGroup default · Card · marlow',
     cardButtons: 0,
@@ -1284,7 +1290,7 @@ test('it keeps the entry you were typing when it can no longer read the vault', 
 
   await userEvent.click(open);
 
-  const form = await rendered.findByRole('form', { name: 'Add an entry' });
+  const form = await rendered.findByRole('dialog', { name: 'Add an item' });
 
   await user.type(within(form).getByLabelText('Label'), 'Harbour library');
 
@@ -1306,7 +1312,8 @@ test('it keeps the new password you typed on an entry when it can no longer read
 
   const shown = await ctx.showEntries(ctx.buildEntry());
 
-  await userEvent.click(shown.rows.getByRole('button', { name: 'Edit Tide shop' }));
+  await userEvent.click(shown.rows.getByRole('button', { name: 'Actions for Tide shop' }));
+  await userEvent.click(shown.rows.getByRole('menuitem', { name: 'Edit' }));
   await user.type(shown.rows.getByLabelText('New password'), 'pear-tree-gate');
 
   ctx.stub.updateResult('vault.read-entries', {
