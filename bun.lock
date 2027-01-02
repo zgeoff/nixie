@@ -530,13 +530,18 @@
         "ts-pattern": "catalog:",
       },
       "devDependencies": {
+        "@fontsource/dm-sans": "catalog:",
+        "@fontsource/gabarito": "catalog:",
         "@testing-library/react": "catalog:",
         "@testing-library/user-event": "catalog:",
         "@types/react": "catalog:",
         "@types/react-dom": "catalog:",
+        "@vitejs/plugin-react": "catalog:",
         "@zgeoff/bun-test-react": "catalog:",
         "@zgeoff/testing": "catalog:",
         "react-dom": "catalog:",
+        "tiny-invariant": "catalog:",
+        "vite": "catalog:",
       },
     },
     "libs/environment": {
