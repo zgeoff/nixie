@@ -1,4 +1,4 @@
-import { SendRefusedError, field } from '@heynixie/kernel';
+import { SendRefusedError, done, field } from '@heynixie/kernel';
 import { z } from 'zod';
 import { accountIDInput } from '../sends/account-id-input.ts';
 import { buildGoogleRead } from '../sends/build-google-read.ts';
@@ -59,13 +59,13 @@ export function buildCalendarReadEvent(deps: ServiceDeps) {
         facts: found.facts,
       });
 
-      return {
+      return done({
         accountID: asked.accountID,
         eventID: eventID.parse(id),
         ...found.shown,
         notes: found.notes,
         isNotesCut: found.isNotesCut,
-      };
+      });
     },
   });
 }

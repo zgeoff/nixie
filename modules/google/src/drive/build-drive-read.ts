@@ -1,6 +1,7 @@
 import type { Files, StagedFile } from '@heynixie/files';
-import { SendRefusedError, field } from '@heynixie/kernel';
+import { SendRefusedError, done, field } from '@heynixie/kernel';
 import { decodeCharset, parseContentType } from '@heynixie/mail-text';
+import { collectTextParts } from '@heynixie/page-text';
 import { THREAD_SUBJECT_TYPE } from '@heynixie/threads';
 import { z } from 'zod';
 import { MOST_FILE_BYTES } from '../gmail/constants.ts';
@@ -10,7 +11,6 @@ import type { ReadLine } from '../sends/build-google-read.ts';
 import type { ServiceDeps } from '../sends/types.ts';
 import { accountIDSchema } from '../state/account-id-schema.ts';
 import { toRefusedError } from '../wire/to-refused-error.ts';
-import { collectTextParts } from '../words/collect-text-parts.ts';
 import { cutShown } from '../words/cut-shown.ts';
 import { FILE_SUBJECT_TYPE } from './constants.ts';
 import { fileIDInput } from './file-id-input.ts';
@@ -182,7 +182,7 @@ export function buildDriveRead(deps: DriveReadDeps) {
             })
           : null;
 
-      return {
+      return done({
         accountID: asked.accountID,
         fileID: id,
         name: cutShown(file.facts.name),
@@ -196,7 +196,7 @@ export function buildDriveRead(deps: DriveReadDeps) {
         picture: content.kind === 'picture' ? (saved?.id ?? null) : null,
         file: content.kind === 'file' ? (saved?.id ?? null) : null,
         unsupported: content.kind === 'unsupported',
-      };
+      });
     },
   });
 }

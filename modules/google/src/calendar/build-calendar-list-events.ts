@@ -1,3 +1,4 @@
+import { done } from '@heynixie/kernel';
 import { parseAddress } from '@heynixie/place-form';
 import { z } from 'zod';
 import { accountIDInput } from '../sends/account-id-input.ts';
@@ -154,7 +155,7 @@ export function buildCalendarListEvents(deps: ServiceDeps) {
         events.push({ eventID: eventID.parse(id), ...event.shown });
       }
 
-      return { accountID: asked.accountID, events, next: found.next };
+      return done({ accountID: asked.accountID, events, next: found.next });
     },
   });
 }

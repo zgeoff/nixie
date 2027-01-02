@@ -129,5 +129,9 @@ test('it refuses an attachment that the message does not hold', async () => {
   const messageID = await ctx.takeIn('shed.pdf', 'application/pdf', new Uint8Array(3));
   const read = await ctx.act('google.mail-read-attachment', { messageID, attachmentID: '7' });
 
-  expect(read).toMatchObject({ kind: 'refused', refusal: { kind: 'no-attachment' } });
+  expect(read).toMatchObject({
+    outcome: {
+      reason: 'The mail has no attachment with this ID. gmail_read lists the ones it has.',
+    },
+  });
 });

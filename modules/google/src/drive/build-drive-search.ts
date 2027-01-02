@@ -1,4 +1,4 @@
-import { field } from '@heynixie/kernel';
+import { done, field } from '@heynixie/kernel';
 import { z } from 'zod';
 import { accountIDInput } from '../sends/account-id-input.ts';
 import { buildGoogleRead } from '../sends/build-google-read.ts';
@@ -132,7 +132,7 @@ export function buildDriveSearch(deps: ServiceDeps) {
         });
       }
 
-      return { accountID: asked.accountID, files, next: found.next };
+      return done({ accountID: asked.accountID, files, next: found.next });
     },
   });
 }

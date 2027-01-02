@@ -1,8 +1,10 @@
 import { done, field } from '@heynixie/kernel';
 import { z } from 'zod';
-import { ACCOUNT_SUBJECT_TYPE } from '../../constants.ts';
+import { ACCOUNT_SUBJECT_TYPE, GMAIL_ORIGIN } from '../../constants.ts';
 import { accountIDInput } from '../../sends/account-id-input.ts';
-import { accountIDSchema } from '../../state/account-id-schema.ts';
+import { buildGoogleRead } from '../../sends/build-google-read.ts';
+import type { ReadDeps } from '../../sends/build-google-read.ts';
+import { createGmail } from '../../wire/gmail/create-gmail.ts';
 import type { Gmail } from '../../wire/gmail/create-gmail.ts';
 import type { GmailMessage } from '../../wire/gmail/parse-gmail-message.ts';
 import { GoogleAnswerError } from '../../wire/google-answer-error.ts';
@@ -10,8 +12,6 @@ import { toShown } from '../../words/to-shown.ts';
 import { MESSAGE_SUBJECT_TYPE, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import { buildMailFacts } from '../mail/build-mail-facts.ts';
 import { writeSeenMail } from '../mail/write-seen-mail.ts';
-import { buildGmailRead } from './build-gmail-read.ts';
-import type { GmailReadDeps } from './build-gmail-read.ts';
 
 const searchInput = z.strictObject({
   query: z
@@ -68,8 +68,8 @@ const USUAL_LIMIT = 20;
 // The most people of each header that a result lists.
 const MOST_PEOPLE = 50;
 
-export function buildMailSearch(deps: GmailReadDeps) {
-  return buildGmailRead<z.output<typeof searchInput>, z.output<typeof searchOutput>, FoundMail>(
+export function buildMailSearch(deps: ReadDeps) {
+  return buildGoogleRead<z.output<typeof searchInput>, z.output<typeof searchOutput>, FoundMail>(
     deps,
     {
       toolName: 'gmail_search',
@@ -77,10 +77,12 @@ export function buildMailSearch(deps: GmailReadDeps) {
         "Searches {{ owner.name }}'s Gmail, and returns each message with its ID, thread, people, subject, time, snippet and labels, the newest first. Use it to find a mail, then open it with gmail_read. hasAttachments is a guess that can miss one, so open the mail to be sure. When next is not null, more messages are left, and after takes it.",
       input: searchInput,
       output: searchOutput,
-      sentence: 'Search Gmail',
-      pickItemID: () => null,
-      read: async (gmail, asked) => {
+      permission: 'gmail',
+      contacts: [GMAIL_ORIGIN],
+      describe: () => ({ sentence: 'Search Gmail', fields: [] }),
+      read: async (asked, line) => {
         const input = asked.input;
+        const gmail = createGmail(deps.callAccount, line, line.accountID);
 
         const list = await gmail.readList({
           query: input.query,
@@ -92,12 +94,9 @@ export function buildMailSearch(deps: GmailReadDeps) {
         const messages = await readMessages(gmail, list.ids);
 
         return {
-          kind: 'found',
-          found: {
-            messages,
-            labelNames: new Map([...labels].map((label) => [label.id, label.name])),
-            next: list.next,
-          },
+          messages,
+          labelNames: new Map([...labels].map((label) => [label.id, label.name])),
+          next: list.next,
         };
       },
       record: async (tx, asked, found) => {
@@ -127,7 +126,7 @@ export function buildMailSearch(deps: GmailReadDeps) {
         }
 
         return done({
-          accountID: accountIDSchema.parse(asked.accountID),
+          accountID: asked.accountID,
           messages,
           next: found.next,
         });

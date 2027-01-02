@@ -1,4 +1,4 @@
-import { field } from '@heynixie/kernel';
+import { done, field } from '@heynixie/kernel';
 import { z } from 'zod';
 import { APIS_ORIGIN } from '../constants.ts';
 import { accountIDInput } from '../sends/account-id-input.ts';
@@ -72,7 +72,7 @@ export function buildCalendarList(deps: ServiceDeps) {
 
       return { calendars, hasMore: next !== undefined };
     },
-    record: (_tx, asked, found) => Promise.resolve({ accountID: asked.accountID, ...found }),
+    record: (_tx, asked, found) => Promise.resolve(done({ accountID: asked.accountID, ...found })),
   });
 }
 

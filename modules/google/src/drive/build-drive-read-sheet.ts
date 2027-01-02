@@ -1,4 +1,4 @@
-import { field } from '@heynixie/kernel';
+import { done, field } from '@heynixie/kernel';
 import { z } from 'zod';
 import { APIS_ORIGIN, SHEETS_ORIGIN } from '../constants.ts';
 import { accountIDInput } from '../sends/account-id-input.ts';
@@ -70,12 +70,13 @@ export function buildDriveReadSheet(deps: ServiceDeps) {
 
       return { file, ...(await readSheetValues(line, file.googleID, asked.input)) };
     },
-    record: async (tx, asked, found) => ({
-      accountID: asked.accountID,
-      fileID: await writeSeenFile(tx, asked.accountID, found.file),
-      sheets: found.sheets,
-      range: found.cells.range,
-      rows: found.cells.values,
-    }),
+    record: async (tx, asked, found) =>
+      done({
+        accountID: asked.accountID,
+        fileID: await writeSeenFile(tx, asked.accountID, found.file),
+        sheets: found.sheets,
+        range: found.cells.range,
+        rows: found.cells.values,
+      }),
   });
 }

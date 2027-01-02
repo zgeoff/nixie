@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { DAY_MS } from '../../constants.ts';
-import { startGoogleHost } from '../../test-utils/start-google-host.ts';
+import { DAY_MS } from '../constants.ts';
+import { startGoogleHost } from '../test-utils/start-google-host.ts';
 
 async function setupTest() {
   const host = await startGoogleHost();

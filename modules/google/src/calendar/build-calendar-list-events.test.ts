@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { DAY_MS } from '../constants.ts';
 import { startCalendarHost } from '../test-utils/calendar/start-calendar-host.ts';
 import { showResult } from '../test-utils/show-result.ts';
 
@@ -146,39 +145,6 @@ test("it keeps the words of an event marked as outside words when they copy nixi
   }
 });
 
-test('it says that only a new sign-in helps when Google refuses the sign-in', async () => {
-  const ctx = await setupTest();
-
-  ctx.google.endGrants(ctx.address);
-
-  await ctx.advance(DAY_MS);
-
-  const refused = await ctx.list();
-
-  expect(refused).toMatchObject({
-    kind: 'refused',
-    refusal: { kind: 'sign-in-again', accountID: ctx.accountID },
-  });
-});
-
-test('it says that no answer came when Google stays silent, and asks you nothing', async () => {
-  const ctx = await setupTest();
-
-  ctx.google.hooks.isSilent = (request, when) =>
-    request.address.includes('/calendar/') && when === 'before';
-
-  const heard = await ctx.actOverTime('google.calendar-list-events', ctx.week);
-  const cards = await ctx.readCards();
-
-  expect(heard.result).toMatchObject({
-    kind: 'sent',
-    outcome: { kind: 'failed', reason: 'it got no answer' },
-  });
-
-  expect(heard.tookMs).toBeLessThan(150_000);
-  expect(cards).toStrictEqual([]);
-});
-
 test('it tries again once when Google fails, and no sooner than Google asks', async () => {
   const ctx = await setupTest();
 
@@ -199,14 +165,4 @@ test('it tries again once when Google fails, and no sooner than Google asks', as
 
   expect(listed.result).toMatchObject({ kind: 'done', value: { events: [{ title: 'Row 1' }] } });
   expect(listed.tookMs).toBeGreaterThanOrEqual(45_000);
-});
-
-test('it asks Google nothing for an account that is off', async () => {
-  const ctx = await setupTest();
-
-  await ctx.act('google.turn-off', { accountID: ctx.accountID });
-
-  const refused = await ctx.list();
-
-  expect(refused).toMatchObject({ kind: 'refused', refusal: { kind: 'account-off' } });
 });

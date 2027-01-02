@@ -24,10 +24,12 @@ export interface GmailDeps {
 }
 
 export function buildGmailOperations(deps: GmailDeps) {
+  const reads = { ...deps.options, ...deps };
+
   return {
-    search: buildMailSearch(deps),
-    read: buildMailRead({ ...deps, readWords: makeReadWords(deps.html) }),
-    readAttachment: buildMailReadAttachment(deps),
+    search: buildMailSearch(reads),
+    read: buildMailRead({ ...reads, readWords: makeReadWords(deps.html) }),
+    readAttachment: buildMailReadAttachment(reads),
     label: buildMailLabel(deps),
     draft: buildMailDraft(deps),
     send: buildMailSend(deps),

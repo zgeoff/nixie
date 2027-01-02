@@ -188,7 +188,7 @@ test('it says that Gmail no longer has a mail that you deleted for good', async 
 
   const read = await ctx.act('google.mail-read', { messageID });
 
-  expect(read).toMatchObject({ kind: 'refused', refusal: { kind: 'gone' } });
+  expect(read).toMatchObject({ outcome: { reason: 'Gmail no longer has this mail.' } });
 });
 
 test('it refuses a message that nixie never showed, and asks Google nothing', async () => {
