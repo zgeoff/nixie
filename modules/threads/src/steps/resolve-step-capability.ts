@@ -52,7 +52,7 @@ export async function resolveStepCapability(
   const capability = deps.makeCapability(worker.actorID, allowed.operations, bound, {
     ...(worker.work === undefined ? {} : { work: worker.work }),
     ...(worker.operations === undefined ? {} : { onlyOperations: worker.operations }),
-    onlyUses: [...allowed.onlyUses, ...(worker.onlyUses ?? [])],
+    onlyUses: worker.onlyUses ?? [],
     run,
   });
 

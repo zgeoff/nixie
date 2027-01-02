@@ -125,10 +125,10 @@ export async function startTalkHost(
       testHost.host
         .capability(assistant, ['yard.mail'], { cause: [{ ...THREAD, id: inboxID }] })
         .actByName('yard.mail', { to }),
-    askForTask: () =>
+    askFromStartedThread: () =>
       testHost.host
         .capability(assistant, ['yard.mail'], {
-          cause: [THREAD, { type: 'threads.thread', id: 'task-1' }],
+          cause: [THREAD, { type: 'threads.thread', id: 'errand-1' }],
         })
         .actByName('yard.mail', { to: 'Sam' }),
     asking,

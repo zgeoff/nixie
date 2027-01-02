@@ -218,20 +218,6 @@ async function setupTest() {
       return wait === undefined ? null : { canFire: wait.canFire, broken: wait.broken };
     },
 
-    // Narrows the thread as the run of an older store did.
-    writeNarrowedRun: (threadID: string, operations: readonly string[]) =>
-      running.host.write(current.parts.service.owner, (tx) =>
-        tx.append({
-          kind: 'threads.run-began',
-          subject: { type: 'threads.thread', id: threadID },
-          clear: {
-            run: { type: 'chores.run', id: 'run-1' },
-            operations: [...operations],
-            onlyUses: [],
-          },
-        }),
-      ),
-
     finish: (threadID: string) =>
       inChores((tx) => current.parts.chores.work.finish(tx.wired, threadID)),
     stopCause: (cause: SubjectRef) =>
@@ -449,11 +435,12 @@ test('it keeps a wait whose source is not installed, and goes on once it is back
   });
 });
 
-test('it holds a wait to what an older store narrowed the run of its thread to, and names only that', async () => {
+test('it holds a wait to the triggers in the column of its thread, and names only those', async () => {
   const ctx = await setupTest();
 
+  ctx.columns.set('chores', ['threads.wait', 'pond.frogs']);
+
   await ctx.open('chores/a');
-  await ctx.writeNarrowedRun('chores/a', ['threads.wait', 'pond.frogs']);
 
   const refused = await ctx.askWait('chores/a', { on: 'letters.arrived', match: {} });
 
@@ -468,11 +455,12 @@ test('it holds a wait to what an older store narrowed the run of its thread to, 
   });
 });
 
-test('it refuses a wait from a run that an older store narrowed to no trigger', async () => {
+test('it refuses a wait from a thread whose column holds no trigger', async () => {
   const ctx = await setupTest();
 
+  ctx.columns.set('chores', ['threads.wait']);
+
   await ctx.open('chores/a');
-  await ctx.writeNarrowedRun('chores/a', ['threads.wait']);
 
   const refused = await ctx.askWait('chores/a', { on: 'letters.arrived', match: {} });
 
@@ -482,11 +470,12 @@ test('it refuses a wait from a run that an older store narrowed to no trigger', 
   });
 });
 
-test('#readTriggers lists what a thread may wait for, and leaves out what its run was not given', async () => {
+test('#readTriggers lists what a thread may wait for, and leaves out what its column lacks', async () => {
   const ctx = await setupTest();
 
+  ctx.columns.set('chores', ['threads.wait', 'letters.arrived']);
+
   await ctx.open('chores/a');
-  await ctx.writeNarrowedRun('chores/a', ['threads.wait', 'letters.arrived']);
 
   const listed = await ctx.readTriggers('chores/a');
 

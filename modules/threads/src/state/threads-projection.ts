@@ -61,12 +61,11 @@ async function writeThreadEvent(
           cause: JSON.stringify(clear.cause),
           started_by: clear.startedBy,
           assignment: null,
-          withheld: JSON.stringify(clear.withheld),
-          inherited_uses: JSON.stringify(clear.inheritedUses),
+          withheld: '[]',
+          inherited_uses: '[]',
           state: 'open',
           run_type: null,
           run_id: null,
-          operations: null,
           only_uses: '[]',
           followed: clear.followed === undefined ? null : JSON.stringify(clear.followed),
           epoch: 0,
@@ -98,8 +97,6 @@ async function writeThreadEvent(
         .set((eb) => ({
           run_type: clear.run.type,
           run_id: clear.run.id,
-          operations: clear.operations === null ? null : JSON.stringify(clear.operations),
-          only_uses: JSON.stringify(clear.onlyUses),
           epoch: eb('epoch', '+', 1),
           is_stepping: 0,
           is_interrupted: 0,
@@ -123,8 +120,6 @@ async function writeThreadEvent(
           state: clear.state,
           run_type: null,
           run_id: null,
-          operations: null,
-          only_uses: '[]',
           epoch: eb('epoch', '+', 1),
           is_stepping: 0,
           is_interrupted: 0,
@@ -229,7 +224,7 @@ async function writeThreadEvent(
         .execute();
 
       // Keep the placeholder visible in the record without counting it as a message the
-      // thread heard. Older steps recorded only messageIDs.
+      // thread heard.
       if (clear.skipped !== undefined && clear.skipped.length > 0) {
         await db
           .updateTable('threads_messages')
@@ -385,7 +380,6 @@ async function writeMessageRow(
       from_kind: facts.from.kind,
       from_id: facts.from.id,
       from_action_id: facts.from.actionID,
-      about_thread_id: facts.about ?? null,
       wakes: facts.wakes ? 1 : 0,
       delivered_wake: facts.wakes ? 1 : 0,
       wake_limit_reached: facts.wakeLimitReached === true ? 1 : 0,

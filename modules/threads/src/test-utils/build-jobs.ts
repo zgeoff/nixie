@@ -9,7 +9,7 @@ const NOTE = z.object({ job: z.string(), words: z.string() });
 // A typed message whose value holds a text field, as a late result's can.
 const memo = threads.messages.type({ value: z.object({ text: z.string() }) });
 
-// Work that runs in a thread of its own, as tasks do. start opens the desk a thread for the job and
+// Work that runs in a thread of its own. start opens the desk a thread for the job and
 // briefs it with words that copy the job. note returns its words and writes on the job, so its
 // result draws on the job.
 export function buildJobs(desk: Desk) {

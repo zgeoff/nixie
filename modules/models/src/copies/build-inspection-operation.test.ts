@@ -885,6 +885,7 @@ test('it labels a known request unavailable when its recorded opening is missing
       contextWindow: 200_000,
       choice: { provider: 'orchard', model: 'fern', effort: 'high' },
       selection: {
+        files: null,
         openingID: 'missing',
         version: '2.0.0',
         seenSeq: 0,

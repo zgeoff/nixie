@@ -1,6 +1,9 @@
 import type { InstructionsOptions } from '@heynixie/instructions';
 
-const placements = {
+// What the thread prompt says of this distribution's features. An override names a part by its key
+// here, so a renamed or removed key puts the built-in prompt in place of a stored override that
+// names it.
+export const THREAD_PLACEMENTS = {
   placementMemory: {
     text: '\n- Store a fact in memory: something about {{ owner.name }}, a deal between you, something that happened, or something about you. One fact per item.',
     features: ['memory'],
@@ -26,24 +29,4 @@ const placements = {
     features: ['notebook'],
     tools: ['notebook_write'],
   },
-} as const;
-
-// What the session prompt says of this distribution's features. An override names a part by its key
-// here, so a renamed or removed key puts the built-in prompt in place of a stored override that
-// names it.
-export const SESSION_PARTS = {
-  threadPlacements: placements,
-  placements: {
-    ...placements,
-    placementNote: {
-      ...placements.placementNote,
-      text: `${placements.placementNote.text} When a fact, a deadline or a procedure turns up in a note, put it in its own place as well.`,
-    },
-  },
-  safetyDelivered: {
-    text: '\n\nRead the author on each message and trigger note. An agent may relay words from someone else.',
-  },
-} as const satisfies Pick<
-  InstructionsOptions,
-  'placements' | 'threadPlacements' | 'safetyDelivered'
->;
+} as const satisfies NonNullable<InstructionsOptions['threadPlacements']>;

@@ -174,11 +174,10 @@ export function buildRenderResults(
         body: null,
       };
 
-      const policy = parts.threads?.renderPolicy;
+      const policy = parts.threads.renderPolicy;
 
       if (
         name !== RENDER_TOOL.operation ||
-        policy === undefined ||
         !found.success ||
         found.data.actorID !== asker.actor.id
       ) {
@@ -252,11 +251,11 @@ export function buildRenderResults(
 }
 
 function buildRenderImpact(parts: InstructionsParts, selection: Selection) {
-  const subjects = parts.threads?.subjects;
+  const subjects = parts.threads.subjects;
 
   const uses: readonly SubjectRef[] = [
-    ...(subjects?.agent === undefined ? [] : [{ type: subjects.agent, id: selection.agentID }]),
-    ...(subjects === undefined || selection.threadID === undefined
+    ...(subjects.agent === undefined ? [] : [{ type: subjects.agent, id: selection.agentID }]),
+    ...(selection.threadID === undefined
       ? []
       : [{ type: subjects.thread, id: selection.threadID }]),
   ];

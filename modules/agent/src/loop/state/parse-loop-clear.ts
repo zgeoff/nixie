@@ -21,7 +21,7 @@ import type {
 const STOPS = ['end', 'tool_uses', 'output_cap', 'refusal'] as const satisfies readonly Stop[];
 const PURPOSES = ['turn', 'compaction'] as const satisfies readonly RequestPurpose[];
 const COMPACTION_CAUSES = ['threshold'] as const satisfies readonly CompactionCause[];
-const REQUEST_CUTS = ['restart', 'forget', 'user'] as const satisfies readonly RequestCut[];
+const REQUEST_CUTS = ['restart', 'user'] as const satisfies readonly RequestCut[];
 
 const RENEWAL_REASONS = [
   'forget',
@@ -46,7 +46,6 @@ const TURN_OUTCOMES = [
   'finished',
   'interrupted',
   'failed',
-  'limit',
 ] as const satisfies readonly TurnOutcome[];
 
 export const TOOL_USE_OUTCOMES = [
@@ -94,7 +93,6 @@ const zone = z.string();
 const turn = z.object({ turnID: z.string() });
 const zonedTurn = z.object({ turnID: z.string(), zone });
 const queuedWake = z.object({ key: z.string() });
-const cursor = z.object({ messageID: z.string() });
 
 const context = z.object({
   sourceRefs: z.array(subjectRef).exactOptional(),
@@ -128,7 +126,7 @@ const selection = z.object({
   recentFromSeq: z.number().nullable(),
   pictures: z.array(z.string()),
   liveResults: z.array(z.string()).exactOptional(),
-  files: FILE_SELECTION_SCHEMA.nullable().exactOptional(),
+  files: FILE_SELECTION_SCHEMA.nullable(),
   version: z.string(),
 });
 
@@ -245,7 +243,6 @@ export function parseLoopClear(event: LoopEvent): LoopClear {
     .returnType<LoopClear>()
     .with(LOOP_KINDS.input, (kind) => parseInput(kind, event))
     .with(LOOP_KINDS.wake, (kind) => ({ kind: 'wake', ...parseStored(kind, queuedWake, clear) }))
-    .with(LOOP_KINDS.cursor, (kind) => ({ kind: 'cursor', ...parseStored(kind, cursor, clear) }))
     .with(LOOP_KINDS.context, (kind) => ({ kind: 'context', ...parseStored(kind, context, clear) }))
     .with(LOOP_KINDS.opened, (kind) => ({ kind: 'opened', ...parseStored(kind, opened, clear) }))
     .with(LOOP_KINDS.headsUp, (kind) => ({

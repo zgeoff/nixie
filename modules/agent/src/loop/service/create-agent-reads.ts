@@ -11,7 +11,7 @@ import type { LoopScope } from '../types.ts';
 export interface AgentReads {
   readonly requestInspector: RequestInspector;
 
-  // What a model did on any thread, a task's too, past its summaries and fresh starts.
+  // What a model did on any thread, past its summaries and fresh starts.
   readonly readToolUses: (wired: WiredRead, query: ToolUseQuery) => Promise<ThreadToolUses>;
 
   // The transcript of the thread that asked for the action, or null for an action that no model's

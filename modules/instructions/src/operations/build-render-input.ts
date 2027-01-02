@@ -5,6 +5,6 @@ import type { InstructionsParts } from './types.ts';
 export function buildRenderInput(parts: InstructionsParts) {
   return renderInputSchema.extend({
     agentID: parts.agentIDField.describe('The agent ID from agents_list, such as agt_7f2.'),
-    threadID: markPromptID(renderThreadIDSchema, parts.threads?.subjects.thread).exactOptional(),
+    threadID: markPromptID(renderThreadIDSchema, parts.threads.subjects.thread).exactOptional(),
   });
 }

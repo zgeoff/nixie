@@ -45,8 +45,7 @@ export async function readAskerDraft(
     threadID: asker.thread_id,
     grant: {
       kind: pickColumnKind(asker),
-      operations: null,
-      ceiling: null,
+      ceilingKind: null,
       onlyUses: asked.action.onlyUses,
     },
     cause: toLastingCause(asked.action.cause, asker),

@@ -267,7 +267,7 @@
                         },
                         "outcome": {
                           "type": "string",
-                          "enum": ["finished", "interrupted", "failed", "limit"]
+                          "enum": ["finished", "interrupted", "failed"]
                         }
                       },
                       "required": ["kind", "threadID", "turnID", "outcome"],

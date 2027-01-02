@@ -11,8 +11,7 @@ import type { ToolUseOutcome } from '../types.ts';
 
 export type RequestPurpose = 'turn' | 'compaction';
 
-// Older transcripts also record requests interrupted when the user forgot a source.
-export type RequestCut = 'restart' | 'forget' | 'user';
+export type RequestCut = 'restart' | 'user';
 
 // Why a transcript opened.
 export type OpeningReason = NonNullable<ContextQuery['opening']>;
@@ -109,9 +108,8 @@ export interface RequestSelection {
 
   readonly liveResults?: readonly string[];
 
-  // What it showed of the files that its records name, or null when it read none. Left out of a request
-  // recorded before nixie kept this.
-  readonly files?: FileSelection | null;
+  // What it showed of the files that its records name, or null when it read none.
+  readonly files: FileSelection | null;
 
   // The version of nixie that built it.
   readonly version: string;
@@ -167,15 +165,13 @@ export type LoopRecord = RecordBase &
         readonly sinceTurnMs?: number;
         readonly sinceOwnerMs?: number;
 
-        // What the turn acts for, such as a task's run.
-
         // The items the message showed the model, left out when it showed none.
         readonly shownItems?: readonly string[];
 
         // When it was due to wake the thread, left out for the user's own and for one that wakes nothing.
         readonly wokeAtMs?: number;
 
-        // The last message that its request takes, as nothing joins a task's brief.
+        // The last message that its request takes, as nothing joins a brief.
         readonly endsBatch?: true;
       } & ShownTime &
         KeptFiles)
@@ -188,7 +184,6 @@ export type LoopRecord = RecordBase &
         readonly key: string;
       }
     | { readonly kind: 'wake'; readonly key: string }
-    | { readonly kind: 'cursor'; readonly messageID: string }
     | ({
         readonly kind: 'context';
         readonly sourceRefs?: readonly SubjectRef[];
@@ -337,8 +332,7 @@ export type LoopRecord = RecordBase &
         readonly turnID: string;
         readonly version: string;
 
-        // Null for a thread that names no persona, and on a record from before the persona had a
-        // fingerprint of its own.
+        // Null for a thread that names no persona, and on a record that holds no fingerprint of it.
         readonly personaFingerprint: string | null;
 
         // When the newest outage told of ended, or null before any was.

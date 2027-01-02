@@ -7,7 +7,7 @@ import { appendLoopEvent } from './append-loop-event.ts';
 import { pickOpenRequest } from './pick-open-request.ts';
 import { collectOpenTurn } from './pick-step.ts';
 
-type StoppedRequest = Omit<PricedRequest, 'feature' | 'threadID' | 'run'>;
+type StoppedRequest = Omit<PricedRequest, 'feature' | 'threadID'>;
 
 // Ends the request that was out as its thread ended, because no later step does. Its usage comes too
 // late to count. Returns null when none was out.

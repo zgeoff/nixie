@@ -54,7 +54,7 @@ declare module '@heynixie/contract' {
         // field: time
         readonly startedAtMs: number;
         readonly endedAtMs: number | null;
-        readonly outcome: 'finished' | 'interrupted' | 'failed' | 'limit' | null;
+        readonly outcome: 'finished' | 'interrupted' | 'failed' | null;
         readonly replyID: string | null;
         readonly lastRequestID?: string;
         readonly tools: readonly {
@@ -1774,7 +1774,6 @@ declare module '@heynixie/contract' {
               readonly kind: 'sender';
               readonly sender: string;
               readonly threadID?: string;
-              readonly isAbout?: true;
             };
             readonly state: 'present';
             readonly text: string;
@@ -1794,7 +1793,6 @@ declare module '@heynixie/contract' {
                   readonly kind: 'sender';
                   readonly sender: string;
                   readonly threadID?: string;
-                  readonly isAbout?: true;
                 };
             readonly state: 'fresh-start';
           }
@@ -1812,7 +1810,6 @@ declare module '@heynixie/contract' {
                   readonly kind: 'sender';
                   readonly sender: string;
                   readonly threadID?: string;
-                  readonly isAbout?: true;
                 };
             readonly state: 'forgotten';
           }
@@ -1830,7 +1827,6 @@ declare module '@heynixie/contract' {
                   readonly kind: 'sender';
                   readonly sender: string;
                   readonly threadID?: string;
-                  readonly isAbout?: true;
                 };
             readonly state: 'damaged';
             readonly detail: string;
@@ -2947,7 +2943,7 @@ declare module '@heynixie/contract' {
           readonly isUsed: boolean;
           readonly safety: 'built-in' | 'replaced' | 'left-out' | null;
         }[];
-        readonly selection?: {
+        readonly selection: {
           readonly defaultAgentID: string | null;
           readonly agents: readonly {
             readonly agentID: string;

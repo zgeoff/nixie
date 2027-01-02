@@ -1,8 +1,7 @@
 import type { ActionOrigin, ReadTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { THREADS_SERVICE } from '../constants.ts';
-import { collectWithheld } from '../runs/collect-withheld.ts';
-import { pickAllowed, pickColumnKind } from '../runs/pick-allowed.ts';
+import { pickColumnKind } from '../runs/pick-allowed.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadRow } from '../state/read-thread-row.ts';
 import { SUBJECT_LIST } from '../state/thread-schemas.ts';
@@ -36,7 +35,7 @@ export type ThreadDraft =
     }
   | { readonly kind: 'refused'; readonly path: 'threadID' | 'agentID'; readonly reason: string };
 
-type DraftDeps = Pick<TriggerDeps, 'getKnown' | 'operationsFor' | 'waits' | 'targets'>;
+type DraftDeps = Pick<TriggerDeps, 'getKnown' | 'waits' | 'targets'>;
 
 // The key is a digest of the thread, agent, news and note, so asking again finds the same trigger.
 // One thread's or agent's trigger counts its limits too, so other limits change no other trigger.
@@ -113,12 +112,6 @@ function readSharedDraft(
 
   invariant(deps.targets !== undefined, 'only a distribution with shared threads names one');
 
-  const column = caller === null ? null : deps.operationsFor(pickColumnKind(caller));
-
-  const callerAllowed =
-    caller === null ? null : pickAllowed(caller, deps.operationsFor, () => false);
-
-  const allowed = callerAllowed?.operations ?? null;
   const thread = { type: deps.targets.threadSubjectType, id: threadID };
 
   return {
@@ -137,12 +130,11 @@ function readSharedDraft(
       when: wait.when,
       grant: {
         kind: caller === null ? '' : pickColumnKind(caller),
-        operations: allowed === null || allowed.length === column?.length ? null : allowed,
-        ceiling: null,
+        ceilingKind: null,
         onlyUses: [],
       },
       ...(caller === null ? { isHeldToColumn: false as const } : {}),
-      recentOnlyUses: [...action.onlyUses, ...(callerAllowed?.onlyUses ?? [])],
+      recentOnlyUses: action.onlyUses,
       cause: [thread],
       subjects: [thread],
       windowMs: wait.windowMs ?? pickDefaultWindow(deps, wait, tx.nowMs),
@@ -188,20 +180,12 @@ async function readSingleDraft(
     };
   }
 
-  const column = deps.operationsFor(pickColumnKind(woken));
-  const allowed = pickAllowed(woken, deps.operationsFor, () => false);
   const isOwn = caller?.thread_id === woken.thread_id;
 
   const grant: WaitGrant = {
     kind: pickColumnKind(woken),
-
-    // null while nothing narrows the thread, so a row that the table gains later counts.
-    operations: allowed.operations.length === column.length ? null : allowed.operations,
-    ceiling:
-      caller === null || isOwn
-        ? null
-        : { kind: pickColumnKind(caller), withheld: collectWithheld(caller, deps.operationsFor) },
-    onlyUses: isOwn ? action.onlyUses : [...action.onlyUses, ...allowed.onlyUses],
+    ceilingKind: caller === null || isOwn ? null : pickColumnKind(caller),
+    onlyUses: action.onlyUses,
   };
 
   const place =
@@ -240,14 +224,12 @@ async function readSingleDraft(
   };
 }
 
-// In one order, so the same limits always give the same key.
+// In one order, so the same limits always give the same key. The keys of stored triggers were made
+// with the constants operations and withheld, so without them setting one again would make a second.
 function toPlainLimits(grant: WaitGrant) {
-  const ceiling = grant.ceiling;
-
   return {
-    operations: grant.operations === null ? null : grant.operations.toSorted(),
-    ceiling:
-      ceiling === null ? null : { kind: ceiling.kind, withheld: ceiling.withheld.toSorted() },
+    operations: null,
+    ceiling: grant.ceilingKind === null ? null : { kind: grant.ceilingKind, withheld: [] },
     onlyUses: grant.onlyUses
       .map((limit) => formatSortedJSON([limit.type, limit.in.toSorted()]))
       .toSorted(),

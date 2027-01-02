@@ -39,7 +39,7 @@ export interface ThreadMessage {
   // The short ID the model reads and passes for the message, never its UUID.
   readonly shortID?: string;
 
-  // The type of a delivered message, such as trigger or task-messages. The loop shows a message
+  // The type of a delivered message, such as trigger or events. The loop shows a message
   // without one as type message.
   readonly messageType?: string;
 
@@ -81,12 +81,11 @@ export interface ThreadMessage {
   readonly shownItems?: readonly string[];
 }
 
-// Turn history keeps the outcome an earlier release recorded when a run reached its limit.
-export type TurnOutcome = 'finished' | 'interrupted' | 'failed' | 'limit';
+export type TurnOutcome = 'finished' | 'interrupted' | 'failed';
 
 export interface TurnEnded {
   readonly turnID: string;
-  readonly outcome: Exclude<TurnOutcome, 'limit'>;
+  readonly outcome: TurnOutcome;
 
   // Why the turn failed, in the loop's own sentence, for a thread that tells its own reader. It says how
   // to retry only where writing again would.
@@ -480,7 +479,7 @@ export interface ModelRequest {
   readonly maxTokens?: number;
 }
 
-// What the user chose for a role or a task: a model at one of the connected providers. A turn keeps
+// What the user chose for a role or an agent: a model at one of the connected providers. A turn keeps
 // the choice it began with.
 export interface ModelChoice {
   // Only a managed account has a connection. A running turn also pins the permission.

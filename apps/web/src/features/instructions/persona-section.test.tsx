@@ -3,6 +3,7 @@ import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderLivePages } from '../../system/test-utils/render-live-pages.tsx';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { pickField } from '../../system/utils/pick-field.ts';
 import { instructionsModule } from './instructions-module.tsx';
 import { PersonaSection } from './persona-section.tsx';
 
@@ -134,14 +135,22 @@ test('it shows why nixie refused a save, and drops your draft when you cancel', 
 test('it closes untouched words from history when the history read after a forget fails', async () => {
   const stub = buildStubNixie({
     'kernel.actors': [],
-    'instructions.list': { prompts: [] },
-    'instructions.read': { prompt: 'persona', version: 2, text: 'You are Wren.' },
-    'instructions.versions': {
-      versions: [
-        { version: 1, atMs: 100, actorID: 'actor-helper', reason: null, isForgotten: false },
-      ],
+    'instructions.list': {
+      prompts: [],
+      selection: {
+        defaultAgentID: 'bee',
+        agents: [{ agentID: 'bee', name: 'Bee', threads: [] }],
+      },
     },
+    'instructions.read': { prompt: 'persona', version: 2, text: 'You are Wren.' },
   });
+
+  stub.updateValueByInput('instructions.versions', (input) => ({
+    versions:
+      pickField(input, 'prompt') === 'persona'
+        ? [{ version: 1, atMs: 100, actorID: 'actor-helper', reason: null, isForgotten: false }]
+        : [],
+  }));
 
   const user = userEvent.setup();
   const rendered = renderLivePages({ stub, module: instructionsModule, path: '/instructions' });
@@ -162,7 +171,7 @@ test('it closes untouched words from history when the history read after a forge
   });
 
   await rendered.readAgainAfterErase('instructions.versions');
-  await rendered.findByText(/^The history did not load/u);
+  await rendered.findAllByText(/^The history did not load/u);
 
   expect(rendered.queryByRole('textbox', { name: 'New text of Persona' })).toBeNull();
 });
@@ -170,7 +179,13 @@ test('it closes untouched words from history when the history read after a forge
 test('it closes the editor when the persona is forgotten elsewhere and you changed nothing', async () => {
   const stub = buildStubNixie({
     'kernel.actors': [],
-    'instructions.list': { prompts: [] },
+    'instructions.list': {
+      prompts: [],
+      selection: {
+        defaultAgentID: 'bee',
+        agents: [{ agentID: 'bee', name: 'Bee', threads: [] }],
+      },
+    },
     'instructions.read': { prompt: 'persona', version: 3, text: 'You are Wren.' },
     'instructions.versions': { versions: [] },
   });
@@ -182,7 +197,11 @@ test('it closes the editor when the persona is forgotten elsewhere and you chang
 
   await user.click(edit);
 
-  stub.updateValue('instructions.read', { prompt: 'persona', version: null, text: '' });
+  stub.updateValueByInput('instructions.read', (input) =>
+    pickField(input, 'prompt') === 'persona'
+      ? { prompt: 'persona', version: null, text: '' }
+      : { prompt: 'instructions', version: 1, text: 'Name each bird.' },
+  );
 
   await rendered.readAgainAfterErase('instructions.read');
   await rendered.findByText('Empty.');
@@ -193,7 +212,13 @@ test('it closes the editor when the persona is forgotten elsewhere and you chang
 test('it closes an unchanged editor when the persona is forgotten and written again elsewhere', async () => {
   const stub = buildStubNixie({
     'kernel.actors': [],
-    'instructions.list': { prompts: [] },
+    'instructions.list': {
+      prompts: [],
+      selection: {
+        defaultAgentID: 'bee',
+        agents: [{ agentID: 'bee', name: 'Bee', threads: [] }],
+      },
+    },
     'instructions.read': { prompt: 'persona', version: 1, text: 'You are Wren.' },
     'instructions.versions': { versions: [] },
   });
@@ -205,7 +230,11 @@ test('it closes an unchanged editor when the persona is forgotten and written ag
 
   await user.click(edit);
 
-  stub.updateValue('instructions.read', { prompt: 'persona', version: 1, text: 'You are Robin.' });
+  stub.updateValueByInput('instructions.read', (input) =>
+    pickField(input, 'prompt') === 'persona'
+      ? { prompt: 'persona', version: 1, text: 'You are Robin.' }
+      : { prompt: 'instructions', version: 1, text: 'Name each bird.' },
+  );
 
   await rendered.readAgainAfterErase('instructions.read');
   await rendered.findByText('You are Robin.');
@@ -216,7 +245,13 @@ test('it closes an unchanged editor when the persona is forgotten and written ag
 test('it keeps what you typed when the persona is forgotten elsewhere', async () => {
   const stub = buildStubNixie({
     'kernel.actors': [],
-    'instructions.list': { prompts: [] },
+    'instructions.list': {
+      prompts: [],
+      selection: {
+        defaultAgentID: 'bee',
+        agents: [{ agentID: 'bee', name: 'Bee', threads: [] }],
+      },
+    },
     'instructions.read': { prompt: 'persona', version: 3, text: 'You are Wren.' },
     'instructions.versions': { versions: [] },
   });
@@ -229,7 +264,11 @@ test('it keeps what you typed when the persona is forgotten elsewhere', async ()
   await user.click(edit);
   await user.type(rendered.getByRole('textbox'), ' Hum.');
 
-  stub.updateValue('instructions.read', { prompt: 'persona', version: null, text: '' });
+  stub.updateValueByInput('instructions.read', (input) =>
+    pickField(input, 'prompt') === 'persona'
+      ? { prompt: 'persona', version: null, text: '' }
+      : { prompt: 'instructions', version: 1, text: 'Name each bird.' },
+  );
 
   await rendered.readAgainAfterErase('instructions.read');
   await rendered.findByText('Empty.');

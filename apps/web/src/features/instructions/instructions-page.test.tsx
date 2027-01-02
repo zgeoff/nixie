@@ -12,9 +12,13 @@ test('it shows the persona first, then each prompt in the order nixie lists them
     'instructions.read': { prompt: 'persona', version: null, text: '' },
     'instructions.list': {
       prompts: [
-        { prompt: 'session', version: null, isHere: true, isUsed: true, safety: 'built-in' },
+        { prompt: 'shared', version: null, isHere: true, isUsed: true, safety: 'built-in' },
         { prompt: 'compaction', version: null, isHere: true, isUsed: true, safety: 'built-in' },
       ],
+      selection: {
+        defaultAgentID: 'bee',
+        agents: [{ agentID: 'bee', name: 'Bee', threads: [] }],
+      },
     },
   });
 
@@ -24,7 +28,7 @@ test('it shows the persona first, then each prompt in the order nixie lists them
 
   expect(
     rendered.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent),
-  ).toStrictEqual(['Persona', 'The conversation', 'Summaries']);
+  ).toStrictEqual(['Persona', 'Agent instructions', 'Shared guidance', 'Summaries']);
 });
 
 test('it reads the prompts again when you press Load them again', async () => {
@@ -41,6 +45,7 @@ test('it reads the prompts again when you press Load them again', async () => {
 
   stub.updateValue('instructions.list', {
     prompts: [{ prompt: 'call', version: null, isHere: true, isUsed: true, safety: 'built-in' }],
+    selection: { defaultAgentID: null, agents: [] },
   });
 
   await user.click(again);

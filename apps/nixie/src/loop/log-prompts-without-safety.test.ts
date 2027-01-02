@@ -9,13 +9,13 @@ test('it writes one warning that names each prompt and what became of its safety
       lines.push(line);
     },
     [
-      { prompt: 'session', safety: 'replaced' },
+      { prompt: 'shared', safety: 'replaced' },
       { prompt: 'compaction', safety: 'left-out' },
     ],
   );
 
   expect(lines).toStrictEqual([
-    ['prompts.safety_missing', { prompts: 'session replaced, compaction left-out' }, 'warn'],
+    ['prompts.safety_missing', { prompts: 'shared replaced, compaction left-out' }, 'warn'],
   ]);
 });
 

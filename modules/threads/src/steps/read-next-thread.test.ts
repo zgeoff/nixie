@@ -267,20 +267,20 @@ test.each(['kernel.pause', 'kernel.resume'])(
   },
 );
 
-test("it starts no step of a task's thread while nixie is paused, and steps the conversation's", async () => {
+test("it starts no step of a desk's thread while nixie is paused, and steps the conversation's", async () => {
   const ctx = await setupTest();
 
-  await ctx.openDesk('task');
+  await ctx.openDesk('plot');
   await ctx.openBench('chat');
   await ctx.pause();
-  await ctx.tell('task', 'plant peas');
+  await ctx.tell('plot', 'plant peas');
   await ctx.tell('chat', 'hello');
   await ctx.waitForQuiet();
   await ctx.waitForQuiet();
 
-  const task = await ctx.readTranscript('task');
+  const plot = await ctx.readTranscript('plot');
 
-  expect({ task, stepped: ctx.benchStepped }).toStrictEqual({ task: [], stepped: ['chat'] });
+  expect({ plot, stepped: ctx.benchStepped }).toStrictEqual({ plot: [], stepped: ['chat'] });
 });
 
 test('it goes on with a step under way of a runner that steps through a pause, and lets it hear what comes', async () => {

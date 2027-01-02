@@ -26,7 +26,7 @@ export interface AddedPrompt {
 export interface InstructionsOptions {
   // Whether an actor is the user, who needs no reason for an edit.
   readonly isOwner: (actor: PromptActor) => boolean;
-  readonly threads?: ThreadPromptPorts;
+  readonly threads: ThreadPromptPorts;
 
   // Gets each prompt whose safety part is replaced or left out, after an edit that leaves one so.
   readonly onSafetyMissing?: (prompts: readonly PromptWithoutSafety[]) => void;
@@ -37,12 +37,7 @@ export interface InstructionsOptions {
 
   // Where the model puts things, each a part by its name, in the prompt's order. Pass every one at
   // each start, whatever the model reaches, because an override that names a missing one isn't used.
-  // None can take the name of one of the prompt's own parts.
-  readonly placements?: Readonly<Record<string, FeaturePart>>;
   readonly threadPlacements?: Readonly<Record<string, FeaturePart>>;
-
-  // The rule for messages that a feature delivers, which ends the safety part.
-  readonly safetyDelivered?: Pick<FeaturePart, 'text'>;
 
   // The prompts of other packages, by name.
   readonly prompts?: Readonly<Record<string, AddedPrompt>>;
@@ -62,11 +57,8 @@ interface PromptOwner {
   readonly name: string;
 }
 
-export type PromptID = 'shared' | 'session';
-
 export interface PromptRegistry {
   readonly shared: PromptShape;
-  readonly session?: PromptShape;
   readonly added: Readonly<Record<string, PromptShape>>;
 }
 

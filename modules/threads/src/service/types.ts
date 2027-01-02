@@ -102,8 +102,8 @@ export interface ThreadsService<Ops extends ThreadsOperations = ThreadsOperation
   // The inbox's waits that stopTriggersForInbox would end now.
   readonly readInboxTriggers: WiredReadPort<[inboxID: string], readonly StoppedTrigger[]>;
 
-  // What the thread may wait for now: the triggers of its kind's column that its run and its
-  // starter were given, and that an installed feature offers. None for a thread nixie doesn't know.
+  // What the thread may wait for now: the triggers of its kind's column that an installed feature
+  // offers. None for a thread nixie doesn't know.
   readonly readTriggers: (wired: WiredRead, threadID: string) => Promise<readonly TriggerListing[]>;
 
   // One page of any thread's record, as the user's own view shows it, for the distribution to hand to

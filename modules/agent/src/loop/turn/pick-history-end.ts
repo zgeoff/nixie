@@ -1,6 +1,6 @@
 import type { LoopRecord } from '../state/types.ts';
 import { collectOpenTurnStart } from './collect-open-turn-start.ts';
-import { findCursor } from './find-cursor.ts';
+import { findLastReadMessageID } from './find-last-read-message-id.ts';
 import type { HistoryEnd } from './pick-recent-messages.ts';
 
 // Where a renewal's messages end. The open turn's kept messages follow the renewal, so the history
@@ -12,7 +12,7 @@ export function pickHistoryEnd(records: readonly LoopRecord[]): HistoryEnd | nul
     return { messageID: kept.messageID, isIncluded: false };
   }
 
-  const cursor = findCursor(records);
+  const messageID = findLastReadMessageID(records);
 
-  return cursor === null ? null : { messageID: cursor, isIncluded: true };
+  return messageID === null ? null : { messageID, isIncluded: true };
 }

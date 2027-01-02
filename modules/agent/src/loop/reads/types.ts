@@ -56,7 +56,7 @@ export interface TurnView {
 
   // null while the turn is open, as are outcome and replyID.
   readonly endedAtMs: number | null;
-  readonly outcome: 'finished' | 'interrupted' | 'failed' | 'limit' | null;
+  readonly outcome: 'finished' | 'interrupted' | 'failed' | null;
 
   // The message that ended the turn, or null when it said nothing.
   readonly replyID: string | null;

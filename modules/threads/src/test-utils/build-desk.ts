@@ -50,7 +50,7 @@ export interface DeskOptions {
   // Runs at each named moment of a step, so a test can crash nixie there.
   readonly at?: (moment: string) => Promise<void>;
 
-  // What the desk does in the transaction that ends a turn, as tasks report and finish there.
+  // What the desk does in the transaction that ends a turn.
   readonly turnEnded?: (tx: WriteTx<DeskScope>, end: DeskTurnEnd) => Promise<void>;
 
   // Gets each message the desk takes, as it takes it.

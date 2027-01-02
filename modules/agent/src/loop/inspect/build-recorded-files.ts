@@ -1,5 +1,5 @@
-import type { FileFact, RequestFiles } from '../render/types.ts';
-import type { KeptFile, LoopRecord, RequestSelection } from '../state/types.ts';
+import type { RequestFiles } from '../render/types.ts';
+import type { LoopRecord, RequestSelection } from '../state/types.ts';
 import type { PictureNotice, PicturePlan } from '../turn/pick-picture-plan.ts';
 
 export interface RecordedFiles {
@@ -9,7 +9,6 @@ export interface RecordedFiles {
 }
 
 const UNKNOWN_FILE_NAME = '[file name not recorded]';
-const UNKNOWN_SHORT_ID = '[not recorded]';
 
 // What the request showed of the files that its records name, as its start recorded it. No record holds
 // a file's name, so a stand-in shows where one stood. The files as they are now could tell another
@@ -17,28 +16,11 @@ const UNKNOWN_SHORT_ID = '[not recorded]';
 export function buildRecordedFiles(
   selection: RequestSelection,
   records: readonly LoopRecord[],
-  named: readonly KeptFile[],
 ): RecordedFiles {
   const recorded = selection.files;
 
   if (recorded === null) {
     return {};
-  }
-
-  if (recorded === undefined) {
-    if (named.length === 0) {
-      return {};
-    }
-
-    const unknown: FileFact = { shortID: UNKNOWN_SHORT_ID, name: UNKNOWN_FILE_NAME, gone: null };
-
-    return {
-      files: {
-        facts: new Map(named.map((file) => [file.fileID, unknown])),
-        pictures: new Map(),
-        seesPictures: true,
-      },
-    };
   }
 
   return {

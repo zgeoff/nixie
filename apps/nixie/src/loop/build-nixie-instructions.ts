@@ -5,7 +5,7 @@ import type { InstructionsOptions, ThreadPromptPorts } from '@heynixie/instructi
 import type { Log } from '@heynixie/kernel';
 import { logPromptsWithoutSafety } from './log-prompts-without-safety.ts';
 import { logUnusedPrompts } from './log-unused-prompts.ts';
-import { SESSION_PARTS } from './session-parts.ts';
+import { THREAD_PLACEMENTS } from './thread-placements.ts';
 
 export function buildNixieInstructions(
   isOwner: NonNullable<InstructionsOptions['isOwner']>,
@@ -13,9 +13,9 @@ export function buildNixieInstructions(
   log: Log,
 ) {
   return instructions({
-    ...SESSION_PARTS,
     isOwner,
     threads,
+    threadPlacements: THREAD_PLACEMENTS,
     onSafetyMissing: (missing) => {
       logPromptsWithoutSafety(log, missing);
     },
