@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { field } from '@heynixie/kernel';
 import type { SubjectID } from '@heynixie/kernel';
 import { readRecalled } from '@heynixie/memory/test-utils';
@@ -9,6 +8,7 @@ import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-
 import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { postTestMessage } from '../test-utils/post-test-message.ts';
+import { readTestThread } from '../test-utils/read-test-thread.ts';
 
 // A note that links to a message you sent in the conversation.
 async function setupTest() {
@@ -24,14 +24,18 @@ async function setupTest() {
     expect(testHost.scripted.requests).toHaveLength(1);
   });
 
+  const desk = await readTestThread(nixie.you);
+
+  invariant(desk !== null, 'your post opened a thread');
+
   const buildReader = (threadID: string) =>
     nixie.host.capability(
       getTestAgent(nixie),
       ['notebook.write', 'notebook.link', 'notebook.read', 'memory.recall'],
-      { cause: [{ type: 'threads.thread', id: threadID }] },
+      { cause: threadID === 'desk' ? desk.cause : [{ type: 'threads.thread', id: threadID }] },
     );
 
-  const assistant = buildReader(CONVERSATION_THREAD_ID);
+  const assistant = buildReader('desk');
 
   const note = await assistant.act('notebook.write', { title: 'Hives', body: 'By the lane.' });
 
@@ -41,7 +45,7 @@ async function setupTest() {
 
   const linked = await assistant.act('notebook.link', {
     fromNoteID: noteID,
-    to: { type: 'threads.message', id: posted.value.messageID },
+    to: { type: 'conversation.message', id: posted.value.messageID },
     type: 'cites',
   });
 
@@ -103,7 +107,7 @@ async function setupTest() {
         gist: 'greenhouse vent hours',
         topic: 'Garden',
         subject: 'owner',
-        sourceIDs: [{ type: 'threads.message', id: posted.value.messageID }],
+        sourceIDs: [{ type: 'conversation.message', id: posted.value.messageID }],
       });
 
       invariant(saved.kind === 'done', `the save ended ${saved.kind}`);
@@ -231,6 +235,8 @@ test('it shows you, and an agent that got a message, its words by the ID that th
 
   invariant(guestInboxID !== undefined, 'the second agent takes part in the thread');
 
+  const other = await testHost.openThread('Another matter.');
+
   const readWords = async (causeID: string | null) => {
     const reader =
       causeID === null
@@ -257,7 +263,7 @@ test('it shows you, and an agent that got a message, its words by the ID that th
     you: await readWords(null),
     inside: await readWords(inboxID),
     joinedLater: await readWords(guestInboxID),
-    outside: await readWords(CONVERSATION_THREAD_ID),
+    outside: await readWords(other.inboxID),
   }).toStrictEqual({
     linked: 'done',
     you: {
@@ -281,7 +287,7 @@ test('it shows you, and an agent that got a message, its words by the ID that th
 
 test.each([
   ['you', null, 'you'],
-  ['the conversation', CONVERSATION_THREAD_ID, 'your human'],
+  ['the conversation', 'desk', 'your human'],
 ] as const)('it shows %s who wrote a message, when, and its words', async (_, threadID, writer) => {
   const ctx = await setupTest();
   const titles = await ctx.readTitles(threadID);
@@ -315,7 +321,7 @@ test('it gives another thread no words of a message in the conversation', async 
 
 test.each([
   ['names the tool of a tool use to you', null, 'a notebook_list result'],
-  ['names the tool to the conversation', CONVERSATION_THREAD_ID, 'a notebook_list result'],
+  ['names the tool to the conversation', 'desk', 'a notebook_list result'],
   ['gives another thread no words of a tool use in the conversation', 'pruning', null],
 ] as const)('it %s', async (_, threadID, title) => {
   const ctx = await setupTest();
@@ -329,7 +335,7 @@ test.each([
 
 test.each([
   ['you', null],
-  ['the conversation', CONVERSATION_THREAD_ID],
+  ['the conversation', 'desk'],
   ['another thread', 'pruning'],
 ] as const)('it shows %s the gist of a memory that a note links to', async (_, threadID) => {
   const ctx = await setupTest();
