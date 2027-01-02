@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../../styled-system/css';
+import type { HeldThread } from './collect-thread-holds.ts';
 import { useHoldState } from './use-hold-state.ts';
 
 const line = css({
@@ -13,16 +14,14 @@ const line = css({
   width: 'full',
 });
 
-export interface HeldLineProps {
-  readonly threadID: string;
-
+export interface HeldLineProps extends HeldThread {
   // a turn runs or waits for its model
   readonly hasTurn: boolean;
 }
 
 // The button that lets a held conversation go on stands in the options, so this says where to look.
 export function HeldLine(props: HeldLineProps): ReactNode {
-  const state = useHoldState(props.threadID);
+  const state = useHoldState(props);
 
   const text = match(state)
     .with(null, 'none', 'paused-by-nixie', () => null)

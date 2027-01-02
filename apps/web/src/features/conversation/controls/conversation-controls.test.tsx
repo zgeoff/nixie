@@ -218,6 +218,26 @@ test('it offers Pause and Stop while nothing holds the conversation', async () =
   ]);
 });
 
+test('it shows an agent that was paused alone, and its Resume lets the agent go on', async () => {
+  const ctx = setupTest();
+
+  ctx.updateHolds([{ subject: ctx.inbox, reason: 'kernel.paused', sinceMs: 1000 }]);
+
+  const rendered = ctx.render();
+
+  const resume = await rendered.findByRole('button', { name: 'Resume' });
+
+  ctx.updateHolds([]);
+
+  await ctx.user.click(resume);
+  await rendered.findByRole('button', { name: 'Pause' });
+
+  expect(ctx.readPresses()).toStrictEqual([
+    { operation: 'kernel.resume', input: { only: ctx.thread } },
+    { operation: 'kernel.resume', input: { only: ctx.inbox } },
+  ]);
+});
+
 test('it says Paused and offers Resume once a stop holds the conversation', async () => {
   const ctx = setupTest();
   const rendered = ctx.render();

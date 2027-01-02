@@ -40,7 +40,7 @@ test.each([
       },
     });
 
-    const rendered = render(<HeldLine hasTurn={hasTurn} threadID="conversation" />, {
+    const rendered = render(<HeldLine hasTurn={hasTurn} inboxIDs={[]} threadID="conversation" />, {
       nixie: stub.nixie,
     });
 

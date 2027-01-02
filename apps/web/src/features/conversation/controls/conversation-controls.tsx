@@ -14,23 +14,19 @@ import { usePress } from '../../../system/act/use-press.ts';
 import { Pressable } from '../../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
-import type { InboxID } from '../../../system/types.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
 import { PUBLIC_THREAD_TYPE } from '../constants.ts';
 import { useConversationCatchingUp } from '../use-conversation-catching-up.ts';
 import { collectOfferedControls } from './collect-offered-controls.ts';
+import { collectThreadHolds } from './collect-thread-holds.ts';
+import type { HeldThread } from './collect-thread-holds.ts';
 import { PendingConversationWork } from './pending-conversation-work.tsx';
 import type { ConversationControl, HoldState } from './types.ts';
 import { useHoldState } from './use-hold-state.ts';
 
-export interface ConversationControlsProps {
-  readonly threadID: string;
-
+export interface ConversationControlsProps extends HeldThread {
   // a turn is open, which a pause waits for
   readonly hasTurn: boolean;
-
-  // the inbox of each agent of the thread, those that left included
-  readonly inboxIDs: readonly InboxID[];
 }
 
 const row = css({
@@ -59,7 +55,7 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
   const holds = useQuery(buildOperationQuery(nixie, 'kernel.status', {})).data?.holds;
-  const state = useHoldState(props.threadID);
+  const state = useHoldState(props);
 
   // Each agent's inbox names the thread as its cause, so one hold pauses them all.
   const subject = { type: PUBLIC_THREAD_TYPE, id: props.threadID };
@@ -74,7 +70,14 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
   };
 
   const runResume = async (): Promise<void> => {
-    await runOperation(resume, { only: subject });
+    // An agent that was paused alone goes on too.
+    const agents = collectThreadHolds(holds ?? [], props)
+      .map((hold) => hold.subject)
+      .filter((held) => held.type !== PUBLIC_THREAD_TYPE);
+
+    for (const only of [subject, ...agents]) {
+      await runOperation(resume, { only });
+    }
   };
 
   const sent = useMutation({

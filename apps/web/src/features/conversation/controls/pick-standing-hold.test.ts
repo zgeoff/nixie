@@ -15,7 +15,7 @@ test('it picks the hold of the thread before a pause of all of nixie', () => {
         sinceMs: 1000,
       },
     ],
-    'orchard',
+    { threadID: 'orchard', inboxIDs: [] },
   );
 
   expect(hold).toStrictEqual({ on: 'thread', sinceMs: 1000 });
@@ -35,7 +35,7 @@ test('it picks a pause of all of nixie when the thread has no hold', () => {
         sinceMs: 2000,
       },
     ],
-    'orchard',
+    { threadID: 'orchard', inboxIDs: [] },
   );
 
   expect(hold).toStrictEqual({ on: 'nixie', sinceMs: 2000 });
@@ -49,7 +49,7 @@ test('it picks no hold for a restored store that is paused too', () => {
       { subject: everything, reason: 'kernel.paused', sinceMs: 1000 },
       { subject: everything, reason: 'kernel.restored', sinceMs: 2000 },
     ],
-    'orchard',
+    { threadID: 'orchard', inboxIDs: [] },
   );
 
   expect(hold).toBeNull();
@@ -64,7 +64,7 @@ test('it picks no hold for a restored store, which lets no thread through', () =
         sinceMs: 2000,
       },
     ],
-    'orchard',
+    { threadID: 'orchard', inboxIDs: [] },
   );
 
   expect(hold).toBeNull();
@@ -84,7 +84,7 @@ test('it picks the hold of the thread, and never that of another', () => {
     },
   ];
 
-  expect(pickStandingHold(holds, 'orchard')).toStrictEqual({
+  expect(pickStandingHold(holds, { threadID: 'orchard', inboxIDs: [] })).toStrictEqual({
     on: 'thread',
     sinceMs: 2000,
   });
