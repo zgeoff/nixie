@@ -73,7 +73,6 @@ export type {
   FeatureKit,
   FeatureNetwork,
   ForgetResult,
-  GrantOptions,
   HealthCheck,
   HealthPort,
   Host,

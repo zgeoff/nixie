@@ -230,11 +230,6 @@
 @heynixie/kernel FeatureNetwork.fetch
 @heynixie/kernel ForgetResult
 @heynixie/kernel ForgetResult.erasedEvents
-@heynixie/kernel GrantOptions
-@heynixie/kernel GrantOptions.onlyOperations
-@heynixie/kernel GrantOptions.onlyUses
-@heynixie/kernel GrantOptions.run
-@heynixie/kernel GrantOptions.work
 @heynixie/kernel HealthCheck
 @heynixie/kernel HealthCheck.check
 @heynixie/kernel HealthCheck.everyMs
@@ -347,6 +342,10 @@
 @heynixie/kernel KERNEL_TOOL_NAMES['kernel.withdraw']
 @heynixie/kernel KernelPorts
 @heynixie/kernel KernelPorts.capability
+@heynixie/kernel KernelPorts.capability.onlyOperations
+@heynixie/kernel KernelPorts.capability.onlyUses
+@heynixie/kernel KernelPorts.capability.run
+@heynixie/kernel KernelPorts.capability.work
 @heynixie/kernel KernelPorts.createActor
 @heynixie/kernel KernelPorts.readActionWork
 @heynixie/kernel KernelPorts.readAskedAction
