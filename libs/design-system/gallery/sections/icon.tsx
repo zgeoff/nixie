@@ -10,13 +10,18 @@ export default function IconSection(): ReactNode {
           'back',
           'call',
           'close',
+          'code',
+          'copy',
+          'down',
           'download',
           'menu',
           'mic',
           'pause',
           'pin',
           'search',
+          'stop',
           'tick',
+          'up',
         ] as const
       ).map((name) => (
         <Icon key={name} name={name} size="24" />

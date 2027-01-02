@@ -46,3 +46,26 @@ test('it gives the focus back to what opened it', () => {
 
   expect(page.getByRole('button', { name: 'Menu' })).toHaveFocus();
 });
+
+test('it opens on its close button and keeps its actions, facts and footer in view', () => {
+  const rendered = render(
+    <SidePanel
+      actions={<button type="button">Copy</button>}
+      closeLabel="Close bed details"
+      facts="Took 2 minutes"
+      footer="1 of 4"
+      heading="Beds"
+      onClose={() => {}}
+      placement={{ kind: 'beside', side: 'right' }}
+    >
+      Herb spiral
+    </SidePanel>,
+  );
+
+  const panel = rendered.getByRole('dialog', { name: 'Beds' });
+
+  expect(rendered.getByRole('button', { name: 'Close bed details' })).toHaveFocus();
+  expect(panel).toHaveAttribute('data-side', 'right');
+  expect(panel).toHaveTextContent('Took 2 minutes');
+  expect(panel).toHaveTextContent('1 of 4');
+});

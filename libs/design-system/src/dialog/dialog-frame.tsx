@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { useLayoutEffect, useRef } from 'react';
 import { cva } from '../styled-system/css';
 import { restoreFocus } from './restore-focus.ts';
@@ -14,6 +14,9 @@ interface DialogFrameProps {
   readonly closesOnOutsidePress: boolean;
   readonly onDismiss: (() => void) | null;
   readonly returnFocusTo: FocusTarget | undefined;
+
+  // for a caller that measures the dialog
+  readonly frameRef?: RefObject<HTMLDialogElement | null> | undefined;
   readonly children: ReactNode;
 }
 
@@ -47,6 +50,21 @@ const dialog = cva({
           maxHeight: 'calc(100dvh - anchor(bottom) - 16px)',
           top: 'min(calc(anchor(bottom) + 8px), 25dvh)',
         },
+      },
+      beside: {
+        insetBlock: { base: 'auto 0', md: '0' },
+        insetInline: '0',
+        margin: { base: '0 auto', md: 'auto' },
+        maxHeight: { base: '82dvh', md: 'calc(100dvh - 2rem)' },
+        maxWidth: 'full',
+        paddingBottom: 'slipY',
+        paddingInlineEnd: 'slipX',
+        width: { base: 'full', md: 'clamp(20rem, 30vw, 26rem)' },
+
+        // leaves what the dialog is about in the light
+        _backdrop: { clipPath: 'var(--dialog-cutout, none)' },
+        '&[data-side=left]': { marginLeft: '16px' },
+        '&[data-side=right]': { marginRight: '16px' },
       },
       centre: {
         margin: 'auto',
@@ -124,7 +142,8 @@ const card = cva({
 // The box that every dialog stands in. It opens when it mounts and closes when it unmounts, so the
 // caller alone decides when it goes.
 export function DialogFrame(props: DialogFrameProps): ReactNode {
-  const ref = useRef<HTMLDialogElement>(null);
+  const ownRef = useRef<HTMLDialogElement>(null);
+  const ref = props.frameRef ?? ownRef;
   const hasPressBegunInside = useRef(false);
   const onDismiss = props.onDismiss;
   const placement = props.placement ?? { kind: 'centre' };
@@ -148,13 +167,14 @@ export function DialogFrame(props: DialogFrameProps): ReactNode {
 
       restoreFocus(opener, returnFocusTo);
     };
-  }, [returnFocusTo]);
+  }, [ref, returnFocusTo]);
 
   return (
     <dialog
       aria-describedby={props.describedBy}
       aria-label={props.heading}
       className={dialog({ placement: placement.kind })}
+      data-side={placement.kind === 'beside' ? (placement.side ?? undefined) : undefined}
       data-size={props.size}
       ref={ref}
       style={placement.kind === 'anchor' ? { positionAnchor: placement.name } : undefined}

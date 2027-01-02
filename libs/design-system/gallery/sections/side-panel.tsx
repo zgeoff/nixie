@@ -4,7 +4,7 @@ import { Inline, MoreButton, Pressable, SidePanel, Stack } from '../../src/index
 
 export default function SidePanelSection(): ReactNode {
   const anchor = `--panel-${useId().replaceAll(/[^\w-]/gu, '')}` as const;
-  const [open, setOpen] = useState<'anchor' | 'start' | null>(null);
+  const [open, setOpen] = useState<'anchor' | 'beside' | 'start' | null>(null);
 
   const close = (): void => {
     setOpen(null);
@@ -30,7 +30,29 @@ export default function SidePanelSection(): ReactNode {
           }}
         />
       </span>
-      {open === null ? null : (
+      <Pressable
+        kind="plain"
+        label="Bed details"
+        onClick={() => {
+          setOpen('beside');
+        }}
+        size="small"
+      />
+      {open === 'beside' ? (
+        <SidePanel
+          actions={
+            <Pressable aria-label="Copy" icon="copy" kind="plain" shape="round" size="small" />
+          }
+          facts="Planted in spring"
+          footer="1 of 4"
+          heading="Herb spiral"
+          onClose={close}
+          placement={{ kind: 'beside', side: 'right' }}
+        >
+          Thyme grows at the top, where it stays dry.
+        </SidePanel>
+      ) : null}
+      {open === null || open === 'beside' ? null : (
         <SidePanel
           heading={open === 'start' ? 'Browse beds' : 'Garden controls'}
           onClose={close}
