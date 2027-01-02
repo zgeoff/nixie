@@ -33,9 +33,10 @@ can't release the second page's hold.
 The desktop is shared, so each piece of news about it goes to
 [one thread](../assistant/threads.md#news-goes-back-to-its-thread). While an ask to take over
 stands, that is the thread that asked. With no ask, it is the thread that used the computer last, so
-each view keeps the action that made it. The thread that hears of a take-over or of the user
-watching also hears how it ended, even when another thread has used the computer since. An ask from
-no thread still ends with a take-over, and nobody hears of it.
+each view keeps the action that made it. News that the user watches goes to the thread that had used
+it last when the user began to watch. The thread that hears of a take-over or of the user watching
+also hears how it ended, even when another thread has used the computer since. An ask from no thread
+still ends with a take-over, and nobody hears of it.
 
 When the user hands the computer back, the assistant can pick up from the window the user left in
 front. The server checks the sites against the [rules](../policy/rules.md) that apply to the agent

@@ -26,6 +26,10 @@ export interface ComputerOptions {
   // The thread that an action came from, which hears of the desktop that it asked about or used.
   readonly readActionThread: ReadActionThread;
 
+  // The thread that takes the news of a thread: itself, or for a call that ended, the inbox of the
+  // agent in the thread that the call came from.
+  readonly readNewsInbox: WiredReadPort<[threadID: string], string>;
+
   // What a typed text or an address must not hold, and what the browser may let out of a page.
   readonly scanText: SecretsService['scanText'];
   readonly pageChecks: PageChecks;

@@ -111,6 +111,7 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
         sleep: (durationMs, signal) => readClock().sleep(durationMs, signal),
       },
       readActionThread: actions.readActionThread,
+      readNewsInbox: (_wired, threadID) => Promise.resolve(threadID),
       ownerName: 'marlow',
       scanText: () => null,
       pageChecks: {

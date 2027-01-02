@@ -39,6 +39,7 @@ import { makeShippedNoteCheck } from '../rules/make-shipped-note-check.ts';
 import { makeGuestScan } from '../sandboxes/make-guest-scan.ts';
 import { makeLastWriterRead } from '../screens/make-last-writer-read.ts';
 import { makeActionThreadRead } from '../threads/make-action-thread-read.ts';
+import { makeNewsInboxRead } from '../threads/make-news-inbox-read.ts';
 import { buildNixieWeb } from '../web-pages/build-nixie-web.ts';
 import { makeTranscriptRead } from '../web-pages/make-transcript-read.ts';
 import { buildNixieCalls } from './build-nixie-calls.ts';
@@ -314,12 +315,14 @@ export function buildNixieFeatures(
     settings: parts.computerSettings,
     clock: parts.clock,
     readActionThread,
+    readNewsInbox: makeNewsInboxRead((wired, action) => calls.readAskingCall(wired, action)),
     ownerName: parts.ownerName ?? DEFAULT_OWNER_NAME,
     scanText: secretsService.scanText,
     pageChecks: secretsService.unsealing.pageChecks,
     readLinkAddress: (wired, action, linkID) => web.readLinkAddress(wired, action, linkID),
     isSiteDenied: makeSiteDeniedRead(ruling.policy, actors.assistant, {
       readCallParent: (wired, threadID) => calls.readCallParent(wired, threadID),
+      readCause: assistant.threads.readCause,
       registry: assistant.agents,
       ordinary: assistant.conversation.ordinary,
     }),

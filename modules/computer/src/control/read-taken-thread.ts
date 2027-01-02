@@ -1,5 +1,6 @@
 import type { WriteTx } from '@heynixie/kernel';
 import type { ReadActionThread } from '@heynixie/threads';
+import { isAskStanding } from '../state/is-ask-standing.ts';
 import { readUseThread } from '../state/read-use-thread.ts';
 import type { ComputerScope, ControlRow } from '../types.ts';
 
@@ -10,12 +11,13 @@ export function readTakenThread(
   tx: WriteTx<ComputerScope>,
   readActionThread: ReadActionThread,
   control: ControlRow | null,
+  upToSeq: number | null = null,
 ): Promise<string | null> {
   if (control !== null && control.held_by !== null) {
     return Promise.resolve(control.held_thread);
   }
 
-  return control !== null && control.ask_event_id !== null
+  return control !== null && isAskStanding(control, tx.nowMs)
     ? Promise.resolve(control.ask_thread)
-    : readUseThread(tx, readActionThread);
+    : readUseThread(tx.db, (actionID) => readActionThread(tx.wired, actionID), upToSeq);
 }

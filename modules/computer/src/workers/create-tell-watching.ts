@@ -72,5 +72,8 @@ async function readWatchedThread(
 ): Promise<string | null> {
   const control = await readControl(tx);
 
-  return readTakenThread(tx, plan.readActionThread, control);
+  // A thread that first used the computer since the user began to watch gets no late message.
+  const usedSeq = Math.min(...[...plan.live.watches.values()].map((watch) => watch.usedSeq));
+
+  return readTakenThread(tx, plan.readActionThread, control, usedSeq);
 }

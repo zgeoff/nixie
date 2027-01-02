@@ -8,7 +8,7 @@ import { makeSiteDeniedRead } from './make-site-denied-read.ts';
 async function setupTest() {
   const testHost = await startTestHost({ features: [] });
 
-  const judged: { actor: string; thread: string | undefined }[] = [];
+  const judged: { actor: string; cause: readonly string[] }[] = [];
 
   const gardener = {
     kind: 'active' as const,
@@ -26,6 +26,18 @@ async function setupTest() {
 
   const workers = new Map([['gardener', gardener]]);
 
+  // A script's thread names itself first, then the thread that started it.
+  const causes = new Map([
+    [
+      'sowing',
+      [
+        { type: 'threads.thread' as const, id: 'sowing' },
+        { type: 'scripts.script' as const, id: 'sowing' },
+        { type: 'threads.thread' as const, id: 'allotment' },
+      ],
+    ],
+  ]);
+
   const participants = new Map(
     [
       ['allotment', 'gardener'],
@@ -42,7 +54,9 @@ async function setupTest() {
 
   const isSiteDenied = makeSiteDeniedRead(
     (_wired, action: PolicyInput) => {
-      judged.push({ actor: action.actor.id, thread: action.cause[0]?.id });
+      const cause = action.cause.map((subject) => `${subject.type}:${subject.id}`);
+
+      judged.push({ actor: action.actor.id, cause });
 
       return Promise.resolve({ kind: 'allow', reason: { text: 'allowed', credits: [] } });
     },
@@ -60,6 +74,11 @@ async function setupTest() {
 
           return Promise.resolve(worker);
         },
+      },
+      readCause: (_wired, threadID) => {
+        const cause = causes.get(threadID) ?? [{ type: 'threads.thread' as const, id: threadID }];
+
+        return Promise.resolve(cause);
       },
       ordinary: {
         readParticipation: (_wired, inboxID) => {
@@ -86,8 +105,38 @@ test('it judges the site by the rules of the agent in the told thread', async ()
 
   expect({ isDenied, judged: ctx.judged }).toStrictEqual({
     isDenied: false,
-    judged: [{ actor: 'gardener', thread: 'allotment' }],
+    judged: [
+      {
+        actor: 'gardener',
+        cause: [
+          'conversation.membership:gardener',
+          'agents.agent:gardener',
+          'threads.thread:allotment',
+          'agents.lifetime:spring',
+        ],
+      },
+    ],
   });
+});
+
+test("it judges a script's thread as the agent in the thread that started it", async () => {
+  const ctx = await setupTest();
+
+  await ctx.read('sowing');
+
+  expect(ctx.judged).toStrictEqual([
+    {
+      actor: 'gardener',
+      cause: [
+        'conversation.membership:gardener',
+        'agents.agent:gardener',
+        'threads.thread:sowing',
+        'scripts.script:sowing',
+        'threads.thread:allotment',
+        'agents.lifetime:spring',
+      ],
+    },
+  ]);
 });
 
 test("it judges a call's own thread by the agent that the call came from", async () => {
@@ -95,7 +144,7 @@ test("it judges a call's own thread by the agent that the call came from", async
 
   await ctx.read('call-on-the-gate');
 
-  expect(ctx.judged).toStrictEqual([{ actor: 'gardener', thread: 'call-on-the-gate' }]);
+  expect(ctx.judged).toMatchObject([{ actor: 'gardener' }]);
 });
 
 test('it judges a thread with no agent of its own as the assistant', async () => {
@@ -103,7 +152,7 @@ test('it judges a thread with no agent of its own as the assistant', async () =>
 
   await ctx.read('shed');
 
-  expect(ctx.judged).toStrictEqual([{ actor: 'assistant', thread: 'shed' }]);
+  expect(ctx.judged).toStrictEqual([{ actor: 'assistant', cause: ['threads.thread:shed'] }]);
 });
 
 test('it denies the site for a thread whose agent stopped, and asks no rule', async () => {

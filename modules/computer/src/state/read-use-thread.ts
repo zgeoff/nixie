@@ -1,43 +1,56 @@
-import type { ActionID, ReadTx, WiredRead } from '@heynixie/kernel';
-import type { ReadActionThread } from '@heynixie/threads';
+import type { ActionID, ReadTx } from '@heynixie/kernel';
 import { toTagged } from '@zgeoff/std';
 import type { ComputerScope } from '../types.ts';
 
-// The newest views and openings that are read for a thread. One act of the assistant writes one of
-// each, and the rest of the desktop's uses name no thread.
+// How many uses are read at a time.
 const USES_READ = 100;
 
-// The thread of the newest use of the desktop that names one, or null when none of the newest does.
+// The thread of the newest use of the desktop that names one, or null when none does. One act of the
+// assistant writes both a view and an opening, and many uses name no thread. Uses past upToSeq are
+// left out.
 export async function readUseThread(
-  tx: Pick<ReadTx<ComputerScope>, 'db'> & { readonly wired: WiredRead },
-  readActionThread: ReadActionThread,
+  db: ReadTx<ComputerScope>['db'],
+  readThread: (actionID: ActionID) => Promise<string | null>,
+  upToSeq: number | null = null,
 ): Promise<string | null> {
-  const views = await tx.db
+  const uses = db
     .selectFrom('computer_views')
     .select(['seq', 'action_id'])
-    .where('action_id', 'is not', null)
-    .orderBy('seq', 'desc')
-    .limit(USES_READ)
-    .execute();
+    .unionAll(db.selectFrom('computer_openings').select(['seq', 'action_id']));
 
-  const openings = await tx.db
-    .selectFrom('computer_openings')
-    .select(['seq', 'action_id'])
-    .orderBy('seq', 'desc')
-    .limit(USES_READ)
-    .execute();
+  const all = db.selectFrom(uses.as('uses')).selectAll().orderBy('seq', 'desc').limit(USES_READ);
+  const newest = upToSeq === null ? all : all.where('seq', '<=', upToSeq);
 
-  const newest = [...views, ...openings].toSorted((one, other) => other.seq - one.seq);
+  const tried = new Set<string>();
 
-  const actionIDs = new Set(newest.flatMap((use) => use.action_id ?? []));
+  let page = newest;
 
-  for (const actionID of actionIDs) {
-    const threadID = await readActionThread(tx.wired, toTagged<ActionID>(actionID));
+  for (;;) {
+    const rows = await page.execute();
 
-    if (threadID !== null) {
-      return threadID;
+    for (const row of rows) {
+      // A view with no action is from before views kept one, so nothing older says who used it last.
+      if (row.action_id === null) {
+        return null;
+      }
+
+      if (!tried.has(row.action_id)) {
+        tried.add(row.action_id);
+
+        const threadID = await readThread(toTagged<ActionID>(row.action_id));
+
+        if (threadID !== null) {
+          return threadID;
+        }
+      }
     }
-  }
 
-  return null;
+    const last = rows.at(-1);
+
+    if (last === undefined || rows.length < USES_READ) {
+      return null;
+    }
+
+    page = newest.where('seq', '<', last.seq);
+  }
 }

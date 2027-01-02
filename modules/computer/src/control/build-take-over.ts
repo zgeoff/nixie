@@ -12,6 +12,7 @@ import {
   TAKEN_OVER,
 } from '../constants.ts';
 import type { DesktopPlan } from '../session/open-desktop.ts';
+import { isAskStanding } from '../state/is-ask-standing.ts';
 import { readControl } from '../state/read-control.ts';
 import type { ComputerScope, ControlRow } from '../types.ts';
 import { controlRefusal } from './control-refusal.ts';
@@ -209,7 +210,7 @@ async function writeTakenOver(
   const isSame = isGoingOn(control);
 
   // An ask from no thread stands too, and the take-over ends it.
-  const isAsked = !isSame && control !== null && control.ask_event_id !== null;
+  const isAsked = !isSame && isAskStanding(control, tx.nowMs);
 
   const threadID = await readTakenThread(tx, plan.readActionThread, control);
 

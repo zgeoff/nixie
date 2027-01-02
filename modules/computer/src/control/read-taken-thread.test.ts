@@ -189,3 +189,47 @@ test('it tells that you watch to the thread whose ask stands', async () => {
     allotment: ['computer.watched'],
   });
 });
+
+test('it tells nobody that you watch when a thread first uses the computer before nixie tells of it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openPage();
+  await ctx.allotment.act('computer.run', { command: 'ls' });
+  await ctx.runWorker('computer.tell-watching');
+
+  const heard = await ctx.readEachTold();
+
+  expect(heard).toStrictEqual({ conversation: [], allotment: [] });
+});
+
+test('it tells that you watch to the thread that used the computer last when the page opened', async () => {
+  const ctx = await setupTest();
+
+  await ctx.assistant.act('computer.run', { command: 'ls' });
+  await ctx.openPage();
+  await ctx.allotment.act('computer.run', { command: 'ls' });
+  await ctx.runWorker('computer.tell-watching');
+
+  const heard = await ctx.readEachTold();
+
+  expect(heard).toStrictEqual({ conversation: ['computer.watched'], allotment: [] });
+});
+
+test('it tells the take-over to the thread that used the computer last once an ask has lapsed, and the asker that it lapsed', async () => {
+  const ctx = await setupTest();
+
+  await ctx.allotment.act('computer.hand-over', { reason: 'A code' });
+  await ctx.assistant.act('computer.run', { command: 'ls' });
+
+  ctx.clock.advance(60 * 60_000);
+
+  await ctx.takeOverAndHandBack();
+  await ctx.runWorker('computer.stay-awake');
+
+  const heard = await ctx.readEachTold();
+
+  expect(heard).toStrictEqual({
+    conversation: ['computer.takenOver', 'computer.handedBack'],
+    allotment: ['computer.askLapsed'],
+  });
+});

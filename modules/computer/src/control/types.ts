@@ -15,6 +15,9 @@ interface LiveWatch {
   // Lifts every key and button that the page still presses.
   readonly releaseInput: () => Promise<void>;
   readonly tell: (news: PageNews) => void;
+
+  // the newest use of the desktop when the page asked for the view
+  readonly usedSeq: number;
 }
 
 // What the live view needs of the store, read as its operation ran, because the connection itself
@@ -22,6 +25,9 @@ interface LiveWatch {
 export interface ExpectedWatch {
   readonly atMs: number;
   readonly facts: DesktopFacts;
+
+  // the newest use of the desktop then, or 0
+  readonly usedSeq: number;
 }
 
 export interface LiveHolder {
