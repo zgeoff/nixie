@@ -23,8 +23,8 @@ import { systemIDs } from '../../start/system-ids.ts';
 import { startInlineNixie } from '../../start/test-utils/start-inline-nixie.ts';
 import type { NixieModelDeps, NixieScripts } from '../../start/types.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
-import { readInstalledStore } from '../../test-utils/read-installed-store.ts';
-import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
+import { readScriptedStore } from '../../test-utils/read-scripted-store.ts';
+import { writeScriptedStore } from '../../test-utils/write-scripted-store.ts';
 import { makeStopHost } from './make-stop-host.ts';
 import type { HeldHost } from './make-stop-host.ts';
 
@@ -97,7 +97,7 @@ export async function startAssistantTestHost(
   onTestFinished(makeRemoveFolder(folder));
 
   // Before the clock starts, so a slow install moves no time the test asked for.
-  const files = options.isStoreInMemory === true ? null : await writeInstalledStore(folder);
+  const files = options.isStoreInMemory === true ? null : await writeScriptedStore(folder);
   const scripted = buildScriptedProvider(replies);
   const usedModels: string[] = [];
   const startedAtMs = systemClock.now();
@@ -191,7 +191,8 @@ function makeRemoveFolder(folder: string): () => void {
 }
 
 async function startInMemory(options: NixiePlanOptions, deps: NixieHostDeps): Promise<OpenedHost> {
-  const installed = await readInstalledStore();
+  const installed = readScriptedStore();
+
   const store = await createTestStore([], { bytes: installed.data });
 
   return openNixieHost(

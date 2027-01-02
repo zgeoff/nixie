@@ -18,7 +18,8 @@ interface EnrolledDevice {
 }
 
 export interface ServedJourneyOptions {
-  // The scripted model nixie start runs its guests on; left out, nixie runs no model.
+  // The scripted model nixie start runs its guests on, which the store gets an account at; left out,
+  // nixie runs no model.
   readonly model?: JourneyModel;
 
   // The web client's build, which nixie serves beside the API; left out, it serves the API only.
@@ -59,6 +60,8 @@ export async function startServedJourney(
   options: ServedJourneyOptions = {},
 ): Promise<ServedJourney> {
   const model = options.model;
+
+  await model?.connect(store, options.clock?.now() ?? Date.now());
 
   const env = {
     NIXIE_DATA_PATH: store.dataPath,

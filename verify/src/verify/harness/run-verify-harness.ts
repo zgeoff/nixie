@@ -82,6 +82,7 @@ export async function runVerifyHarness(): Promise<void> {
     nixiePort: 0,
     controlPort: 0,
     toolServerPort: 0,
+    modelPort: 0,
     realModel: null,
     realModelPersona: null,
     commit: 'worktree',

@@ -34,6 +34,7 @@ await runControlProgram({
   nixiePort: Number(env['NIXIE_PORT']),
   controlPort: 8083,
   toolServerPort: 8085,
+  modelPort: 8086,
   realModel: { url: 'https://api.anthropic.com', model },
   realModelPersona: TEST_PERSONA,
   commit: commit === undefined || commit === '' ? null : commit,

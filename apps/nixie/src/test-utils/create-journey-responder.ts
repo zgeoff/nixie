@@ -6,6 +6,7 @@ import {
 import { toSettledResult } from '@zgeoff/std';
 import type { NixieModelDeps } from '../start/types.ts';
 import { buildTestModel } from './build-test-model.ts';
+import type { TestModels } from './types.ts';
 import type { JourneyTurn } from './write-journey-model.ts';
 
 const MODEL = 'claude-haiku-5-5';
@@ -35,7 +36,7 @@ export function createJourneyResponder(turns: readonly JourneyTurn[]) {
     return scripted.send(request.url, { method: request.method, body });
   };
 
-  const buildDirect = (): NixieModelDeps => ({
+  const buildDirect = (): NixieModelDeps & TestModels => ({
     ...buildTestModel({
       baseURL: 'http://127.0.0.1:9',
       model: MODEL,

@@ -119,23 +119,6 @@ test('it stops setup at a refused permission, shows what succeeded and retries o
   });
 });
 
-test('it skips the account picker for an injected model without a credential', async () => {
-  const ctx = setupTest('/models', {
-    providers: [buildMockProvider({ connect: 'none', asks: null, purposes: [] })],
-    conversation: {
-      choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
-      waiting: null,
-    },
-  });
-
-  const section = await ctx.page.findByRole('form', { name: 'Conversation' });
-
-  const form = within(section);
-
-  expect(form.getByLabelText('Model')).toHaveDisplayValue('Pear 1');
-  expect(form.queryByLabelText('Account')).toBeNull();
-});
-
 test('it saves a choice on a second account for the same model without enabling it', async () => {
   const ctx = setupTest('/models', {
     connections: [
@@ -987,7 +970,7 @@ test('it offers no copies where the deployment keeps none', async () => {
 
 test('it offers no form for a model at a provider that this release lacks', async () => {
   const ctx = setupTest('/model-providers', {
-    providers: [buildMockProvider({ connect: 'none', asks: null, models: [] })],
+    providers: [buildMockProvider({ models: [] })],
   });
 
   await ctx.page.findByRole('listitem', { name: 'The orchard' });

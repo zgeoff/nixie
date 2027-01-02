@@ -3,6 +3,7 @@ import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+import { readTestChoice } from '../test-utils/read-test-choice.ts';
 import { buildListedNixie } from './build-listed-nixie.ts';
 import { buildNixieCapabilities } from './build-nixie-capabilities.ts';
 import { CONTEXT_OPERATIONS } from './constants.ts';
@@ -37,10 +38,9 @@ test('it lists no group of a feature that is off', async () => {
   const testHost = await ctx.startHost(false);
 
   // The first model loads every tool, and the second gets the rest by group.
-  await testHost.nixie.you.act('models.choose', {
-    conversation: { provider: 'shed', model: 'orchard-small' },
-  });
+  const conversation = await readTestChoice(testHost.nixie.you, 'shed');
 
+  await testHost.nixie.you.act('models.choose', { conversation });
   await testHost.nixie.you.act('conversation.post', { text: 'Plant the garlic.' });
 
   const request = await waitFor(() => {

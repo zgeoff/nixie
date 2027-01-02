@@ -25,6 +25,7 @@ import { signInDevice } from '../start/test-utils/sign-in-device.ts';
 import type { NixieModelDeps } from '../start/types.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { buildSearchTurn } from './build-search-turn.ts';
+import { connectTestModels } from './connect-test-models.ts';
 import { createJourneyResponder } from './create-journey-responder.ts';
 import { createTestStack } from './create-test-stack.ts';
 import { readModelRequestTexts } from './read-model-request-texts.ts';
@@ -32,6 +33,7 @@ import { startMemoryJourney } from './start-memory-journey.ts';
 import type { MemoryJourney } from './start-memory-journey.ts';
 import { startServedJourney } from './start-served-journey.ts';
 import type { ServedJourney, ServedJourneyOptions } from './start-served-journey.ts';
+import type { TestModels } from './types.ts';
 import { writeJourneyModel } from './write-journey-model.ts';
 import type { JourneyModel, JourneyTurn } from './write-journey-model.ts';
 import { writeJourneyStore } from './write-journey-store.ts';
@@ -245,7 +247,7 @@ async function setupTest() {
       });
     },
 
-    startOnDisk: async (model: NixieModelDeps, deviceName: string) => {
+    startOnDisk: async (model: NixieModelDeps & TestModels, deviceName: string) => {
       const started = await startNixieHost(
         { ...store, homeZone: 'UTC' },
         { clock, ids: systemIDs, log: () => {}, model },
@@ -256,6 +258,8 @@ async function setupTest() {
       const stop = makeStopHost({ nixie: started.nixie });
 
       stack.defer(stop);
+
+      await connectTestModels(started.nixie.you, model);
 
       const device = await signInDevice(started.nixie, deviceName);
 
@@ -1132,7 +1136,7 @@ test.each([
   {
     why: 'NIXIE_LOCAL_ORIGINS leaves it out',
     env: { NIXIE_LOCAL_ORIGINS: 'http://localhost:9' },
-    reason: 'which is not a public address',
+    reason: 'a secret goes over plain http only to this machine or to a private network',
   },
 ])(
   'it sends a model on this machine nothing when $why, ends the turn with the reason, and tries no more',

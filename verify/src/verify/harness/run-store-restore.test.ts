@@ -10,7 +10,7 @@ async function setupTest() {
 
   await runner.reset('scripted');
 
-  const model = startModelAPI({ model: 'scripted', realURL: null, onRefused: () => {} });
+  const model = startModelAPI({ model: 'scripted', port: 0, realURL: null, onRefused: () => {} });
 
   onTestFinished(model.stop);
 

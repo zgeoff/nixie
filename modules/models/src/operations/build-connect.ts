@@ -71,11 +71,7 @@ export function buildConnect(
     apply: async (tx, given) => {
       const product = find(given.provider);
 
-      if (
-        product === undefined ||
-        (product.connect.kind !== 'none' &&
-          !product.purposes.some((use) => isInstalled(tx.wired, use)))
-      ) {
+      if (product === undefined || !product.purposes.some((use) => isInstalled(tx.wired, use))) {
         return refuse({ kind: 'no-provider', provider: given.provider } as const);
       }
 
@@ -83,7 +79,6 @@ export function buildConnect(
 
       if (
         credential === undefined ||
-        product.connect.kind === 'none' ||
         (product.connect.kind === 'code' && given.key !== undefined)
       ) {
         return refuse({ kind: 'takes-no-key', name: product.name } as const);

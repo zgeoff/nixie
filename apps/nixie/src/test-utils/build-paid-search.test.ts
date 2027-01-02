@@ -14,7 +14,8 @@ import { startTestNixie } from '../start/test-utils/start-test-nixie.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { buildPaidSearch } from './build-paid-search.ts';
 import { buildScriptedModels } from './build-scripted-models.ts';
-import { writeInstalledStore } from './write-installed-store.ts';
+import { readTestChoice } from './read-test-choice.ts';
+import { writeScriptedStore } from './write-scripted-store.ts';
 
 async function setupTest(dollars: number | null, replies: readonly ScriptedReply[] = []) {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-paid-'));
@@ -26,7 +27,7 @@ async function setupTest(dollars: number | null, replies: readonly ScriptedReply
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const files = await writeInstalledStore(folder);
+  const files = await writeScriptedStore(folder);
 
   const scripted = buildScriptedProvider(replies);
   const clock = buildJourneyClock(Date.parse('2030-11-04T10:00:00Z'));
@@ -135,10 +136,9 @@ test("it counts what each of the conversation's requests cost, and one that repo
 
   const you = ctx.readNixie().you;
 
-  await you.act('models.choose', {
-    conversation: { provider: 'shed', model: 'orchard-small', effort: 'low' },
-  });
+  const choice = await readTestChoice(you, 'shed');
 
+  await you.act('models.choose', { conversation: { ...choice, effort: 'low' } });
   await you.act('conversation.post', { text: 'Hello?' });
 
   await waitFor(async () => {

@@ -9,6 +9,7 @@ import { createFolderStorage } from '@heynixie/files';
 import { startStandInGoogle } from '@heynixie/google/test-utils';
 import { checkNetworkPass } from '@heynixie/kernel';
 import type { InputOf } from '@heynixie/kernel/test-utils';
+import { CREDENTIAL_STAND_IN } from '@heynixie/model-provider/test-utils';
 import type { Network } from '@heynixie/network';
 import { startStandInGrok } from '@heynixie/speech-xai/test-utils';
 import { openNodeFolder } from '@heynixie/store-sqlite';
@@ -24,7 +25,7 @@ import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../../test-utils/create-test-stack.ts';
 import { readAgentID } from '../../test-utils/read-agent-id.ts';
 import { buildStandInNetwork } from '../../test-utils/recover/build-stand-in-network.ts';
-import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
+import { writeScriptedStore } from '../../test-utils/write-scripted-store.ts';
 
 type TappedOperation =
   | 'agents.create'
@@ -52,7 +53,7 @@ export async function startGoogleTestNixie(keepRequestCopies = false) {
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const installed = await writeInstalledStore(folder);
+  const installed = await writeScriptedStore(folder);
 
   const google = startStandInGoogle();
 
@@ -104,8 +105,9 @@ export async function startGoogleTestNixie(keepRequestCopies = false) {
           harness: (profile, send) => ({
             async *stream(request, signal) {
               if (keepRequestCopies) {
-                const sent = await send(profile.baseURL, {
+                const sent = await send(`${profile.baseURL}/v1/messages`, {
                   method: 'POST',
+                  headers: { 'x-api-key': CREDENTIAL_STAND_IN },
                   body: JSON.stringify(request),
                   signal,
                 });

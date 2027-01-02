@@ -19,6 +19,7 @@ async function setupTest() {
     post: (model: JourneyModel, body: string) =>
       fetch(`${model.origin}/v1/messages`, {
         method: 'POST',
+        headers: { 'x-api-key': 'home-test-key' },
         body,
       }),
   };

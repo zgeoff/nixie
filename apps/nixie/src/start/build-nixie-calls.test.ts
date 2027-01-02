@@ -17,8 +17,9 @@ import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
+import { readTestChoice } from '../test-utils/read-test-choice.ts';
 import { buildStandInNetwork } from '../test-utils/recover/build-stand-in-network.ts';
-import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
+import { writeScriptedStore } from '../test-utils/write-scripted-store.ts';
 import { systemIDs } from './system-ids.ts';
 import { signInDevice } from './test-utils/sign-in-device.ts';
 import { startTestCall } from './test-utils/start-test-call.ts';
@@ -38,7 +39,7 @@ async function setupTest() {
 
   stack.defer(() => speech.stop());
 
-  const installed = await writeInstalledStore(folder);
+  const installed = await writeScriptedStore(folder);
 
   const noted = buildScriptedProvider(Array.from({ length: 8 }, () => ({ text: 'Noted.' })));
   const scripted = buildScriptedProvider();
@@ -536,10 +537,11 @@ test('it discovers and changes ordinary thread membership and its own model duri
   const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
 
   const guest = await ctx.desk.act('agents.create', { name: 'Violet', tools: [] });
+  const choice = await readTestChoice(ctx.desk, 'shed');
 
   const models = await ctx.desk.act('models.choose', {
     agentModels: {
-      quick: { choice: { provider: 'shed', model: 'orchard-small' }, about: 'For small jobs' },
+      quick: { choice, about: 'For small jobs' },
     },
   });
 
@@ -1028,11 +1030,12 @@ test.each([
 
 test('it lists the configured named models from a call', async () => {
   const ctx = await setupTest();
+  const choice = await readTestChoice(ctx.desk, 'shed');
 
   await ctx.desk.act('models.choose', {
     agentModels: {
       quick: {
-        choice: { provider: 'shed', model: 'orchard-small' },
+        choice,
         about: 'For short questions',
       },
     },

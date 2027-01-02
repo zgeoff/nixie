@@ -62,10 +62,11 @@ with `bun verify proposals --tool models.allow` and check the other account's pe
 ### Choose an account and model
 
 On `/models`, press `ArrowDown` on "Model" in "Conversation" by its ref. Choose "Account" by ref and
-press "Use it" in the same form. With permission off, read how to allow that use. For the "Test
-model", skip the account. To check activity lines, choose a small model, allow activity lines and
-send a tool request with `--hold-seconds 14 --working-line 'Reading the notes'` on
-`action script-reply`. Try again with "Small requests" off.
+press "Use it" in the same form. With permission off, read how to allow that use. The test build
+starts with an account called "Test model" that allows every use. To check activity lines, choose
+its model and account for small requests and send a tool request with
+`--hold-seconds 14 --working-line 'Reading the notes'` on `action script-reply`. Try again with
+"Small requests" off.
 
 ### Add a model for scripted replies
 
@@ -139,8 +140,8 @@ bun verify browser snapshot --until-text 'Stop conversation'
 
 Choose that account and a plan model for conversation. End sign-in with
 `bun verify action plan-sign-in --state ended`. Queue a reply and send a message. Read why the turn
-waits. Choose "Test model" for conversation. If the turn tried the plan, press "Interrupt" and send
-a fresh message to use the queued reply.
+waits. Choose the model and the account of "Test model" for conversation. If the turn tried the
+plan, press "Interrupt" and send a fresh message to use the queued reply.
 
 ## Gotchas
 

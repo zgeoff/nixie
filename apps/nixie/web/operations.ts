@@ -6205,7 +6205,7 @@ declare module '@heynixie/contract' {
         readonly providers: readonly {
           readonly id: string;
           readonly name: string;
-          readonly connect: 'paste' | 'code' | 'none';
+          readonly connect: 'paste' | 'code';
           readonly isPlainHTTP: boolean;
           readonly asks: string | null;
           readonly pricesFrom: string | null;

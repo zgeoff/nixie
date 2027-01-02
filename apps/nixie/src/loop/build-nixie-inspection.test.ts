@@ -6,6 +6,7 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { systemIDs } from '../start/system-ids.ts';
 import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
+import { readTestChoice } from '../test-utils/read-test-choice.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
 
 test('it keeps each reply’s original name and model after a rename, model change and restart', async () => {
@@ -20,11 +21,12 @@ test('it keeps each reply’s original name and model after a rename, model chan
   const agentID = agents.value.defaultAgentID;
 
   const named = await you.act('agents.edit', { agentID, name: 'Alder' });
+  const choice = await readTestChoice(you, 'shed');
 
   const models = await you.act('models.choose', {
     agentModels: {
       quick: {
-        choice: { provider: 'shed', model: 'orchard-small' },
+        choice,
         about: 'Short questions',
       },
     },

@@ -34,7 +34,6 @@ export function ProviderRow(props: ProviderRowProps): ReactNode {
               <p className={pageStyles.muted}>
                 {
                   {
-                    none: 'Set up in this nixie',
                     paste: 'Use a key or token',
                     code: 'Sign in with a code',
                   }[provider.connect]
@@ -42,9 +41,7 @@ export function ProviderRow(props: ProviderRowProps): ReactNode {
               </p>
               <p>{provider.purposes.map((use) => namePurpose(use.id)).join(' · ')}</p>
             </div>
-            {provider.connect === 'none' ? null : (
-              <KeyForm provider={provider} accounts={accounts} />
-            )}
+            <KeyForm provider={provider} accounts={accounts} />
           </div>
           {provider.models.length === 0 ? null : <OfferedModels provider={provider} />}
         </div>

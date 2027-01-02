@@ -17,7 +17,7 @@ import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { buildStandInNetwork } from '../test-utils/recover/build-stand-in-network.ts';
-import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
+import { writeScriptedStore } from '../test-utils/write-scripted-store.ts';
 import { systemIDs } from './system-ids.ts';
 import { startTestNixie } from './test-utils/start-test-nixie.ts';
 import type { NixiePlanOptions } from './types.ts';
@@ -31,7 +31,7 @@ async function setupTest(options: Pick<NixiePlanOptions, 'mail' | 'wakes'> = {})
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const installed = await writeInstalledStore(folder);
+  const installed = await writeScriptedStore(folder);
 
   const service = startStandInFastmail();
 

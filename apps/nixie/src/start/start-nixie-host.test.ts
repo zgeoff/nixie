@@ -12,8 +12,10 @@ import { z } from 'zod';
 import { readNixieSettings } from '../config/read-nixie-settings.ts';
 import { buildScriptedEncoder } from '../search/test-utils/build-scripted-encoder.ts';
 import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
+import { connectTestModels } from '../test-utils/connect-test-models.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { readAgentID } from '../test-utils/read-agent-id.ts';
+import { readTestChoice } from '../test-utils/read-test-choice.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { buildListedNixie } from './build-listed-nixie.ts';
 import type { NixieCapabilities } from './build-nixie-capabilities.ts';
@@ -80,10 +82,12 @@ function setupTest() {
     provider: ReturnType<typeof buildScriptedProvider>['provider'],
     efforts: string[],
   ) => {
+    const models = buildScriptedModels();
+
     const started = await startInlineNixie(config, {
       ...deps,
       model: {
-        ...buildScriptedModels(),
+        ...models,
         harness: (profile) => ({
           stream: (request, signal) => {
             efforts.push(profile.effort);
@@ -99,6 +103,8 @@ function setupTest() {
     stack.defer(async () => {
       await started.nixie.stop({ graceMs: 0 });
     });
+
+    await connectTestModels(started.nixie.you, models);
 
     return started.nixie;
   };
@@ -330,9 +336,10 @@ test('it uses the default model you chose and the default agent on a fresh insta
 
   const initial = await ctx.startWithModel(scripted.provider, efforts);
   const agents = await initial.you.act('agents.list', {});
+  const choice = await readTestChoice(initial.you, 'home');
 
   const chosen = await initial.you.act('models.choose', {
-    conversation: { provider: 'home', model: 'orchard-large', effort: 'high' },
+    conversation: { ...choice, effort: 'high' },
   });
 
   invariant(

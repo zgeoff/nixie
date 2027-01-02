@@ -781,7 +781,9 @@ test('it shares a model account between pictures and recordings and stops just o
     after.value.isConnected,
   ]).toStrictEqual([false, true, false]);
 
-  expect(accounts.value.connections).toMatchObject([
+  const studios = accounts.value.connections.filter((account) => account.provider === 'gemini');
+
+  expect(studios).toMatchObject([
     { label: 'Fern studio', connectionID: after.value.connectionID, permissions: ['pictures'] },
   ]);
 });

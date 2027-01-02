@@ -5,9 +5,12 @@ import { resolveProgram } from '@zgeoff/rig/e2e';
 import { run, start } from '@zgeoff/testing/process';
 import type { ProcessHandle } from '@zgeoff/testing/process';
 import invariant from 'tiny-invariant';
+import { buildTestModel } from '../build-test-model.ts';
+import { connectStoredModels } from '../connect-stored-models.ts';
 import { writeInstalledStore } from '../write-installed-store.ts';
 import { buildFaultEnv } from './build-fault-env.ts';
 import { formatKillLine } from './format-kill-line.ts';
+import { parseTestModel } from './parse-test-model.ts';
 
 export interface FaultNixie {
   // Starts nixie on the folder's store and waits until it serves. With a fault point, it kills
@@ -28,13 +31,20 @@ export interface FaultNixie {
 const START_KILL_WAIT_MS = 8000;
 
 // Installs a store in folder and returns the test build of nixie on it, with env added to its
-// settings. The caller's test removes the folder.
+// settings. The store has an account at the test model that env names. The caller's test removes the
+// folder.
 export async function createFaultNixie(
   folder: string,
   env: Readonly<Record<string, string>> = {},
 ): Promise<FaultNixie> {
   const program = await resolveProgram('nixie');
   const store = await writeInstalledStore(folder);
+
+  const testModel = env['NIXIE_TEST_MODEL'];
+
+  if (testModel !== undefined) {
+    await connectStoredModels(store, buildTestModel(parseTestModel(testModel)), Date.now());
+  }
 
   const settings = {
     ...env,

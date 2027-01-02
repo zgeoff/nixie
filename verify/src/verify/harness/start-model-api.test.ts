@@ -11,7 +11,7 @@ function setupTest() {
     port: 0,
     routes: {
       '/v1/messages': async (request) => {
-        asked.push(`${request.headers.get('authorization') ?? ''} ${await request.text()}`);
+        asked.push(`${request.headers.get('authorization') ?? 'no key'}: ${await request.text()}`);
 
         return new Response(Bun.gzipSync('the plums are ripe'), {
           status: 201,
@@ -25,6 +25,7 @@ function setupTest() {
 
   const model = startModelAPI({
     model: 'real',
+    port: 0,
     realURL: real.url.origin,
     onRefused: (reason) => {
       refused.push(reason);
@@ -48,7 +49,7 @@ function setupTest() {
   };
 }
 
-test('it keeps a request, and passes it to the real model and the answer back', async () => {
+test('it keeps a request, and passes it without its key to the real model and the answer back', async () => {
   const ctx = setupTest();
 
   const answer = await ctx.ask();
@@ -63,7 +64,7 @@ test('it keeps a request, and passes it to the real model and the answer back', 
     status: 201,
     header: 'plum',
     text: 'the plums are ripe',
-    asked: ['Bearer placeholder {"messages":[{"role":"user","content":"Are the plums ripe?"}]}'],
+    asked: ['no key: {"messages":[{"role":"user","content":"Are the plums ripe?"}]}'],
     kept: [{ messages: [{ role: 'user', content: 'Are the plums ripe?' }] }],
   });
 });

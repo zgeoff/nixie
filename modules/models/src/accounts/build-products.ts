@@ -30,10 +30,11 @@ export function buildProducts(
       `no executor for ${provider.id} text`,
     );
 
-    const purposes =
-      connect.kind === 'none'
-        ? []
-        : textUses.map((use) => ({ ...use, ...provider.reaches, sites: connect.sites }));
+    const purposes = textUses.map((use) => ({
+      ...use,
+      ...provider.reaches,
+      sites: connect.sites,
+    }));
 
     products.set(provider.id, { id: provider.id, name: provider.name, connect, purposes });
   }

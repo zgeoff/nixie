@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+import { readTestChoice } from '../test-utils/read-test-choice.ts';
 
 function setupTest() {
   return startAssistantTestHost([{ text: 'I put the sketch in the folder.' }]);
@@ -9,11 +10,12 @@ function setupTest() {
 
 test('it sends a new turn to the preferred model of the installed agent', async () => {
   const ctx = await setupTest();
+  const choice = await readTestChoice(ctx.nixie.you, 'shed');
 
   const models = await ctx.nixie.you.act('models.choose', {
     agentModels: {
       quick: {
-        choice: { provider: 'shed', model: 'orchard-small' },
+        choice,
         about: 'Short questions',
       },
     },

@@ -9,6 +9,7 @@ import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
+import { connectTestModels } from '../../test-utils/connect-test-models.ts';
 import type { InstalledStore } from '../../test-utils/write-installed-store.ts';
 import type { NetworkSettings } from '../pick-network-settings.ts';
 import { systemIDs } from '../system-ids.ts';
@@ -38,6 +39,7 @@ type ProbeFeature = ReturnType<typeof buildProbeFeature>;
 // model has the conversation call the probe. The host stops when the test ends.
 export async function startSecretProbeHost(plan: SecretProbePlan) {
   const scripted = buildScriptedProvider([]);
+  const models = buildScriptedModels();
   let probe: ProbeFeature | null = null;
 
   const started = await startTestNixie({
@@ -55,7 +57,7 @@ export async function startSecretProbeHost(plan: SecretProbePlan) {
       ...(plan.networkSettings === undefined ? {} : { networkSettings: plan.networkSettings }),
       ...(plan.mountedSecrets === undefined ? {} : { mountedSecrets: plan.mountedSecrets }),
       model: {
-        ...buildScriptedModels(),
+        ...models,
         harness: () => scripted.provider,
       },
     },
@@ -66,6 +68,8 @@ export async function startSecretProbeHost(plan: SecretProbePlan) {
 
   const tokens = readProbeTokens(probe);
   const you = started.nixie.you;
+
+  await connectTestModels(you, models);
 
   const readTurnsEnded = async () => {
     const transcript = await you.act('agent.transcript', { threadID: CONVERSATION_THREAD_ID });

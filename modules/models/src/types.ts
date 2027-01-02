@@ -114,7 +114,7 @@ export interface Provider<Profile> {
   // Kept with the user's choice, so it never changes. It is also the type of its secrets use.
   readonly id: string;
   readonly name: string;
-  readonly connect: PastedKey | CodeSignIn | { readonly kind: 'none' };
+  readonly connect: PastedKey | CodeSignIn;
 
   // Where its model requests go.
   readonly reaches: { readonly origin: string; readonly within?: string };

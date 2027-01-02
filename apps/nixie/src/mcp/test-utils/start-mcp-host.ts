@@ -17,8 +17,9 @@ import { systemIDs } from '../../start/system-ids.ts';
 import { startTestNixie } from '../../start/test-utils/start-test-nixie.ts';
 import { stopTestNixie } from '../../start/test-utils/stop-test-nixie.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
+import { readTestChoice } from '../../test-utils/read-test-choice.ts';
 import { connectToolServer } from '../../test-utils/recover/connect-tool-server.ts';
-import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
+import { writeScriptedStore } from '../../test-utils/write-scripted-store.ts';
 import type { SignInDoor } from './start-sign-in-door.ts';
 
 const offeredSchema = z.object({
@@ -34,7 +35,7 @@ export async function startMCPHost(stack: AsyncDisposableStack, name: string, se
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const store = await writeInstalledStore(folder);
+  const store = await writeScriptedStore(folder);
 
   const origin = server.origin;
   const scripted = buildScriptedProvider([]);
@@ -157,10 +158,11 @@ export async function startMCPHost(stack: AsyncDisposableStack, name: string, se
     },
 
     // Has the assistant load tools by search, as it does on a model that can.
-    chooseSearchingModel: () =>
-      nixie.you.act('models.choose', {
-        conversation: { provider: 'shed', model: 'orchard-small' },
-      }),
+    chooseSearchingModel: async () => {
+      const conversation = await readTestChoice(nixie.you, 'shed');
+
+      return nixie.you.act('models.choose', { conversation });
+    },
 
     // Has the assistant use the tools one after another in one turn, and waits for its end.
     runTurn: async (toolUses: readonly ScriptedToolUse[]) => {

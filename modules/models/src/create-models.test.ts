@@ -3,7 +3,6 @@ import type { ModelChoice, PricedRequest } from '@heynixie/agent';
 import type { NetworkPass } from '@heynixie/kernel';
 import { createNetworkPass, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
-import { CREDENTIAL_STAND_IN } from '@heynixie/wire';
 import invariant from 'tiny-invariant';
 import { createModels } from './create-models.ts';
 import type { ModelsOptions } from './create-models.ts';
@@ -538,36 +537,6 @@ test('it turns tool loading off for a model pinned to one upstream', async () =>
   ).toStrictEqual([false, true]);
 });
 
-test('it runs a provider that no longer needs a key after its old key was refused', async () => {
-  const ctx = await setupTest();
-
-  await ctx.connect('orchard', 'sample-token');
-  await ctx.act('models.choose', { conversation: { provider: 'orchard', model: 'pear-1' } });
-  await ctx.endRequest('orchard');
-
-  await ctx.restart({
-    providers: [buildTestProvider({ id: 'orchard', connect: { kind: 'none' } })],
-  });
-
-  const model = await ctx.readModel({ role: 'conversation' });
-
-  expect(model?.kind).toBe('ready');
-});
-
-test('it records no key refusal for a provider that takes no key', async () => {
-  const ctx = await setupTest({
-    providers: [buildTestProvider({ id: 'orchard', connect: { kind: 'none' } })],
-  });
-
-  const before = await ctx.readHeadSeq();
-
-  await ctx.endRequest('orchard');
-
-  const after = await ctx.readHeadSeq();
-
-  expect(after).toBe(before);
-});
-
 test('it makes a refused key wait for an hour, or until the provider is connected again', async () => {
   const ctx = await setupTest();
 
@@ -870,19 +839,6 @@ test('it shows no last day for a key that you connected without one', async () =
     copies: null,
     issues: [],
   });
-});
-
-test('it sends no stand-in for a key to a provider that takes none', async () => {
-  const ctx = await setupTest({
-    providers: [buildTestProvider({ id: 'home', connect: { kind: 'none' } })],
-    first: { choice: { provider: 'home', model: 'pear-1', effort: 'high' } },
-  });
-
-  const model = await ctx.readModel({ role: 'conversation' });
-
-  await ctx.send(model, { authorization: `Bearer ${CREDENTIAL_STAND_IN}` });
-
-  expect(ctx.sent).toStrictEqual([{ url: 'https://home.test/v1', authorization: null }]);
 });
 
 test('it keeps a provider that you disconnected apart from the first choice across a restart', async () => {

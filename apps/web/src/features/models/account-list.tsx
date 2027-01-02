@@ -93,7 +93,7 @@ function AccountRow(props: AccountRowProps): ReactNode {
   const provider = props.provider;
   const purposes = props.purposes;
   const onDisconnected = props.onDisconnected;
-  const method = { paste: 'API key', code: 'Code sign-in', none: 'Local' }[provider.connect];
+  const method = { paste: 'API key', code: 'Code sign-in' }[provider.connect];
   const heading = useId();
 
   return (
@@ -108,9 +108,7 @@ function AccountRow(props: AccountRowProps): ReactNode {
             {provider.name} · {method}
           </span>
         </div>
-        <p className={pageStyles.muted}>
-          {formatProviderState({ ...account, connect: provider.connect })}
-        </p>
+        <p className={pageStyles.muted}>{formatProviderState(account)}</p>
         {account.signIn?.state === 'failed' ? (
           <p role="alert">The sign-in did not finish. {account.signIn.reason}</p>
         ) : null}
@@ -153,25 +151,23 @@ function AccountRow(props: AccountRowProps): ReactNode {
           .map((use) => (
             <PermissionControl key={use.id} account={account} use={use} />
           ))}
-        {provider.connect === 'none' ? null : (
-          <div
-            className={css({
-              display: 'flex',
-              gap: '2',
-              flexWrap: 'wrap',
-              '& > form': { width: 'full' },
-            })}
-          >
-            {account.signIn?.state === 'waiting' ? null : (
-              <KeyForm account={account} provider={provider} />
-            )}
-            <DisconnectControl
-              account={account}
-              provider={provider}
-              onDisconnected={onDisconnected}
-            />
-          </div>
-        )}
+        <div
+          className={css({
+            display: 'flex',
+            gap: '2',
+            flexWrap: 'wrap',
+            '& > form': { width: 'full' },
+          })}
+        >
+          {account.signIn?.state === 'waiting' ? null : (
+            <KeyForm account={account} provider={provider} />
+          )}
+          <DisconnectControl
+            account={account}
+            provider={provider}
+            onDisconnected={onDisconnected}
+          />
+        </div>
       </section>
     </SlippedCard>
   );
