@@ -184,7 +184,8 @@ stand-in from the feature's test utilities.
 
 ## Checks
 
-Run each check from the repo root. CI runs every one of them on each pull request.
+CI runs every one of these checks from the repo root on each pull request. Before you run one
+yourself, see which to leave to CI under "Toolchain" in [AGENTS.md](../../AGENTS.md).
 
 `bun run boundaries` refuses:
 
@@ -278,7 +279,8 @@ example, the kernel may write `time`, because a time is a kind of field there.
 ## Adding a shared part
 
 The design system in `libs/design-system/` draws each control and layout that the web client's
-screens share. When a part lacks something a screen needs, extend that part.
+screens share, so that every screen looks and works alike. When a part lacks something a screen
+needs, extend that part. The [lint check](#checks) refuses a feature that draws its own.
 
 1. Put a new part in a folder of its own under `libs/design-system/src/`, and export it from
    `src/index.ts`.
