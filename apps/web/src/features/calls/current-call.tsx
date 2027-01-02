@@ -59,17 +59,19 @@ export function CurrentCall(props: CurrentCallProps): ReactNode {
               <p className={errorWordsStyles} role="alert">
                 {snapshot.refusal}
               </p>
-              {snapshot.refusal === RING_OVER ? null : (
-                <Pressable
-                  size="medium"
-                  kind="plain"
-                  label="Try again"
-                  onClick={() => {
-                    void session.retry();
-                  }}
-                />
-              )}
-              <Pressable size="medium" kind="plain" label="Close" onClick={props.onDismiss} />
+              <Inline>
+                {snapshot.refusal === RING_OVER ? null : (
+                  <Pressable
+                    size="medium"
+                    kind="plain"
+                    label="Try again"
+                    onClick={() => {
+                      void session.retry();
+                    }}
+                  />
+                )}
+                <Pressable size="medium" kind="plain" label="Close" onClick={props.onDismiss} />
+              </Inline>
             </>
           ))
           .with('ended', () => (
