@@ -1,5 +1,5 @@
 import { match } from 'ts-pattern';
-import type { DescriptionField } from '../../types.ts';
+import type { AskField } from '../../types.ts';
 import type { AttemptResult, UnknownReason } from '../types.ts';
 import { pickNextTryAt } from './pick-next-try-at.ts';
 
@@ -10,7 +10,7 @@ export type AttemptStep<Sent> =
   | {
       readonly kind: 'ask';
       readonly sentence: string;
-      readonly fields: readonly DescriptionField[];
+      readonly fields: readonly AskField[];
       readonly mayHaveChanged: boolean;
     }
   | { readonly kind: 'unknown' }

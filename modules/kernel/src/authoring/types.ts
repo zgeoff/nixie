@@ -69,6 +69,11 @@ export type DescriptionField =
       readonly facts?: FileFacts;
     };
 
+// A line of a card that an attempt raises, which only shows something.
+export type AskField =
+  | { readonly label: string; readonly value: string }
+  | Extract<DescriptionField, { readonly html: string } | { readonly file: SubjectRef }>;
+
 export interface Description {
   readonly sentence: string;
   readonly fields: readonly DescriptionField[];

@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { done } from '../../authoring/done.ts';
-import type { JsonObject } from '../../core-tier/types.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
 import type { ProbeResult } from '../../types.ts';
 import { whenDone } from './when-done.ts';
@@ -13,7 +12,7 @@ export interface CourierRequest {
   readonly key: string;
   readonly attempt: number;
   readonly to: string;
-  readonly given: JsonObject | null;
+  readonly isAnswered: boolean;
   readonly signal: AbortSignal;
 }
 
@@ -109,7 +108,7 @@ export function buildTestCourier(mailbox: Mailbox) {
           key: context.key,
           attempt: context.attempt,
           to: intent.to,
-          given: context.given,
+          isAnswered: context.isAnswered,
           signal: context.signal,
         };
 

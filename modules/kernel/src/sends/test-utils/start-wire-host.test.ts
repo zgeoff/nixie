@@ -30,12 +30,7 @@ function setupTest() {
     asking: () =>
       Promise.reject(new NeedsUserError('north asks: which street?', { changed: 'nothing' })),
     askingAfter: () =>
-      Promise.reject(
-        new NeedsUserError('north asks: which street?', {
-          fields: [{ label: 'Street', edit: { path: ['street'], kind: 'text' } }],
-          changed: 'unknown',
-        }),
-      ),
+      Promise.reject(new NeedsUserError('north asks: which street?', { changed: 'unknown' })),
     finds: (found: ProbeResult<string>) => () => Promise.resolve(found),
 
     // An office that keeps no book has nothing to look in.
@@ -62,7 +57,7 @@ function setupTest() {
     'a probe after your answer': async (line: Line) => {
       const begun = await begin(line, office.askingAfter);
 
-      await begun.host.answer('approve', { street: 'Fern Row' });
+      await begun.host.answer('approve');
 
       return begun;
     },
@@ -675,7 +670,7 @@ test.each([
   async (row) => {
     const ctx = setupTest();
     const line = ctx.buildLine({ retry: row.retry });
-    const given: unknown[] = [];
+    const answered: boolean[] = [];
 
     line.attempt = ctx.office.askingAfter;
     line.look = ctx.office.keeps(row.found);
@@ -686,12 +681,12 @@ test.each([
     await host.pass(5000);
 
     line.attempt = (wire) => {
-      given.push(wire.given);
+      answered.push(wire.isAnswered);
 
       return Promise.resolve('receipt-2');
     };
 
-    await host.answer('approve', { street: 'Fern Row' });
+    await host.answer('approve');
 
     const attemptsAtAnswer = line.attempts.length;
 
@@ -702,7 +697,7 @@ test.each([
     expect({
       ...settled,
       attemptsAtAnswer,
-      given,
+      answered,
       keys: new Set(line.attempts).size,
     }).toStrictEqual({
       sends: [{ outcome: 'done' }],
@@ -710,7 +705,7 @@ test.each([
       attempts: 2,
       looks: row.looks,
       attemptsAtAnswer: row.attemptsAtAnswer,
-      given: [{ street: 'Fern Row' }],
+      answered: [true],
       keys: 1,
     });
   },
@@ -936,9 +931,9 @@ test('it asks whether a wire went after a restore, when nobody can tell what bec
 });
 
 test.each([
-  ['restart', { outcome: 'done' }, 2, [{ street: 'Fern Row' }]],
-  ['crash', { outcome: 'done' }, 2, [{ street: 'Fern Row' }]],
-  ['pause', { outcome: 'done' }, 2, [{ street: 'Fern Row' }]],
+  ['restart', { outcome: 'done' }, 2, [true]],
+  ['crash', { outcome: 'done' }, 2, [true]],
+  ['pause', { outcome: 'done' }, 2, [true]],
   ['stop', { outcome: 'abandoned', mayHaveGone: true }, 1, []],
   ['forget', { outcome: 'abandoned', mayHaveGone: true }, 1, []],
 ] as const)(
@@ -947,7 +942,7 @@ test.each([
     const ctx = setupTest();
     const line = ctx.buildLine();
     const rules = { areBroken: false };
-    const given: unknown[] = [];
+    const answered: boolean[] = [];
 
     line.attempt = ctx.office.askingAfter;
     line.look = ctx.office.finds({ kind: 'unknown' });
@@ -961,10 +956,10 @@ test.each([
 
     const sent = await host.send('north 7', { job: 'j-1' });
 
-    await host.answer('approve', { street: 'Fern Row' });
+    await host.answer('approve');
 
     line.attempt = (wire) => {
-      given.push(wire.given);
+      answered.push(wire.isAnswered);
 
       return Promise.resolve('receipt-2');
     };
@@ -985,13 +980,13 @@ test.each([
 
     const settled = await ctx.readEnd(host, line);
 
-    expect({ ...settled, looksBefore: looks, given }).toStrictEqual({
+    expect({ ...settled, looksBefore: looks, answered }).toStrictEqual({
       sends: [end],
       questions: [],
       attempts,
       looks: 1,
       looksBefore: 1,
-      given: [...answers],
+      answered: [...answers],
     });
   },
 );

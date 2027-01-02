@@ -26,11 +26,10 @@ and nixie removes them before the schema, the check and the rules see the new in
 
 A question about a send with an unknown outcome offers retry, happened or drop, except in the cases
 in [decision 0019](0019-never-retry-a-possibly-sent-action-blindly.md). A question that a send's
-attempt raises, because the service needs something from you, shows the attempt's sentence and the
-fields it asks you to fill in. It offers approve, which hands what you filled in to the next
-attempt, or reject, which calls the action off. nixie records with each question the version of the
-description it showed you. When your answer names an older version, nixie replies `stale`, with the
-current description.
+attempt raises, because the service needs something from you, shows the attempt's sentence and any
+lines under it. It offers approve, which starts the next attempt, or reject, which calls the action
+off. nixie records with each question the version of the description it showed you. When your answer
+names an older version, nixie replies `stale`, with the current description.
 
 The actor that asked can withdraw its question, in work of the same cause. nixie withdraws a
 question itself when what its action would use changes, and the asker reads only that the question

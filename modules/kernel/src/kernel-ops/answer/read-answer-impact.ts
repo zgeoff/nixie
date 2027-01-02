@@ -46,7 +46,7 @@ export async function readAnswerImpact(
     return { impact: plan.impact, answers: null };
   }
 
-  // What the user fills in for an attempt changes nothing of the action they approved.
+  // A question about a send takes no edits.
   const edits = row?.send_id === null ? (answer.edits ?? []) : [];
   const actionID = toTagged<ActionID>(plan.actionID);
 

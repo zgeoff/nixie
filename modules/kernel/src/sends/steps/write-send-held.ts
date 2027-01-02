@@ -2,7 +2,7 @@ import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { KernelWriteTx } from '../../kernel-parts.ts';
 import type { QuestionDraft } from '../../questions/types.ts';
-import type { ActionID, DescriptionField, Question, Ruling, SendID } from '../../types.ts';
+import type { ActionID, AskField, Question, Ruling, SendID } from '../../types.ts';
 import { askChoices, attemptChoices } from '../constants.ts';
 import { parseSendUses } from '../parse-send-uses.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
@@ -21,7 +21,7 @@ export type HeldAttempt =
       readonly kind: 'asked';
       readonly attempt: number;
       readonly sentence: string;
-      readonly fields: readonly DescriptionField[];
+      readonly fields: readonly AskField[];
       readonly mayHaveChanged: boolean;
     };
 

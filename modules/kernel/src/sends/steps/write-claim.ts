@@ -2,9 +2,7 @@ import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { buildActionOrigin } from '../../act/build-action-origin.ts';
-import { parseOrNull } from '../../act/parse-or-null.ts';
 import type { WaitMarks } from '../../act/types.ts';
-import type { JsonObject } from '../../core-tier/types.ts';
 import { readHoldFacts } from '../../holds/read-holds.ts';
 import { readSendHolds } from '../../holds/read-send-holds.ts';
 import type { InstalledOperation, KernelWriteTx } from '../../kernel-parts.ts';
@@ -27,7 +25,6 @@ import { pickClaimBar } from '../decide/pick-claim-bar.ts';
 import { pickRetryRule } from '../decide/pick-retry-rule.ts';
 import { isSendAway } from '../is-send-away.ts';
 import { parseRetryRule } from '../parse-retry-rule.ts';
-import { parseSendPayload } from '../parse-send-payload.ts';
 import { resolveStartBefore } from '../resolve-start-before.ts';
 import { resolveTries } from '../resolve-tries.ts';
 import type { SendsDeps } from '../types.ts';
@@ -61,7 +58,7 @@ export interface ClaimedAttempt {
   // How many attempts it gets in all.
   readonly tries: number;
   readonly times: SendTimes;
-  readonly given: JsonObject | null;
+  readonly isAnswered: boolean;
 }
 
 // Marks the attempt started once the policy allows it. Gives unchecked when nothing asked the policy,
@@ -240,8 +237,6 @@ export async function writeClaim(
 
   invariant(action !== null, 'a send belongs to a recorded action');
 
-  const given = await readGiven(ktx, deps, row.given_event_id);
-
   // Judged last, by the clock, so nothing is read between these looks and the start.
   if (isTooLate()) {
     await writeEndedLate();
@@ -283,7 +278,7 @@ export async function writeClaim(
       approvedAtMs: row.answered_at_ms,
       startedAtMs: ktx.nowMs,
     },
-    given,
+    isAnswered: row.given_event_id !== null,
   };
 }
 
@@ -292,26 +287,4 @@ function buildNewPlaceReason(places: readonly string[]): Ruling['reason'] {
     text: `it would now contact ${places.join(' and ')}, which the card you approved did not name`,
     credits: [],
   };
-}
-
-// What the user filled in when the attempt before asked, read back at each claim, after a restart
-// too. The send keeps its answer when the action is forgotten.
-async function readGiven(
-  ktx: KernelWriteTx,
-  deps: SendsDeps,
-  eventID: string | null,
-): Promise<JsonObject | null> {
-  if (eventID === null) {
-    return null;
-  }
-
-  const read = await deps.context.log.readPayload(ktx.tx, eventID);
-
-  if (read.kind !== 'present') {
-    return null;
-  }
-
-  const payload = parseOrNull(() => parseSendPayload('kernel.send-answered', read.payload));
-
-  return payload?.given ?? null;
 }
