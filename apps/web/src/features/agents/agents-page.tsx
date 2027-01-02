@@ -78,6 +78,9 @@ export function AgentsPage(props: AgentsPageProps): ReactNode {
         />
         {listed.isPending ? <Loading>Loading agents…</Loading> : null}
         <ReadProblem read={listed}>The agents did not load.</ReadProblem>
+        {model.installed && agents !== undefined ? (
+          <ReadProblem read={model.query}>The default model did not load.</ReadProblem>
+        ) : null}
         {agents === undefined ? null : (
           <>
             {isAdding ? (

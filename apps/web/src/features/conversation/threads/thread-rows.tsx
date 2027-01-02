@@ -21,6 +21,9 @@ interface ThreadRowsProps {
   // the names of the agents, or nothing in the sidebar, which shows subjects alone
   readonly names?: ReadonlyMap<string, string>;
   readonly ids?: readonly ThreadID[];
+
+  // why the main conversation shows no title, or an old one
+  readonly homeProblem?: ReactNode;
 }
 
 // A pin outside the loaded pages needs a separate read. Only read another batch when asked.
@@ -48,7 +51,12 @@ export function ThreadRows(props: ThreadRowsProps): ReactNode {
           return thread === undefined && threadID !== CONVERSATION_THREAD_ID ? (
             <OlderPin key={threadID} {...item} />
           ) : (
-            <ThreadRow key={threadID} {...item} thread={thread} />
+            <ThreadRow
+              key={threadID}
+              {...item}
+              problem={threadID === CONVERSATION_THREAD_ID && props.homeProblem}
+              thread={thread}
+            />
           );
         })}
       </List>

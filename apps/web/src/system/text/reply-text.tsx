@@ -1,6 +1,7 @@
 import { css } from '@heynixie/design-system/css';
 import type { ComponentProps, ReactNode } from 'react';
 import { createContext, use, useId } from 'react';
+import type { ExtraProps } from 'react-markdown';
 import Markdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { SourceCode } from './source-code.tsx';
@@ -87,6 +88,8 @@ export function ReplyText(props: ReplyTextProps): ReactNode {
             components={{
               // oxlint-disable-next-line id-length -- react-markdown keys each component by its HTML tag, here `a`
               a: ReplyLink,
+              // oxlint-disable-next-line id-length -- react-markdown keys each component by its HTML tag, here `p`
+              p: ReplyParagraph,
               img: ReplyImage,
               table: ReplyTable,
               h2: ReplyHeading,
@@ -149,6 +152,19 @@ function readDataProp(props: object, name: string): unknown {
 }
 
 const storedImagePrefix = 'image:';
+
+// A stored image can stand beside the reason it did not load, and HTML allows no such block in a
+// paragraph.
+function ReplyParagraph(props: ComponentProps<'p'> & ExtraProps): ReactNode {
+  const hasStoredImage = props.node?.children.some(
+    (child) =>
+      child.type === 'element' &&
+      child.tagName === 'img' &&
+      String(child.properties.src).startsWith(storedImagePrefix),
+  );
+
+  return hasStoredImage === true ? <div>{props.children}</div> : <p>{props.children}</p>;
+}
 
 // An image would load from wherever the reply points, so it renders as a link. HTML breaks an
 // anchor nested in another anchor, so inside a link the image renders as its label alone. Only a

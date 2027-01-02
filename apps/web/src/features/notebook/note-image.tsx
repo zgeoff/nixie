@@ -1,4 +1,4 @@
-import { Badge } from '@heynixie/design-system';
+import { Badge, ReadFailure } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -26,14 +26,28 @@ export function NoteImage(props: NoteImageProps): ReactNode {
 
   const opened = read.data?.kind === 'opened' ? read.data.file : undefined;
   const url = useBlobURL(opened);
+  const shown = url === null ? null : <img alt={props.alt} className={picture} src={url} />;
+
+  if (read.isError) {
+    return (
+      <>
+        {shown}
+        <ReadFailure
+          isRetrying={read.isFetching}
+          onRetry={() => {
+            void read.refetch();
+          }}
+          size="inline"
+        >
+          The picture did not load.
+        </ReadFailure>
+      </>
+    );
+  }
 
   if (opened === undefined && !read.isPending) {
     return <Badge tone="plain">Picture unavailable</Badge>;
   }
 
-  return url === null ? (
-    <Badge tone="plain">Loading the picture…</Badge>
-  ) : (
-    <img alt={props.alt} className={picture} src={url} />
-  );
+  return shown ?? <Badge tone="plain">Loading the picture…</Badge>;
 }

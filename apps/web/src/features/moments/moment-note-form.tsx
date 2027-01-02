@@ -9,7 +9,7 @@ import { useMomentChange } from './use-moment-change.ts';
 import { useMomentDraft } from './use-moment-draft.ts';
 
 export interface MomentNoteFormProps extends MomentPartProps {
-  // the read of the moment, when nothing else on the page can say that it failed
+  // the read of the moment, which the form says failed, because it covers the page
   readonly read?: ReadProblemProps['read'];
   readonly onSaved: () => void;
   readonly onClose: () => void;

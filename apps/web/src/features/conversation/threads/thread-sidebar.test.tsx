@@ -57,6 +57,49 @@ test('it shows home once, alongside recent threads and scheduled openings', asyn
   ]);
 });
 
+test('it reads the title of the main conversation again when you ask, after it did not load', async () => {
+  const stub = buildStubNixie({
+    'agents.list': { agents: [], defaultAgentID: null },
+    'conversation.list': { items: [], next: 'earlier' },
+  });
+
+  stub.updateResult('conversation.read-thread', {
+    kind: 'unreachable',
+    operation: 'conversation.read-thread',
+  });
+
+  const rendered = renderWithRouter(<ThreadSidebar />, {
+    nixie: stub.nixie,
+    modules: [conversationModule],
+  });
+
+  const user = userEvent.setup();
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The title did not load.');
+
+  stub.updateValue('conversation.read-thread', {
+    thread: {
+      threadID: 'conversation',
+      subject: 'The long walk',
+      hasCustomTitle: true,
+      heartbeatMinutes: null,
+      membershipVersion: 1,
+      participants: [],
+    },
+    messages: [],
+    next: null,
+  });
+
+  await user.click(rendered.getByRole('button', { name: 'Try again' }));
+
+  const home = await rendered.findByRole('link', { name: 'The long walk' });
+
+  expect(home).toHaveAttribute('href', '/');
+  expect(rendered.queryByRole('alert')).toBeNull();
+});
+
 test('it names home after the agent in its inbox even when another agent is the default', async () => {
   const stub = buildStubNixie({
     'agents.list': {

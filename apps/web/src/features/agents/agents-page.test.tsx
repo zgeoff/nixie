@@ -814,6 +814,42 @@ test('it says that a clone gets every tool when the agent it copies has them', a
   expect(within(rendered.getByRole('dialog')).getByText('Every tool')).toBeInTheDocument();
 });
 
+test('it keeps the default model when reading it again fails, and reads it once more when you ask', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agents.list', {
+    defaultAgentID: 'one',
+    agents: [
+      { agentID: 'one', name: 'Finch', state: 'active', model: null, memory: true, tools: [] },
+    ],
+  });
+
+  const readModel = mock<() => Promise<string>>()
+    .mockResolvedValueOnce('skylark')
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockResolvedValue('sparrow');
+
+  const rendered = renderWithRouter(
+    <AgentsPage sources={{ model: { operation: 'models.read', read: readModel } }} />,
+    { nixie: ctx.stub.nixie, modules: [modelsModule] },
+  );
+
+  const shown = await rendered.findByText('Default (skylark)');
+
+  reconnectBrowser();
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The default model did not load.');
+  expect(shown).toBeVisible();
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Try again' }));
+
+  await expect(rendered.findByText('Default (sparrow)')).resolves.toBeVisible();
+
+  expect(rendered.queryByRole('alert')).toBeNull();
+});
+
 test('it follows the saved default and keeps the default agent from being retired', async () => {
   const ctx = setupTest();
 

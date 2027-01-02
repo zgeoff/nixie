@@ -55,6 +55,49 @@ test('it finds a subject and opens the public thread address', async () => {
   });
 });
 
+test('it reads the title of the main conversation again when you ask, after it did not load', async () => {
+  const stub = buildStubNixie({
+    'agents.list': { agents: [], defaultAgentID: null },
+    'conversation.list': { items: [], next: 'earlier' },
+  });
+
+  stub.updateResult('conversation.read-thread', {
+    kind: 'unreachable',
+    operation: 'conversation.read-thread',
+  });
+
+  const rendered = renderWithRouter(<ThreadsPage />, {
+    nixie: stub.nixie,
+    modules: [conversationModule],
+  });
+
+  const user = userEvent.setup();
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The title did not load.');
+
+  stub.updateValue('conversation.read-thread', {
+    thread: {
+      threadID: 'conversation',
+      subject: 'The long walk',
+      hasCustomTitle: true,
+      heartbeatMinutes: null,
+      membershipVersion: 1,
+      participants: [],
+    },
+    messages: [],
+    next: null,
+  });
+
+  await user.click(rendered.getByRole('button', { name: 'Try again' }));
+
+  const home = await rendered.findByRole('link', { name: 'The long walk' });
+
+  expect(home).toHaveAttribute('href', '/');
+  expect(rendered.queryByRole('alert')).toBeNull();
+});
+
 test('it saves the requested limit and shows if the limit has already changed again', async () => {
   const stub = buildStubNixie({
     'agents.list': { agents: [], defaultAgentID: null },
