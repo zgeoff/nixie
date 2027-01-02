@@ -371,15 +371,6 @@ export interface CallRow {
   ended_by: CallEnd | null;
 }
 
-interface SpeechRow {
-  // Always 1, so there is one row at most.
-  id: number;
-  subject_id: string;
-  key_ref: string;
-  action_id: string;
-  event_id: string | null;
-}
-
 interface ToolUseRow {
   call_id: string;
 
@@ -397,7 +388,6 @@ interface ToolUseRow {
 export type CallsTables = SettingsTables<'calls', 'settings'> & {
   readonly calls_calls: CallRow;
   readonly calls_tool_uses: ToolUseRow;
-  readonly calls_speech: SpeechRow;
 };
 
 export interface CallsScope {

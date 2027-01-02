@@ -13,16 +13,12 @@ async function setupTest() {
       actorID: 'first-actor',
       name: 'Wren',
       state: 'active' as const,
-      actorSource: 'installation' as const,
-      registeredSeq: 10,
     },
     {
       agentID: 'second',
       actorID: 'second-actor',
       name: 'Tern',
       state: 'retired' as const,
-      actorSource: 'kernel' as const,
-      registeredSeq: 11,
     },
   ];
 

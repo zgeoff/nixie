@@ -1,9 +1,7 @@
-import type { CheckUpgradeContact } from '../act/check-upgrade-contact.ts';
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { BroughtReach } from '../authoring/to-brought-reach.ts';
 import type { EventEnvelope, KeyRing, Store, SubjectRef } from '../core-tier/types.ts';
 import type { PassNetwork } from '../network/types.ts';
-import type { ExpireQuestions } from '../questions/expire-changed-questions.ts';
 import type { KernelSubjectType, KernelTables } from '../schema/kernel-tables.ts';
 import type {
   ActionID,
@@ -389,10 +387,6 @@ export interface HostPlan<
 
   readonly findGrant?: (actorID: string) => ActorGrant | null;
 
-  // Identities recorded outside the kernel before it provided actor creation. A former
-  // installation role must match both the stored binding and the ID in the old record.
-  readonly importActors?: () => readonly ImportedActor[];
-
   readonly authority?: Authority;
 
   // The way out of nixie. Left out, no work reaches anything.
@@ -421,9 +415,6 @@ export interface HostPlan<
   // The name and type of a file a card shows, or null when nothing holds it. Left out, a card shows
   // no file's name.
   readonly readFileFacts?: ReadFileFacts;
-
-  // After services are ready, before any restored send or worker runs.
-  readonly upgrade?: WiredPort<[expire: ExpireQuestions, checks: CheckUpgradeContact], void>;
 
   // Retired operations can still prove who approved a background contact.
   readonly formerOperations?: ReadonlyMap<string, string>;
@@ -471,11 +462,6 @@ export interface Authority {
 export interface ActorGrant {
   readonly label: string;
   readonly subject: SubjectRef;
-}
-
-export interface ImportedActor extends ListedActor {
-  readonly role?: string;
-  readonly onImport?: WiredPort<[], void>;
 }
 
 export interface ListedActor {

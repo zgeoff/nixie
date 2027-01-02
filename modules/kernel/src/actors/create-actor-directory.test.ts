@@ -89,49 +89,6 @@ test('it refuses a retired installation binding on the next start', async () => 
   await expect(kernel.restart()).rejects.toThrow(/archivist.*retired/u);
 });
 
-test.each([
-  { id: 'worker', role: undefined },
-  { id: 'system/worker', role: undefined },
-  { id: 'another', role: 'worker' },
-  { id: 'another', role: 'lost' },
-])('it refuses a conflicting old identity %j before workers start', async (entry) => {
-  const started = startTestHost({
-    features: [],
-    actors: [{ id: 'worker', label: 'Worker' }],
-    importActors: () => [
-      {
-        actor: { id: entry.id, label: 'Archived' },
-        state: 'active',
-        ...(entry.role === undefined ? {} : { role: entry.role }),
-      },
-    ],
-  });
-
-  await expect(started).rejects.toThrow(/"reason":"actors"/u);
-});
-
-test('it imports an old actor once and keeps its retirement through replay', async () => {
-  const actor = { id: 'former', label: 'Former' };
-
-  const kernel = await startTestHost({
-    features: [],
-    actors: [{ id: 'reader', label: 'Reader' }],
-    importActors: () => [{ actor, state: 'retired' }],
-  });
-
-  const next = await kernel.restart();
-
-  const list = await next.host
-    .capability({ id: 'reader', label: 'Reader' }, ['kernel.actors'])
-    .act('kernel.actors', {});
-
-  expect(list.kind === 'done' && list.value.filter((entry) => entry.id === actor.id)).toStrictEqual(
-    [{ ...actor, state: 'retired' }],
-  );
-
-  expect(() => next.host.capability(actor, [])).toThrow(/retired/u);
-});
-
 test('it can retire a just-created actor in the same write', async () => {
   const ctx = await setupTest();
 

@@ -15,7 +15,6 @@ export interface ActorDirectory {
   readonly has: (id: string) => boolean;
   readonly findGrant: (id: string) => SubjectRef | null;
   readonly isBound: (id: string, cause: readonly SubjectRef[]) => boolean;
-  readonly isImported: (id: string) => boolean;
   readonly isRetired: (id: string) => boolean;
   readonly list: () => readonly ListedActor[];
 }
@@ -26,7 +25,6 @@ export function createActorDirectory(
   findGrant?: (actorID: string) => ActorGrant | null,
 ): ActorDirectory {
   const actors = new Map<string, Actor>();
-  const imported = new Set<string>();
   const retired = new Set<string>();
 
   const remember = (actor: Actor) => {
@@ -63,10 +61,6 @@ export function createActorDirectory(
           const label = parseStored(event.kind, identity, event.data).label;
 
           remember({ id: event.subject.id, label });
-
-          if (event.clear['imported'] === true) {
-            imported.add(event.subject.id);
-          }
         }
       },
       forget: (event) => {
@@ -79,7 +73,6 @@ export function createActorDirectory(
       clear: () => {
         actors.clear();
         retired.clear();
-        imported.clear();
       },
     },
     install: (named) => {
@@ -113,7 +106,6 @@ export function createActorDirectory(
         (grant === null || grant === undefined || isCausedBy(cause, grant.subject))
       );
     },
-    isImported: (id) => imported.has(id),
     isRetired: (id) => retired.has(id),
     list: () =>
       [...actors.values()].map((actor) => ({

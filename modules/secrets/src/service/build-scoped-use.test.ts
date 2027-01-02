@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { defineFeature } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
+import invariant from 'tiny-invariant';
 import { withSecrets } from '../sealed/with-secrets.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import { buildPlainNetwork } from '../test-utils/build-plain-network.ts';
@@ -79,6 +80,27 @@ async function setupTest() {
       host.host.writePorts((wired) =>
         first.shared.put({ wired }, { value: 'mint-sprig-rose', label: 'garden' }),
       ),
+
+    // Moves a key to the scoped holder, as an earlier release recorded it, and restarts.
+    restartMoved: async (ref: string) => {
+      const owner = first.service.owner;
+
+      invariant(owner !== undefined, 'the secrets service keeps its own records');
+
+      await host.write(owner, (tx) =>
+        tx.append({
+          kind: 'secrets.transferred',
+          subject: tx.newSubject('secrets.secret'),
+          clear: { ref, from: 'shop/prior/', to: 'shop/orders/' },
+        }),
+      );
+
+      const next = create();
+
+      const restarted = await host.restart([next.feature], [next.service]);
+
+      return { ...next, host: restarted };
+    },
   };
 }
 
@@ -191,27 +213,25 @@ test('it interrupts only the requests made under the withdrawn permission', asyn
   await second.body?.cancel();
 });
 
-test('it transfers a pasted key with no recorded sites without granting any use', async () => {
+test('it sends a moved key only under a grant of its new holder', async () => {
   const ctx = await setupTest();
 
   const old = await ctx.host.host.writePorts((wired) =>
     ctx.former.put({ wired }, { value: 'maple-acorn-mist', label: 'green' }),
   );
 
-  const result = await ctx.host.host.writePorts((wired) =>
-    ctx.service.transfer(wired, { ref: old.ref, from: 'shop/prior/', to: 'shop/orders/' }),
-  );
-
-  expect(result).toStrictEqual({ sites: null });
+  const next = await ctx.restartMoved(old.ref);
 
   await expect(
-    ctx.web.fetch(`${ctx.origin}/seeds`, { secret: ctx.shared.sealFor(old.ref, 'seeds', 'new') }),
+    next.web.fetch(`${ctx.origin}/seeds`, {
+      secret: next.shared.sealFor(old.ref, 'seeds', 'new'),
+    }),
   ).rejects.toBeInstanceOf(SecretRefusedError);
 
   ctx.grants.set('new', ctx.sites);
 
-  const reply = await ctx.web.fetch(`${ctx.origin}/seeds`, {
-    secret: ctx.shared.sealFor(old.ref, 'seeds', 'new'),
+  const reply = await next.web.fetch(`${ctx.origin}/seeds`, {
+    secret: next.shared.sealFor(old.ref, 'seeds', 'new'),
   });
 
   expect(reply.status).toBe(200);
@@ -219,22 +239,16 @@ test('it transfers a pasted key with no recorded sites without granting any use'
   await reply.body?.cancel();
 });
 
-test('it keeps the exact transferred reference after restart and denies its old holder', async () => {
+test('it lists a moved key under its new holder after a restart and denies its old one', async () => {
   const ctx = await setupTest();
 
   const old = await ctx.host.host.writePorts((wired) =>
     ctx.former.put({ wired }, { value: 'spade-flower-lamp', label: 'plot', sites: ctx.sites }),
   );
 
-  await ctx.host.host.writePorts((wired) =>
-    ctx.service.transfer(wired, { ref: old.ref, from: 'shop/prior/', to: 'shop/orders/' }),
-  );
+  const next = await ctx.restartMoved(old.ref);
 
-  const next = ctx.create();
-
-  const restarted = await ctx.host.restart([next.feature], [next.service]);
-
-  const listed = await restarted.host.readPorts(async (wired) => {
+  const listed = await next.host.host.readPorts(async (wired) => {
     const former = await next.former.list({ wired });
     const current = await next.shared.list({ wired });
 

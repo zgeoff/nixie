@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { JsonObject } from '@heynixie/kernel';
 import { startTestDistribution } from '@heynixie/test-distribution';
 import invariant from 'tiny-invariant';
 import { agents } from './agents.ts';
@@ -38,12 +39,16 @@ async function setupTest() {
     accounts,
     tools,
     owner: distribution.owner,
-    upgrade: () =>
-      distribution.kernel.host.writePorts((wired) =>
-        registry.upgradeOperations(wired, (names) => ({
-          operations: names.filter((name) => name !== 'workshop.share'),
-          withheld: names.filter((name) => name === 'workshop.share'),
-        })),
+
+    // Gives a new agent a second version with this body, as an earlier release stored it.
+    writeStoredBody: (agentID: string, body: JsonObject) =>
+      distribution.kernel.write(registry.feature, (tx) =>
+        tx.append({
+          kind: 'agents.agent-edited',
+          subject: { type: 'agents.agent', id: agentID },
+          clear: { versions: { change: 'edit', version: 2 } },
+          payload: { body },
+        }),
       ),
     chooseAgent: async () => {
       const agent = await distribution.owner.act('agents.create', { name: 'Alder' });
@@ -58,7 +63,7 @@ async function setupTest() {
   };
 }
 
-test('it lists the exact tool grant that needs review after an upgrade and keeps other tools', async () => {
+test('it lists the tools withheld from an agent beside the tools it keeps', async () => {
   const ctx = await setupTest();
 
   ctx.tools.push(
@@ -71,7 +76,15 @@ test('it lists the exact tool grant that needs review after an upgrade and keeps
     tools: ['workshop_read', 'workshop_share'],
   });
 
-  await ctx.upgrade();
+  await ctx.writeStoredBody(agent.agentID, {
+    name: 'Saffron',
+    persona: null,
+    instructions: null,
+    model: null,
+    sharedMemory: true,
+    operations: ['workshop.read'],
+    withheldOperations: ['workshop.share'],
+  });
 
   const listed = await ctx.owner.act('agents.list', {});
 

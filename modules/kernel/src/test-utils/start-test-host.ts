@@ -96,7 +96,6 @@ export interface TestHostOptions<
 
   readonly authority?: HostPlan<Features, Services>['authority'];
   readonly findGrant?: HostPlan<Features, Services>['findGrant'];
-  readonly importActors?: HostPlan<Features, Services>['importActors'];
 
   // Whether the chain of callers behind work resolves; every one does by default.
   readonly startMs?: number;
@@ -107,9 +106,9 @@ export interface TestHostOptions<
   // Reads the name and type of a file a card shows; by default a card shows no file's name.
   readonly readFileFacts?: ReadFileFacts;
 
-  // Hears each answer to a card the rules raised; nobody does by default.
-  readonly upgrade?: NonNullable<HostPlan<readonly Feature[]>['upgrade']>;
   readonly formerOperations?: ReadonlyMap<string, string>;
+
+  // Hears each answer to a card the rules raised; nobody does by default.
   readonly onAnswered?: NonNullable<HostPlan<readonly Feature[]>['onAnswered']>;
 
   // The kernel's own ports, which each restart binds to the host it starts.
@@ -324,7 +323,6 @@ async function startOnStore<
       coversContact: (id, _action, work) => id === OWNER.id && work === undefined,
     },
     ...(options.findGrant === undefined ? {} : { findGrant: options.findGrant }),
-    ...(options.importActors === undefined ? {} : { importActors: options.importActors }),
     ...(options.network === undefined ? {} : { network: options.network }),
     whenUnknown: options.whenUnknown ?? { read: 'ask', change: 'ask' },
     ...(options.resultsKeptMs === undefined ? {} : { resultsKeptMs: options.resultsKeptMs }),
@@ -339,7 +337,6 @@ async function startOnStore<
         : options.outbox(wired, notice);
     },
     ...(options.readFileFacts === undefined ? {} : { readFileFacts: options.readFileFacts }),
-    ...(options.upgrade === undefined ? {} : { upgrade: options.upgrade }),
     ...(options.formerOperations === undefined
       ? {}
       : { formerOperations: options.formerOperations }),

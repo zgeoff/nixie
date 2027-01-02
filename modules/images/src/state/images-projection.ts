@@ -16,12 +16,9 @@ export const IMAGES_PROJECTION: Projection<ImagesTables> = {
     IMAGE_KINDS.named,
     IMAGE_KINDS.pinned,
     IMAGE_KINDS.unpinned,
-    IMAGE_KINDS.connected,
-    IMAGE_KINDS.disconnected,
   ],
   reset: async (db) => {
     await db.deleteFrom('images_images').execute();
-    await db.deleteFrom('images_keys').execute();
   },
   apply: (db, event) => writeEvent(db, event, false),
   forget: (db, event) => writeEvent(db, event, true),
@@ -54,21 +51,6 @@ async function writeEvent(db: ImagesDb, event: EventEnvelope, isForgotten: boole
     .with({ kind: IMAGE_KINDS.named }, () => writeNamed(db, event, isForgotten))
     .with({ kind: IMAGE_KINDS.pinned }, () => writePin(db, event, 1))
     .with({ kind: IMAGE_KINDS.unpinned }, () => writePin(db, event, 0))
-    .with({ kind: IMAGE_KINDS.connected }, async (connected) => {
-      const row = { subject_id: event.subject.id, ref: connected.clear.ref };
-
-      await db
-        .insertInto('images_keys')
-        .values({ provider: connected.clear.provider, ...row })
-        .onConflict((conflict) => conflict.column('provider').doUpdateSet(row))
-        .execute();
-    })
-    .with({ kind: IMAGE_KINDS.disconnected }, async (disconnected) => {
-      await db
-        .deleteFrom('images_keys')
-        .where('provider', '=', disconnected.clear.provider)
-        .execute();
-    })
     .exhaustive();
 }
 

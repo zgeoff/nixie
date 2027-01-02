@@ -253,15 +253,7 @@ export interface ImageRow {
 }
 
 export type ImagesTables = SettingsTables<'images', 'settings'> & {
-  readonly images_catalogues: {
-    provider: string;
-    models: string | null;
-    connected_event: string | null;
-  };
   readonly images_images: ImageRow;
-
-  // each file that a kept picture came from
-  readonly images_keys: { provider: string; subject_id: string; ref: string };
 };
 
 export interface ImagesScope {

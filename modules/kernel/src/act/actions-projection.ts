@@ -166,12 +166,6 @@ async function writeActionEvent(
     .where('action_id', '=', event.subject.id)
     .execute();
 
-  // An older routine read lists all that its page showed. Nothing finds an action by those, and a page
-  // that stays open writes millions of them.
-  if (clear.routine === true) {
-    return;
-  }
-
   if (clear.reads.length > 0) {
     await db
       .insertInto('kernel_action_reads')

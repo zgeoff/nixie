@@ -11,7 +11,7 @@ import type {
   InstallationRequest,
   ResolvedInstallation,
 } from '../installation/resolve-installation.ts';
-import type { Feature, ImportedActor, KernelPlan, StartResult } from '../types.ts';
+import type { Feature, KernelPlan, StartResult } from '../types.ts';
 import { buildEventMigrationRefusal } from './build-event-migration-refusal.ts';
 import { buildMigrateRefusal } from './build-migrate-refusal.ts';
 import { describeSync } from './describe-sync.ts';
@@ -28,7 +28,6 @@ export interface LoggedStore {
   readonly owners: ActionsEnv['owners'];
   readonly installation: ResolvedInstallation;
   readonly directory: ActorDirectory;
-  readonly imports: readonly ImportedActor[];
 
   // Set when the store is an old copy that nothing has started on yet.
   readonly copy: CopyMark | null;
@@ -48,7 +47,7 @@ export interface OpenPoints {
 export async function openLoggedStore(
   plan: Pick<
     KernelPlan<readonly Feature[]>,
-    'store' | 'keyRing' | 'clock' | 'ids' | 'features' | 'findGrant' | 'importActors'
+    'store' | 'keyRing' | 'clock' | 'ids' | 'features' | 'findGrant'
   >,
   request: InstallationRequest,
   points: OpenPoints,
@@ -100,8 +99,7 @@ export async function openLoggedStore(
     return ready;
   }
 
-  const imports = plan.importActors?.() ?? [];
-  const issue = findActorIssue(ready, directory, imports);
+  const issue = findActorIssue(ready, directory);
 
   if (issue !== null) {
     return { kind: 'refused', reason: 'actors', detail: issue };
@@ -109,7 +107,7 @@ export async function openLoggedStore(
 
   directory.install(ready.actors.values());
 
-  return { kind: 'opened', log, owners, installation: ready, copy, directory, imports };
+  return { kind: 'opened', log, owners, installation: ready, copy, directory };
 }
 
 // Refuses a key the log was not made with, then checks the installation before anything else

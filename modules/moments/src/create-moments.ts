@@ -1,7 +1,6 @@
 import { defineFeature } from '@heynixie/kernel';
 import type { ActionOrigin, Actor, SubjectRef } from '@heynixie/kernel';
 import { search } from '@heynixie/search';
-import { SYSTEM_FLAG } from '@heynixie/versions';
 import { MOMENT_TYPE, TOOL_USE_SHORT_ID_PREFIX } from './constants.ts';
 import { buildChangeState } from './operations/build-change-state.ts';
 import { buildEdit } from './operations/build-edit.ts';
@@ -50,7 +49,6 @@ export function createMoments(options: MomentOptions) {
   };
 
   return {
-    writeSystemBefore: kit.port((tx, seq: number) => items.writeFlagsBefore(tx, SYSTEM_FLAG, seq)),
     feature: kit.feature({
       about: 'keep, find, annotate and forget moments from a conversation.',
       operations: {

@@ -5,6 +5,7 @@ import { isRecord } from '@zgeoff/std';
 import { P, match } from 'ts-pattern';
 import { z } from 'zod';
 import { isInstalled } from '../accounts/is-installed.ts';
+import { parseActivatedPayload } from '../accounts/parse-activated-payload.ts';
 import { readHasApproval } from '../accounts/read-has-approval.ts';
 import { readLabel } from '../accounts/read-label.ts';
 import { readSelections } from '../accounts/read-selections.ts';
@@ -21,7 +22,6 @@ import type { RequestCopies } from '../copies/create-request-copies.ts';
 import { isKeepingCopies } from '../copies/is-keeping-copies.ts';
 import type { CopiesKept } from '../copies/types.ts';
 import { isPlainHTTP } from '../providers/is-plain-http.ts';
-import { parseConnectedPayload } from '../providers/parse-connected-payload.ts';
 import { readConnection } from '../providers/read-connection.ts';
 import { pickOverReason } from '../sign-in/pick-over-reason.ts';
 import { readSignIn } from '../sign-in/read-sign-in.ts';
@@ -381,7 +381,7 @@ async function readAccount(
 
   const opened = await tx.readPayload(row.account_event_id);
 
-  return opened.kind === 'present' ? (parseConnectedPayload(opened.payload).account ?? null) : null;
+  return opened.kind === 'present' ? (parseActivatedPayload(opened.payload).account ?? null) : null;
 }
 
 async function readShownSignIn(
