@@ -81,7 +81,10 @@ export function buildNixieCalls(
           label: read.label,
           revision: read.revision,
           uses: read.uses,
-          refused: (tx) => models.noteCredentialRefusal(tx, read),
+          refused: (tx) => models.noteCredentialResult(tx, read, 'refused'),
+          ...(read.wasRefused
+            ? { accepted: (tx) => models.noteCredentialResult(tx, read, 'accepted') }
+            : {}),
           open: (opening, context) => adapter.open(opening, { ...context, secret: read.secret }),
         };
       },

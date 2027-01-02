@@ -108,6 +108,7 @@ export interface ActiveGrant {
   readonly origin: string;
   readonly revision: number;
   readonly connectedSeq: number;
+  readonly wasRefused: boolean;
   readonly actionID: ActionID | null;
   readonly secret: SealedSecret;
   readonly sealRemoval?: (url: string) => SealedSecret;

@@ -148,6 +148,7 @@ export interface SpeechAccount {
   readonly uses: readonly SubjectRef[];
   readonly revision: number;
   readonly refused: WiredPort<[], void>;
+  readonly accepted?: WiredPort<[], void>;
 
   // Gives up by itself when the service isn't ready in time. It throws for a try that may work later.
   readonly open: (opening: Opening, context: SpeechContext) => Promise<Opened>;

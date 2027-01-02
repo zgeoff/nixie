@@ -42,13 +42,12 @@ import { buildReadWarning } from './operations/build-read-warning.ts';
 import { buildReplace } from './operations/build-replace.ts';
 import { buildSetModel } from './operations/build-set-model.ts';
 import { buildCredentials } from './providers/build-credentials.ts';
-import { createPlansWatch } from './providers/create-plans-watch.ts';
 import { pickProviderIssues } from './providers/pick-provider-issues.ts';
 import { PROVIDERS_PROJECTION } from './providers/providers-projection.ts';
 import { readCheckedProviders } from './providers/read-checked-providers.ts';
-import { writeKeyAccepted } from './providers/write-key-accepted.ts';
-import { writeKeyRefused } from './providers/write-key-refused.ts';
-import type { RefusedRequest } from './providers/write-key-refused.ts';
+import { renderPlansLine } from './providers/render-plans-line.ts';
+import { writeKeyResult } from './providers/write-key-result.ts';
+import type { EndedRequest } from './providers/write-key-result.ts';
 import { MODELS_MIGRATIONS } from './schema/models-migrations.ts';
 import { addedModelSchema } from './settings/added-model-schema.ts';
 import { modelsSettings } from './settings/models-settings.ts';
@@ -89,14 +88,6 @@ export interface ModelsOptions<Profile> {
   readonly readAgentModelAccess?: ReadAgentModelAccess;
 }
 
-// How a request ended, as the agent tells it.
-interface EndedRequest extends RefusedRequest {
-  readonly error: string | null;
-
-  // What cut it off, when something did.
-  readonly cutBy?: string;
-}
-
 // What ends a wait for a model: a provider that was connected, a choice, or a sign-in's own change.
 const WAKES_ON = [
   'models.connection',
@@ -107,7 +98,6 @@ const WAKES_ON = [
 
 const SIGN_IN_EVERY_MS = 60_000;
 const SIGN_IN_BACK_OFF_MS = 5000;
-const PLANS_EVERY_MS = 30_000;
 
 // Which providers the user connected, and which model everything runs on. It names no provider and
 // holds no address: the distribution lists the adapters that do.
@@ -135,7 +125,6 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
   };
 
   const signInRunner = createSignInRunner(deps);
-  const plansWatch = createPlansWatch(deps);
   const copies = options.copies ?? null;
   const copyFiles = files.use();
 
@@ -176,16 +165,6 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     work: signInRunner.runSignIns,
   });
 
-  const watchPlans = kit.worker({
-    name: 'watch-plans',
-    everyMs: PLANS_EVERY_MS,
-    wakesOn: { subjectTypes: [...WAKES_ON] },
-
-    // It only looks, and the page shows how the plans stand in a pause too.
-    runsWhileHeld: true,
-    work: plansWatch.readPlans,
-  });
-
   const operations = {
     'models.read': kit.operation(buildReadModels(deps, signInRunner.findBlock, copies)),
     'models.read-sign-in': kit.operation(buildReadSignIn()),
@@ -213,7 +192,6 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
       kit.projection(COPIES_PROJECTION),
     ],
     workers: [
-      watchPlans,
       ...(products.some((product) =>
         product.purposes.some((purpose) => purpose.catalogue !== undefined),
       )
@@ -261,21 +239,7 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     },
   );
 
-  const writeRefusal = kit.port((tx, end: EndedRequest) => writeKeyRefused(tx, deps, end));
-  const writeAccepted = kit.port(writeKeyAccepted);
-
-  // For the write that ends a request, so what waits next reads the refusal, or that it is over.
-  const noteRequestEnded = async (wired: WiredTx, end: EndedRequest): Promise<void> => {
-    if (end.error === 'auth') {
-      await writeRefusal(wired, end);
-    }
-
-    // No error and no cut is an answer, so the credential works.
-    if (end.error === null && end.cutBy === undefined) {
-      await writeAccepted(wired, end);
-    }
-  };
-
+  const noteRequestEnded = kit.port((tx, end: EndedRequest) => writeKeyResult(tx, deps, end));
   const readChecked = kit.readPort((tx) => readCheckedProviders(tx, deps));
 
   // Says which provider only you can put right, and how each plan stands.
@@ -285,17 +249,14 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     check: async (_signal: AbortSignal, read: ReadWired): Promise<PartReport> => {
       const checked = await read((wired) => readChecked(wired));
 
-      const report = pickProviderIssues(checked);
+      const report = pickProviderIssues(checked.providers);
 
       if (!report.isReady) {
         return report;
       }
 
-      const plans = plansWatch.getLine();
-
-      return { isReady: true, ...(plans === null ? {} : { note: plans }) };
+      return { isReady: true, note: renderPlansLine(checked.plans) };
     },
-    hasLooked: () => plansWatch.getLine() !== null,
   } as const;
 
   const readInModels = kit.readPort((tx) => Promise.resolve(tx));
@@ -305,12 +266,12 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     quoteListening: (seconds: number, prices: ListeningPrices) =>
       prices.dollarsPerQuestion + seconds * prices.dollarsPerSecond,
     quoteDrawing,
-    noteCredentialRefusal: (wired: WiredTx, account: ActiveGrant) =>
-      writeRefusal(wired, {
+    noteCredentialResult: (wired: WiredTx, account: ActiveGrant, result: 'refused' | 'accepted') =>
+      noteRequestEnded(wired, {
         ...account.route,
         provider: account.provider,
         startedSeq: account.connectedSeq,
-        error: 'auth',
+        error: result === 'refused' ? 'auth' : null,
       }),
     quoteSpeech: (dollarsPerMinute: number | null) => dollarsPerMinute,
     noteRequestEnded,

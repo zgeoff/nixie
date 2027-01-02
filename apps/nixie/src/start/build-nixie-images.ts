@@ -28,14 +28,21 @@ export function buildNixieImages(
       revision: read.revision,
       uses: read.uses,
       label: read.label,
-      draw: (request, context) =>
-        adapter.draw(request, {
+      draw: async (request, context) => {
+        const answer = await adapter.draw(request, {
           network: context.network,
           signal: context.signal,
           secret: read.secret,
           noteKeyRefused: () =>
-            context.record((wired) => models.noteCredentialRefusal(wired, read)),
-        }),
+            context.record((wired) => models.noteCredentialResult(wired, read, 'refused')),
+        });
+
+        if (answer.kind === 'image' && read.wasRefused) {
+          await context.record((wired) => models.noteCredentialResult(wired, read, 'accepted'));
+        }
+
+        return answer;
+      },
     };
   };
 

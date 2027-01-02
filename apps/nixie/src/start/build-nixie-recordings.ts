@@ -33,23 +33,33 @@ export function buildNixieRecordings(
       origin: read.origin,
       label: read.label,
       uses: read.uses,
-      ask: (asked, context) => {
+      ask: async (asked, context) => {
         const line = {
           signal: context.signal,
           fetch: context.fetch,
           noteRemovalFailed: context.noteRemovalFailed,
           secret: read.secret,
           noteKeyRefused: () =>
-            context.record((wired) => models.noteCredentialRefusal(wired, read)),
+            context.record((wired) => models.noteCredentialResult(wired, read, 'refused')),
         };
 
-        if (adapter.temporaryUploads !== true) {
-          return adapter.ask(asked, line);
+        const ask = () => {
+          if (adapter.temporaryUploads !== true) {
+            return adapter.ask(asked, line);
+          }
+
+          invariant(sealRemoval !== undefined, 'an upload needs a removal receipt');
+
+          return adapter.ask(asked, { ...line, sealRemoval });
+        };
+
+        const answer = await ask();
+
+        if (read.wasRefused) {
+          await context.record((wired) => models.noteCredentialResult(wired, read, 'accepted'));
         }
 
-        invariant(sealRemoval !== undefined, 'an upload needs a removal receipt');
-
-        return adapter.ask(asked, { ...line, sealRemoval });
+        return answer;
       },
     };
   };

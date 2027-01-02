@@ -633,7 +633,10 @@ test('it marks nothing for a request that began before the key was replaced, or 
 test('it reports a refused key until a request with it works, past the hourly retry', async () => {
   const ctx = await setupTest();
 
-  await ctx.act('models.connect', { provider: 'orchard', key: 'sample' });
+  await ctx.connect('orchard', 'garden-key-1');
+
+  const connectionID = ctx.account('orchard');
+
   await ctx.endRequest('orchard');
 
   ctx.clock.advance(2 * 60 * 60_000);
@@ -646,10 +649,29 @@ test('it reports a refused key until a request with it works, past the hourly re
     later: {
       isReady: false,
       issues: [
-        { key: 'orchard', text: expect.stringContaining('refused its key'), needsUser: true },
+        { key: connectionID, text: expect.stringContaining('refused its key'), needsUser: true },
       ],
     },
     worked: { isReady: true },
+  });
+});
+
+test('it keeps a refusal on the original account when a second account at that provider succeeds', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('orchard', 'morning-oak-leaf');
+
+  const first = ctx.account('orchard');
+
+  await ctx.endRequest('orchard');
+  await ctx.connect('orchard', 'evening-oak-leaf');
+  await ctx.endRequest('orchard', { error: null });
+
+  const report = await ctx.check();
+
+  expect(report).toStrictEqual({
+    isReady: false,
+    issues: [{ key: first, text: 'The orchard refused its key.', needsUser: true }],
   });
 });
 
@@ -1075,7 +1097,9 @@ test('it says how each plan that you connected stands, and of one whose key a re
     { isReady: true, note: 'The orchard: signed in.' },
     {
       isReady: false,
-      issues: [{ key: 'orchard', text: 'The orchard refused its key.', needsUser: true }],
+      issues: [
+        { key: ctx.account('orchard'), text: 'The orchard refused its key.', needsUser: true },
+      ],
     },
   ]);
 });

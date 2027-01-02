@@ -8,6 +8,7 @@ export const ACCOUNT_KINDS = {
   catalogue: 'models.catalogue',
   activated: 'models.account-activated',
   refused: 'models.account-refused',
+  accepted: 'models.account-accepted',
   retired: 'models.account-retired',
   allowed: 'models.use-allowed',
   revoked: 'models.use-revoked',
@@ -124,10 +125,10 @@ export const ACCOUNTS_PROJECTION: Projection<ModelsTables> = {
       return;
     }
 
-    if (kind === ACCOUNT_KINDS.refused) {
+    if (kind === ACCOUNT_KINDS.refused || kind === ACCOUNT_KINDS.accepted) {
       await db
         .updateTable('models_connections')
-        .set({ refused_at_ms: event.atMs })
+        .set({ refused_at_ms: kind === ACCOUNT_KINDS.refused ? event.atMs : null })
         .where('connection_id', '=', subject.id)
         .execute();
 

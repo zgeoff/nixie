@@ -271,6 +271,7 @@ export async function resolveAccount(
     ],
     revision: row.revision,
     connectedSeq: row.connected_seq ?? 0,
+    wasRefused: row.refused_at_ms !== null,
     origin: use.origin,
     route: { connectionID, grantID: grant.grant_id, model },
     actionID: grant.action_id === null ? null : toTagged<ActionID>(grant.action_id),

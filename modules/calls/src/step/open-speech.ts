@@ -2,7 +2,7 @@ import type { ToolSurface } from '@heynixie/agent';
 import { toErrorFields } from '@heynixie/logger';
 import { CONTEXT_LINES, REOPEN_EVERY_MS } from '../constants.ts';
 import { readSpeech } from '../state/read-speech.ts';
-import type { CallParts, CallRow, SpeechSession } from '../types.ts';
+import type { CallParts, CallRow, SpeechAccount, SpeechSession } from '../types.ts';
 import { isRuledOut } from './is-ruled-out.ts';
 import { pickContext } from './pick-context.ts';
 import { readCallLines } from './read-call-lines.ts';
@@ -21,6 +21,7 @@ export type SpeechOpened =
       readonly kind: 'opened';
       readonly session: SpeechSession;
       readonly given: Given;
+      readonly accepted: SpeechAccount['accepted'];
 
       // What was said and done so far, for the session to be told first.
       readonly context: string | null;
@@ -122,6 +123,7 @@ async function tryOpenSpeech(
     return {
       kind: 'opened',
       session: opened.session,
+      accepted: account.accepted,
       context,
       given: {
         items: [],

@@ -2,29 +2,45 @@ import type { ReadTx } from '@heynixie/kernel';
 import type { ModelsDeps, ModelsScope } from '../types.ts';
 import type { CheckedProvider } from './pick-provider-issues.ts';
 import { readConnection } from './read-connection.ts';
+import type { PlanStanding } from './render-plans-line.ts';
 
-// Every provider that takes a credential, as the store holds it.
+// Keep names the user typed off the lock screen. The issue key distinguishes two accounts.
 export async function readCheckedProviders<Profile>(
   tx: ReadTx<ModelsScope>,
-  deps: Pick<ModelsDeps<Profile>, 'credentials' | 'providers'>,
-): Promise<readonly CheckedProvider[]> {
-  const checked: CheckedProvider[] = [];
+  deps: ModelsDeps<Profile>,
+) {
+  const providers: CheckedProvider[] = [];
+  const plans: PlanStanding[] = [];
 
-  for (const provider of deps.providers) {
-    if (provider.connect.kind === 'none') {
+  const accounts = await tx.db
+    .selectFrom('models_connections')
+    .select(['provider', 'connection_id', 'refused_at_ms'])
+    .where('retired', '=', 0)
+    .where('ref', 'is not', null)
+    .orderBy('created_seq')
+    .execute();
+
+  for (const account of accounts) {
+    const product = deps.products.find((item) => item.id === account.provider);
+
+    if (product === undefined) {
       continue;
     }
 
-    const connection = await readConnection(tx, provider, deps.credentials);
+    const connection = await readConnection(tx, account.connection_id, deps.credentials);
 
-    checked.push({
-      id: provider.id,
-      name: provider.name,
+    providers.push({
+      id: account.connection_id,
+      name: product.name,
       isConnected: connection.state !== 'not-connected',
       isEnded: connection.state === 'ended',
-      isRefused: (connection.row?.refused_at_ms ?? null) !== null,
+      isRefused: account.refused_at_ms !== null,
     });
+
+    if (deps.providers.some((item) => item.id === account.provider && item.isPlan === true)) {
+      plans.push({ name: product.name, state: connection.state });
+    }
   }
 
-  return checked;
+  return { providers, plans };
 }

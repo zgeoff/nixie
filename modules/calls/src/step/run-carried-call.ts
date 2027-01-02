@@ -3,7 +3,7 @@ import { writeCallEnd } from '../end/write-call-end.ts';
 import { writeOwedMinutes } from '../end/write-owed-minutes.ts';
 import { readCall } from '../state/read-call.ts';
 import { readReason } from '../state/read-reason.ts';
-import type { CallParts, CallRow } from '../types.ts';
+import type { CallParts, CallRow, SpeechAccount } from '../types.ts';
 import { openSpeech } from './open-speech.ts';
 import { readIsRuledOut } from './read-is-ruled-out.ts';
 import { runMinutes } from './run-minutes.ts';
@@ -98,7 +98,7 @@ export async function runCarriedCall(
 
       await using speech = opened.session;
 
-      const started = await writeConnected(parts, step, call.call_id);
+      const started = await writeConnected(parts, step, call.call_id, opened.accepted);
 
       if (started === null) {
         return;
@@ -168,6 +168,7 @@ function writeConnected(
   parts: CallParts,
   step: CallStep,
   callID: string,
+  accepted: SpeechAccount['accepted'],
 ): Promise<Connected | null> {
   return step.commit(async (tx) => {
     const call = await readCall(tx, callID);
@@ -175,6 +176,8 @@ function writeConnected(
     if (call === null || call.state === 'ended') {
       return null;
     }
+
+    await accepted?.(tx.wired);
 
     const isFirst = call.live_at_ms === null;
 
