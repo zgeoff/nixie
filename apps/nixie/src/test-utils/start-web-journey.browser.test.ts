@@ -5,6 +5,7 @@ import { startStandInGrok } from '@heynixie/speech-xai/test-utils';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildSearchTurn } from './build-search-turn.ts';
+import { connectModelAccount } from './connect-model-account.ts';
 import { readModelToolResult } from './read-model-tool-result.ts';
 import { startWebJourney } from './start-web-journey.ts';
 import type { WebJourneyPlan } from './start-web-journey.ts';
@@ -16,23 +17,21 @@ async function setupTest(plan: WebJourneyPlan) {
   return {
     ...journey,
 
-    // Connects a speech account on its settings page, allows it and picks its model.
+    // Connects a speech account, allows it and picks its model, then opens its settings page.
     connectSpeech: async (key: string): Promise<void> => {
+      const origin = await journey.view.evaluate<string>('location.origin');
+
+      await journey.view.navigate(`${origin}/model-providers`);
+
+      await connectModelAccount(journey, {
+        provider: 'xAI',
+        name: 'Sunroom',
+        key,
+        uses: ['live speech'],
+        model: { label: 'Live speech model', value: 'grok-voice-3.0' },
+      });
+
       await journey.openPage('Call settings');
-      await journey.openSummary('Connect an account');
-
-      const speaker = 'li[aria-label="xAI"] button';
-
-      await journey.waitForSelector(speaker);
-      await journey.view.scrollTo(speaker);
-      await journey.view.click(speaker);
-      await journey.writeLabelled('Account name', 'Sunroom');
-      await journey.writeField('main form input[type=password]', key);
-      await journey.view.scrollTo('input[aria-label="Allow live speech"]');
-      await journey.view.click('input[aria-label="Allow live speech"]');
-      await journey.updateLabelled('Live speech model', 'grok-voice-3.0');
-      await journey.clickButton('Save the key');
-      await journey.waitForText('Setup complete.');
       await journey.waitForSelector('main [role=switch][aria-label="Do not disturb"]');
     },
   };
@@ -789,15 +788,15 @@ test('it opens the provider price table on a narrow phone', async () => {
 
   await ctx.view.navigate(`${origin}/model-providers`);
 
-  const disclosure = 'main li details summary';
+  const provider = 'main ul[aria-label="Providers"] a';
 
-  await ctx.waitForText('Models and prices');
-  await ctx.view.click(disclosure);
-  await ctx.waitForSelector('main li details[open] table');
+  await ctx.waitForSelector(provider);
+  await ctx.view.click(provider);
+  await ctx.waitForText('Add a model');
   await ctx.waitForPaint();
 
   const fits = await ctx.view.evaluate(`(() => {
-    const element = document.querySelector('main li details[open] table');
+    const element = document.querySelector('main ul');
     const box = element.getBoundingClientRect();
     for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
       if (ancestor.scrollWidth > ancestor.clientWidth) return false;
@@ -1186,7 +1185,7 @@ test('it suggests a model name without moving the list or overwriting a name on 
   await ctx.clickButton('Add a model for agents');
 
   const choice = 'dialog[aria-label="Add a model for agents"] select';
-  const name = 'dialog input[type="text"]';
+  const name = 'dialog input[placeholder="deep-work"]';
 
   await ctx.waitForSelector(`${choice}:focus`);
 
@@ -1502,24 +1501,24 @@ test('it searches the drawing catalogue on a narrow phone', async () => {
   await ctx.view.navigate(`${origin}/drawing-settings`);
   await ctx.clickButton('Add model');
 
-  const search = 'main input[type=search]';
+  const search = 'dialog[open] input[type=search]';
 
   await ctx.waitForSelector(search);
   await ctx.writeField(search, 'watercolour');
-  await ctx.view.press('Escape');
   await ctx.waitForPaint();
 
   const fits = await ctx.view.evaluate(`(() => {
-    const element = document.querySelector('main input[type=search]');
+    const element = document.querySelector('dialog[open] input[type=search]');
     const box = element.getBoundingClientRect();
     for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
-      if (ancestor.scrollWidth > ancestor.clientWidth) return false;
+      if (getComputedStyle(ancestor).overflowX !== 'visible' &&
+          ancestor.scrollWidth > ancestor.clientWidth) return false;
     }
     return box.width > 0 && box.left >= 0 && box.right <= innerWidth;
   })()`);
 
-  await ctx.clickButton('Close catalogue');
-  await ctx.waitForText('Add model');
+  await ctx.view.press('Escape');
+  await ctx.waitForSelector('body:not(:has(dialog[open]))');
 
   expect(fits).toBe(true);
 });
@@ -2306,24 +2305,31 @@ test('it shares a model account between pictures and recordings and stops just o
     standIns: { 'https://generativelanguage.googleapis.com': new URL(gemini.url).origin },
   });
 
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.navigate(`${origin}/model-providers`);
+
+  await connectModelAccount(ctx, {
+    provider: 'Google Gemini',
+    name: 'Fern studio',
+    key: 'garden-morning',
+    uses: ['pictures'],
+    model: { label: 'Recordings model', value: 'gemini-3.8-flash' },
+  });
+
   await ctx.openPage('Recordings');
-  await ctx.openSummary('Connect an account');
-  await ctx.clickButton('Connect');
-  await ctx.writeLabelled('Account name', 'Fern studio');
-  await ctx.writeField('main form input[type=password]', 'garden-morning');
-  await ctx.view.scrollTo('input[aria-label="Allow pictures"]');
-  await ctx.view.click('input[aria-label="Allow pictures"]');
-  await ctx.updateLabelled('Recordings model', 'gemini-3.8-flash');
-  await ctx.clickButton('Save the key');
-  await ctx.waitForText('Setup complete.');
 
   const other = await ctx.openDevice();
   const before = await other.act('recordings.read', {});
 
   invariant(before.kind === 'done');
 
-  await ctx.clickButton('Allow recordings');
-  await ctx.waitForText('Stop recordings');
+  const listens = 'main [role=switch]';
+
+  await ctx.waitForSelector(listens);
+  await ctx.view.scrollTo(listens);
+  await ctx.view.click(listens);
+  await ctx.waitForSelector(`${listens}[aria-checked=true]`);
 
   const during = await other.act('recordings.read', {});
 
@@ -2337,15 +2343,12 @@ test('it shares a model account between pictures and recordings and stops just o
   });
 
   await ctx.view.reload();
-
-  const reloaded = await ctx.waitForText('Stop recordings');
-
-  expect(reloaded).toContain('Fern studio');
+  await ctx.waitForText('Recordings for Fern studio');
+  await ctx.waitForSelector(`${listens}[aria-checked=true]`);
 
   const layout: unknown = await ctx.view.evaluate(`(() => {
     const main = document.querySelector('main');
-    const button = Array.from(main.querySelectorAll('button')).find(item => item.textContent.trim() === 'Stop recordings');
-    const box = button.getBoundingClientRect();
+    const box = main.querySelector('[role=switch]').getBoundingClientRect();
 
     return {
       fits: main.scrollWidth <= main.clientWidth && document.documentElement.scrollWidth <= innerWidth,
@@ -2355,8 +2358,9 @@ test('it shares a model account between pictures and recordings and stops just o
 
   expect(layout).toStrictEqual({ fits: true, reachable: true });
 
-  await ctx.clickButton('Stop recordings');
-  await ctx.waitForText('Allow recordings for this account');
+  await ctx.view.scrollTo(listens);
+  await ctx.view.click(listens);
+  await ctx.waitForSelector(`${listens}[aria-checked=false]`);
 
   const after = await other.act('recordings.read', {});
   const accounts = await other.act('models.read', {});
@@ -2570,7 +2574,7 @@ test('it keeps a typed price through do not disturb and a reload, and fits the c
 
   await ctx.waitForSelector(quiet);
   await ctx.view.click(quiet);
-  await ctx.waitForSelector('main [data-quiet="true"]');
+  await ctx.waitForSelector('main [aria-label="Do not disturb"][aria-checked=true]');
   await ctx.view.press('Escape');
 
   const price = await ctx.view.evaluate(
@@ -2581,7 +2585,7 @@ test('it keeps a typed price through do not disturb and a reload, and fits the c
 
   await ctx.view.scrollTo('main [role=switch][aria-label="Do not disturb"]');
   await ctx.view.click('main [role=switch][aria-label="Do not disturb"]');
-  await ctx.waitForSelector('main [data-quiet="false"]');
+  await ctx.waitForSelector('main [aria-label="Do not disturb"][aria-checked=false]');
   await ctx.clickButton('Save');
   await ctx.waitForSelector('main form[aria-label="Call settings"] button[type=submit]:disabled');
   await ctx.view.reload();
@@ -2593,10 +2597,6 @@ test('it keeps a typed price through do not disturb and a reload, and fits the c
 
   expect(savedPrice).toBe('0.08');
 
-  await ctx.clickButton('Disconnect');
-  await ctx.waitForButton('Disconnect it');
-  await ctx.view.press('Escape');
-  await ctx.waitForButton('Disconnect');
   await ctx.waitForPaint();
 
   const settingsFit = await ctx.view
@@ -2606,4 +2606,20 @@ test('it keeps a typed price through do not disturb and a reload, and fits the c
   })`);
 
   expect(settingsFit).toBe(true);
+
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.navigate(`${origin}/model-providers`);
+  await ctx.waitForSelector('main ul[aria-label="Accounts"] a');
+  await ctx.view.click('main ul[aria-label="Accounts"] a');
+  await ctx.clickButton('Disconnect');
+  await ctx.waitForButton('Keep');
+  await ctx.view.press('Escape');
+  await ctx.waitForSelector('body:not(:has(dialog[open]))');
+
+  const accountSwitch = await ctx.view.evaluate(
+    "document.querySelector('main [role=switch]').getAttribute('aria-checked')",
+  );
+
+  expect(accountSwitch).toBe('true');
 });
