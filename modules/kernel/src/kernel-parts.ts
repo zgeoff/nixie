@@ -12,7 +12,6 @@ import type {
   OwnAction,
   StoredInput,
   TouchedSubjects,
-  WaitMarks,
 } from './act/types.ts';
 import type { ActorDirectory } from './actors/create-actor-directory.ts';
 import type {
@@ -414,7 +413,6 @@ export interface PolicyCheckRequest {
   readonly intent?: unknown;
   readonly actionID: ActionID;
   readonly check: ActionCheck;
-  readonly marks: WaitMarks;
 
   // Judged in place of the places the operation's impact names.
   readonly found?: FoundPlace;
@@ -489,11 +487,7 @@ export interface Actions {
   readonly readActionFacts: typeof readActionFacts;
 
   // Tells the distribution's hook of a rejection, with what the rules would judge of the action now.
-  readonly tellRejected: (
-    ktx: KernelWriteTx,
-    marks: WaitMarks,
-    rejected: RejectedAsk,
-  ) => Promise<void>;
+  readonly tellRejected: (ktx: KernelWriteTx, rejected: RejectedAsk) => Promise<void>;
 
   // Adds each subject that the record of an action's send reads or writes to recording, when given.
   readonly featureWriteTx: (

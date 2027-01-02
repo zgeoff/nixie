@@ -1,7 +1,6 @@
 import { nameLog } from '@heynixie/logger';
 import { toTagged } from '@zgeoff/std';
 import { buildActionOrigin } from '../../act/build-action-origin.ts';
-import { withWriteSkippingWait } from '../../act/with-write-skipping-wait.ts';
 import { readHoldFacts } from '../../holds/read-holds.ts';
 import { readSendHolds } from '../../holds/read-send-holds.ts';
 import { buildFeatureNetwork } from '../../network/build-feature-network.ts';
@@ -140,7 +139,7 @@ function writeAllowedPlaces(
     return Promise.resolve([]);
   }
 
-  return withWriteSkippingWait(deps, async (ktx, marks) => {
+  return deps.context.write(async (ktx) => {
     const approval = await readSendApproval(ktx, deps, due);
 
     const allowed: ContactPlace[] = [];
@@ -148,7 +147,6 @@ function writeAllowedPlaces(
     for (const place of kept) {
       const checked = await deps.parts().actions.checkPolicy(ktx, {
         actionID: toTagged<ActionID>(due.action_id),
-        marks,
         found: {
           destination: { kind: 'host', id: toSiteHost(place.origin) },
           contacts: [place],

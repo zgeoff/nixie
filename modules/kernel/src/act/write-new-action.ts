@@ -15,8 +15,7 @@ import { readOnceReplay } from './read-once-replay.ts';
 import { runCheck } from './run-check.ts';
 import type { Checked } from './run-check.ts';
 import type { Prepared } from './run-prepare.ts';
-import type { ActDeps, ActRequest, CardContacts, FirstRuling, WaitMarks } from './types.ts';
-import { withWriteSkippingWait } from './with-write-skipping-wait.ts';
+import type { ActDeps, ActRequest, CardContacts, FirstRuling } from './types.ts';
 import { writeFailed } from './write-failed.ts';
 import { writeRuled } from './write-ruled.ts';
 import { writeRulingOutcome } from './write-ruling-outcome.ts';
@@ -73,7 +72,7 @@ export function writeNewAction(
   deps: ActDeps,
   action: NewAction,
 ): Promise<ActionResult | RunOutside> {
-  return withWriteSkippingWait(deps, async (ktx, marks) => {
+  return deps.context.write(async (ktx) => {
     // Only a ruled action goes on to ask or to apply. A failed or revoked one records how it ended.
     const unbound =
       action.before.kind === 'ruled'
@@ -92,7 +91,7 @@ export function writeNewAction(
         return { kind: 'failed', actionID: action.claimed.actionID, reason: FORGOTTEN_REASON };
       }
 
-      return writeAfterStart(deps, ktx, { ...action.claimed, marks }, action);
+      return writeAfterStart(deps, ktx, action.claimed, action);
     }
 
     const earlier = await readEarlier(deps, ktx, action);
@@ -105,7 +104,7 @@ export function writeNewAction(
 
     const started = await writeStarted(ktx, actionID, action);
 
-    return writeAfterStart(deps, ktx, { actionID, startedSeq: started.seq, marks }, action);
+    return writeAfterStart(deps, ktx, { actionID, startedSeq: started.seq }, action);
   });
 }
 
@@ -204,11 +203,10 @@ export async function writeStarted(
   return started;
 }
 
-// The action's ID, the log seq of its start, and the step of this write now running.
+// The action's ID and the log seq of its start.
 interface Started {
   readonly actionID: ActionID;
   readonly startedSeq: number;
-  readonly marks: WaitMarks;
 }
 
 function writeAfterStart(
@@ -386,7 +384,6 @@ async function writeAtCommit(
     inputDigest: action.inputDigest,
     check: { kind: 'new' },
     signal: action.signal,
-    marks: commit.started.marks,
   });
 
   if (judged.kind === 'stopped') {
@@ -439,7 +436,6 @@ async function writeAtCommit(
     namesNoPlace: judged.namesNoPlace,
     prepared: prepared.value,
     reads: prepared.reads,
-    marks: commit.started.marks,
   });
 }
 

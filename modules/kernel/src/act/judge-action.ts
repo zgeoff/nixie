@@ -7,11 +7,10 @@ import type { Check, JudgedImpact, Presence, Ruling, WiredRead } from '../types.
 import { buildPolicyFacts } from './build-policy-facts.ts';
 import { canReachOperation } from './can-reach-operation.ts';
 import { findEffectIssue } from './find-effect-issue.ts';
-import { markWaitStage } from './mark-wait-stage.ts';
 import { pickEffects } from './pick-effects.ts';
 import { readImpact } from './read-impact.ts';
 import { POLICY_STOPPED, runPolicy } from './run-policy.ts';
-import type { ActDeps, ActionAsker, CardContacts, WaitMarks } from './types.ts';
+import type { ActDeps, ActionAsker, CardContacts } from './types.ts';
 
 export interface JudgeRequest {
   readonly intent?: unknown;
@@ -25,14 +24,7 @@ export interface JudgeRequest {
 
   // Judged in place of the places the impact names, for one that an attempt found or a probe goes to.
   readonly found?: FoundPlace;
-
-  // Null for a judgement in a read, which the store does not watch.
-  readonly marks: WaitMarks | null;
 }
-
-// A policy that waited outside the database at the commit check is a fault, like one that is late.
-export const POLICY_WAITED =
-  'the rules waited on something outside the database, so they could not decide at the commit check';
 
 export type Judgement =
   | {
@@ -73,17 +65,6 @@ export async function judgeAction(
   const installed = request.installed;
   const asker = request.asker;
   const atMs = ktx.nowMs;
-  const marks = request.marks;
-
-  if (marks?.waited.has('impact') === true) {
-    return {
-      kind: 'failed',
-      reason: `the impact of ${installed.name} waited on something outside the database`,
-      reads: [],
-    };
-  }
-
-  markWaitStage(marks, 'impact');
 
   const read = await readImpact(deps, ktx, {
     installed,
@@ -91,8 +72,6 @@ export async function judgeAction(
     intent: request.check.kind === 'attempt' ? request.intent : undefined,
     value: request.value,
   });
-
-  markWaitStage(marks, null);
 
   if (read.kind === 'failed') {
     return read;
@@ -136,17 +115,11 @@ export async function judgeAction(
     return { ...ruled, ruling: buildDenial(`that ${refused.type}`) };
   }
 
-  if (marks?.waited.has('policy') === true) {
-    return { ...ruled, ruling: buildFaultDenial(POLICY_WAITED), isFault: true };
-  }
-
   if (request.found !== undefined) {
     const found = request.found;
 
     impact = { ...impact, destinations: [found.destination], contacts: found.contacts };
   }
-
-  markWaitStage(marks, 'policy');
 
   const ruling = await runPolicy({
     policy: deps.context.policy,
@@ -168,8 +141,6 @@ export async function judgeAction(
     timeoutMs: deps.context.policyTimeoutMs,
     signal: request.signal,
   });
-
-  markWaitStage(marks, null);
 
   if (ruling.kind === 'stopped') {
     return POLICY_STOPPED;

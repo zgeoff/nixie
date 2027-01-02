@@ -33,9 +33,8 @@ async function setupTest(resultsKeptMs?: number) {
   const rules: { limitMs: number | null } = { limitMs: null };
   const build = () => buildTestPump(outside);
 
-  // How many more times the policy lets an answer through, or null while it always does, and whether
-  // it then waits on something outside the database in place of a refusal.
-  const answers: { left: number | null; waits: boolean } = { left: null, waits: false };
+  // How many more times the policy lets an answer through, or null while it always does.
+  const answers: { left: number | null } = { left: null };
 
   const pickAnswerRuling = () => {
     if (answers.left === null) {
@@ -61,21 +60,12 @@ async function setupTest(resultsKeptMs?: number) {
     features: [pump],
     ...(resultsKeptMs === undefined ? {} : { resultsKeptMs }),
     workers: 'running',
-    policy: async (_wired, input) => {
-      const kind = pickRuling(input.operation, input.check.kind);
-
-      if (kind === 'deny' && answers.waits) {
-        await new Promise<void>((resolve) => {
-          setImmediate(resolve);
-        });
-      }
-
-      return {
-        kind,
+    policy: (_wired, input) =>
+      Promise.resolve({
+        kind: pickRuling(input.operation, input.check.kind),
         reason: { text: 'as set', credits: [] },
         ...(rules.limitMs === null ? {} : { expiresAtMs: input.atMs + rules.limitMs }),
-      };
-    },
+      }),
   });
 
   const running = { host: first };
@@ -181,12 +171,6 @@ async function setupTest(resultsKeptMs?: number) {
     // Lets the next answer begin, then stops allowing it, as a sign-out in between does.
     denyAnswersOnceBegun: () => {
       answers.left = 2;
-    },
-
-    // Lets the next answer begin, then has the policy wait outside the database.
-    waitOnAnswersOnceBegun: () => {
-      answers.left = 2;
-      answers.waits = true;
     },
 
     // The database refuses to let go of the approval that was held first.
@@ -932,33 +916,6 @@ test.each(['approve', 'reject'] as const)(
     });
   },
 );
-
-test('it denies an answer, and keeps none, when the policy waits outside the database as it rules again', async () => {
-  const ctx = await setupTest();
-
-  ctx.askAbout('pump.sow');
-
-  await ctx.act('pump.sow', 'beans');
-
-  const card = await ctx.readCard();
-
-  ctx.waitOnAnswersOnceBegun();
-
-  const answered = await ctx.answer('reject');
-  const stillOpen = await ctx.readCard();
-
-  expect({ answered, stillOpen }).toStrictEqual({
-    answered: {
-      kind: 'denied',
-      actionID: expect.any(String),
-      reason: {
-        text: 'the rules waited on something outside the database, so they could not decide at the commit check',
-        credits: [],
-      },
-    },
-    stillOpen: card,
-  });
-});
 
 test.each(['approved', 'preparing'])(
   'it keeps a restored %s action erased through replay under its key',

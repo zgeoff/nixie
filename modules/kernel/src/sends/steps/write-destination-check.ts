@@ -1,4 +1,3 @@
-import { withWriteSkippingWait } from '../../act/with-write-skipping-wait.ts';
 import { readActorHold } from '../../holds/read-actor-hold.ts';
 import { parseFoundPlace } from '../../places/parse-found-place.ts';
 import type { ContactPlace, Destination, DestinationRuling } from '../../types.ts';
@@ -30,7 +29,7 @@ export async function writeDestinationCheck(
 
   const found = parsed.found;
 
-  const checked = await withWriteSkippingWait(deps, async (ktx, marks) => {
+  const checked = await deps.context.write(async (ktx) => {
     const row = await readSendRow(ktx, claim.sendID);
 
     if (row?.state !== 'attempting' || row.attempts !== claim.attempt) {
@@ -53,7 +52,6 @@ export async function writeDestinationCheck(
     return deps.parts().actions.checkPolicy(ktx, {
       actionID: claim.actionID,
       intent: claim.intent,
-      marks,
       found,
       check: {
         kind: 'attempt',
