@@ -33,7 +33,7 @@ test('it uses the last list of a permitted account for format and pricing', asyn
   expect(JSON.stringify(ctx.readValue(saved))).not.toContain('Ink');
 });
 
-test('it honours separate size prices on two profiles for the same account and discovered model', async () => {
+test('it charges what the account lists for the size, and for the resolution when a draw names one', async () => {
   const entry = {
     model: 'model-a',
     name: 'Ink',
@@ -42,25 +42,16 @@ test('it honours separate size prices on two profiles for the same account and d
     generate: true,
     maxReferences: 0,
     resolutions: { '2K': 0.14 },
-    dollars: { '1024x1024': 0.1, '1536x1024': 0.1, '1024x1536': 0.1 },
+    dollars: { '1024x1024': 0.1, '1536x1024': 0.12, '1024x1536': 0.1 },
   };
 
   const ctx = await startImagesHost({ discovered: [entry] });
 
-  const profile = { connectionID: 'main', provider: 'main', model: entry.model };
+  await ctx.draw({ prompt: 'mist' });
+  await ctx.draw({ prompt: 'clouds', size: '1536x1024' });
+  await ctx.draw({ prompt: 'hail', resolution: '2K' });
 
-  await ctx.seedProfiles({
-    main: { ...profile, dollars: { ...entry.dollars, '1024x1024': 0 } },
-    poster: { ...profile, dollars: { ...entry.dollars, '1024x1024': 0.08 } },
-    standard: profile,
-  });
-
-  await ctx.draw({ prompt: 'rain', profile: 'main' });
-  await ctx.draw({ prompt: 'clouds', profile: 'poster' });
-  await ctx.draw({ prompt: 'mist', profile: 'standard' });
-  await ctx.draw({ prompt: 'hail', profile: 'poster', resolution: '2K' });
-
-  expect(ctx.spending.listCharges()).toStrictEqual([0, 0.08, 0.1, 0.14]);
+  expect(ctx.spending.listCharges()).toStrictEqual([0.1, 0.12, 0.14]);
 });
 
 test('it refuses an unsupported aspect ratio before charging or submitting a drawing', async () => {

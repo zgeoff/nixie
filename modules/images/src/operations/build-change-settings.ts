@@ -5,18 +5,16 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { CHANGES_IMAGES } from '../constants.ts';
 import type { ProfileDeps } from '../draw/read-profiles.ts';
-import { defaultProfileField, unpricedProfilesField } from '../settings/constants.ts';
-import type { ImagesScope, ImagesSettings } from '../types.ts';
+import { defaultProfileField, profilesField } from '../settings/constants.ts';
+import type { ImagesScope } from '../types.ts';
 
 const changeSettingsInput = z.strictObject({
   defaultProfile: defaultProfileField
     .optional()
     .describe('The name of the profile that a draw takes when it names none.'),
-  profiles: unpricedProfilesField
+  profiles: profilesField
     .optional()
-    .describe(
-      'Every profile by its name, in place of those before. A saved price stays while its profile name, account, provider and model stay the same.',
-    ),
+    .describe('Every profile by its name, in place of those before.'),
 });
 
 const changeSettingsRefusal = z.discriminatedUnion('kind', [
@@ -126,10 +124,7 @@ export function buildChangeSettings(
 
       const next = {
         defaultProfile: input.defaultProfile ?? current.values.defaultProfile,
-        profiles:
-          input.profiles === undefined
-            ? current.values.profiles
-            : buildPricedProfiles(input.profiles, current.values.profiles),
+        profiles: input.profiles ?? current.values.profiles,
       };
 
       const known = new Set(deps.drawing.providers.map((provider) => provider.id));
@@ -154,28 +149,4 @@ export function buildChangeSettings(
       return done(null);
     },
   };
-}
-
-// Each profile with its saved price, which it keeps only while its provider and model stay the same.
-function buildPricedProfiles(
-  profiles: z.infer<typeof unpricedProfilesField>,
-  saved: ImagesSettings['profiles'],
-): ImagesSettings['profiles'] {
-  return Object.fromEntries(
-    Object.entries(profiles).map(([name, profile]) => {
-      const before = saved[name];
-
-      const isSameModel =
-        before?.provider === profile.provider &&
-        before.model === profile.model &&
-        before.connectionID === profile.connectionID;
-
-      return [
-        name,
-        isSameModel && before.dollars !== undefined
-          ? { ...profile, dollars: before.dollars }
-          : profile,
-      ];
-    }),
-  );
 }

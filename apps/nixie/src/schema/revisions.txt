@@ -96,5 +96,6 @@ threads event 0 use-account-operations
 agent event 0 name-request-account
 models event 0 drop-imported-event-id
 spending event 0 record-inference-cost
+images event 0 drop-saved-prices
 computer event 0 add-view-action
 agents event 0 record-actor-source

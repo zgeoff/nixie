@@ -28,11 +28,26 @@ function setupTest() {
   const settings: ImagesSettings = {
     defaultProfile: 'first',
     profiles: {
-      first: { provider: 'orchard', model: 'orchard-paint', dollars },
-      second: { provider: 'meadow', model: 'meadow-paint', dollars },
+      first: { provider: 'orchard', model: 'orchard-paint' },
+      second: { provider: 'meadow', model: 'meadow-paint' },
     },
     providers: [
-      { id: 'orchard', name: 'Orchard', isConnected: true },
+      {
+        id: 'orchard',
+        name: 'Orchard',
+        isConnected: true,
+        models: [
+          {
+            model: 'orchard-paint',
+            name: 'Paint',
+            description: 'Broad strokes',
+            generate: true,
+            edit: true,
+            maxReferences: 0,
+            dollars,
+          },
+        ],
+      },
       { id: 'meadow', name: 'Meadow', isConnected: false },
     ],
   };
@@ -746,7 +761,7 @@ test('it refuses an empty model identifier', async () => {
   expect(ctx.readInputs('images.change-settings')).toStrictEqual([]);
 });
 
-test('it shows a saved estimate, and neither asks you for a price nor sends one', async () => {
+test('it shows the listed price of a model, and neither asks you for a price nor sends one', async () => {
   const ctx = setupTest();
   const user = userEvent.setup();
   const rendered = ctx.show('/drawing-settings');
@@ -915,7 +930,7 @@ test('it saves no setting while the read after a change waits or is under way', 
   expect({ whileOffline, whileReading }).toStrictEqual({ whileOffline: true, whileReading: true });
 });
 
-test('it filters the catalogue and adds the chosen model without copying prices into the saved profiles', async () => {
+test('it filters the catalogue and adds the chosen model beside the saved profiles', async () => {
   const ctx = setupTest();
   const user = userEvent.setup();
   const dollars = { '1024x1024': 0.02, '1536x1024': 0.03, '1024x1536': 0.04 };

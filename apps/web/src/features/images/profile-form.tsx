@@ -7,7 +7,6 @@ import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { AccountPicker } from '../../system/modules/account-picker.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { buildUnpricedProfiles } from './build-unpriced-profiles.ts';
 import { ModelFacts } from './model-facts.tsx';
 import type { ImagesSettings } from './types.ts';
 import { useImagesChange } from './use-images-change.ts';
@@ -64,7 +63,7 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
 
     saving.run({
       profiles: {
-        ...buildUnpricedProfiles(props.settings.profiles),
+        ...props.settings.profiles,
         [name.trim()]: {
           provider,
           ...(connectionID === null ? {} : { connectionID }),
@@ -134,7 +133,6 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
               model={spec}
               editReferences={profile.editReferences}
               provider={currentProvider?.name ?? profile.provider}
-              dollars={profile.dollars ?? spec?.dollars}
             />
             <p className={pageStyles.muted}>
               {props.name}
@@ -215,7 +213,7 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
                     Object.entries(props.settings.profiles).filter(([key]) => key !== props.name),
                   );
 
-                  saving.run({ profiles: buildUnpricedProfiles(profiles) });
+                  saving.run({ profiles });
                 }}
               >
                 Confirm removal

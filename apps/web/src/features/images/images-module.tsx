@@ -2,7 +2,6 @@ import type { AnyRoute } from '@tanstack/react-router';
 import { createRoute, useNavigate, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import type { WebModule } from '../../system/modules/types.ts';
-import { buildUnpricedProfiles } from './build-unpriced-profiles.ts';
 import { IMAGE_SUBJECT_TYPE } from './constants.ts';
 import { DrawingSettingsPage } from './drawing-settings-page.tsx';
 import { ImagesPage } from './images-page.tsx';
@@ -35,7 +34,7 @@ export const imagesModule: WebModule<'images'> = {
 
       return {
         operation: 'images.change-settings',
-        input: { profiles: { ...buildUnpricedProfiles(current.profiles), [choice.name]: profile } },
+        input: { profiles: { ...current.profiles, [choice.name]: profile } },
       };
     },
   },

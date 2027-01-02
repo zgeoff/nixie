@@ -15,6 +15,7 @@ import { buildPin } from './operations/build-pin.ts';
 import { buildProfiles } from './operations/build-profiles.ts';
 import { buildReadSettings } from './operations/build-read-settings.ts';
 import { buildRead } from './operations/build-read.ts';
+import { dropSavedPrices } from './schema/drop-saved-prices.ts';
 import { IMAGES_MIGRATIONS } from './schema/images-migrations.ts';
 import { buildImagesSettings } from './settings/build-images-settings.ts';
 import { IMAGES_PROJECTION } from './state/images-projection.ts';
@@ -48,6 +49,7 @@ export function createImages(options: ImagesOptions) {
       connection: { shortIDPrefix: 'imc', forget: 'never' },
     },
     migrations: [...settings.migrations, ...IMAGES_MIGRATIONS],
+    eventMigrations: [dropSavedPrices],
     uses: {
       files: files.use(),
     },

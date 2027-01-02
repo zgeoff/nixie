@@ -10,7 +10,7 @@ const imagesValuesSchema = z.object({
 
 export type ImagesSettingsStore = ReturnType<typeof buildImagesSettings>;
 
-// The profiles, their prices and the default, which start as the distribution says.
+// The profiles and the default, which start as the distribution says.
 export function buildImagesSettings(defaults: ImagesSettings) {
   return settingsFor<ImagesTables>()({
     owner: 'images',

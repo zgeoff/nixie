@@ -6,14 +6,13 @@ interface ModelFactsProps {
   readonly model: ImageModel | undefined;
   readonly editReferences?: number | undefined;
   readonly provider: string;
-  readonly dollars: ImageModel['dollars'] | undefined;
 }
 
 export function ModelFacts(props: ModelFactsProps): ReactNode {
   const model = props.model;
 
   const prices = [
-    ...Object.values(props.dollars ?? [null]),
+    ...Object.values(model?.dollars ?? [null]),
     ...Object.values(model?.resolutions ?? {}),
   ];
 

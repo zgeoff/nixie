@@ -7,7 +7,6 @@ import { SearchField } from '../../system/design/search-field/search-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { AccountPicker } from '../../system/modules/account-picker.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { buildUnpricedProfiles } from './build-unpriced-profiles.ts';
 import { ModelFacts } from './model-facts.tsx';
 import { ProfileForm } from './profile-form.tsx';
 import type { ImagesSettings } from './types.ts';
@@ -150,7 +149,7 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
                   <div>
                     <strong>{model.name}</strong>
                     <p>{model.description}</p>
-                    <ModelFacts model={model} provider={provider.name} dollars={model.dollars} />
+                    <ModelFacts model={model} provider={provider.name} />
                     {provider.isConnected ? null : (
                       <p className={pageStyles.muted}>Connect {provider.name} to draw.</p>
                     )}
@@ -163,7 +162,7 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
                     onClick={() => {
                       saving.run({
                         profiles: {
-                          ...buildUnpricedProfiles(settings.profiles),
+                          ...settings.profiles,
                           [name]: {
                             provider: provider.id,
                             ...(connectionID === null ? {} : { connectionID }),
