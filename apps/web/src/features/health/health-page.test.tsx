@@ -27,29 +27,30 @@ test('it puts problems first and distinguishes notes from failures in one visibl
   const list = await ctx.page.findByRole('list', { name: 'Health checks' });
 
   expect([...list.children].map((row) => row.textContent)).toStrictEqual([
-    'DiskNot readyThe volume is full',
-    'FilesNot ready2 files are missing.',
-    'ModelsReadyNo plan is signed in.',
-    'GreenhouseReadyeGrow vents: shut.',
+    'DiskThe volume is fullNot ready',
+    'Files2 files are missing.Not ready',
+    'ModelsNo plan is signed in.Ready',
+    'GreenhouseeGrow vents: shut.Ready',
     'StoreReady',
   ]);
 });
 
-test('it asks you to reload when the read fails', async () => {
+test('it offers the read again when it fails', async () => {
   const ctx = setupTest({ status: 'ready', parts: [] });
 
   ctx.stub.loseAnswer('health.read');
 
   const alert = await ctx.page.findByRole('alert');
 
-  expect(alert.textContent).toBe('The health report did not load. Reload to try again.');
+  expect(alert).toHaveTextContent('The health report did not load.');
+  expect(ctx.page.getByRole('button', { name: 'Try again' })).toBeEnabled();
 });
 
 test('it says that it reads the health until nixie answers', async () => {
   const ctx = setupTest({ status: 'ready', parts: [] });
   const gate = ctx.stub.hold('health.read');
 
-  const waiting = await ctx.page.findByText('Reading the health report…');
+  const waiting = await ctx.page.findByText('Loading the health report…');
 
   gate.resolve();
 
@@ -134,7 +135,7 @@ test('it keeps the previous report visible and marks it as old when a reload fai
   const alert = await ctx.page.findByRole('alert');
 
   expect(ctx.page.getByText('Waiting for power')).toBeInTheDocument();
-  expect(alert).toHaveTextContent('Showing the previous report.');
+  expect(alert).toHaveTextContent('This is the previous one.');
 });
 
 test('it shows the reported status even when no checks ran and reloads the report', async () => {

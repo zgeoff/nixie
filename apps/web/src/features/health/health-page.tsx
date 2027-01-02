@@ -1,10 +1,22 @@
 import type { OutputOf } from '@heynixie/contract';
-import { Ground, ListHeading, Pressable } from '@heynixie/design-system';
+import {
+  Badge,
+  Empty,
+  Ground,
+  List,
+  ListHeading,
+  Loading,
+  Page,
+  PageHeader,
+  Pressable,
+  Row,
+  Section,
+} from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { formatSentenceStart } from '../../system/utils/format-sentence-start.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 
@@ -13,31 +25,27 @@ export function HealthPage(): ReactNode {
   const health = useQuery(buildOperationQuery(nixie, 'health.read', {}));
 
   return (
-    <main className={pageStyles.page}>
-      <header className={pageStyles.rowHeader}>
-        <h1 className={pageStyles.heading}>Health</h1>
-        <Pressable
-          label={health.isRefetching ? 'Reloading…' : 'Reload'}
-          size="medium"
-          kind="plain"
-          disabled={health.isFetching}
-          onClick={() => void health.refetch()}
-        />
-      </header>
-      {health.isError && (
-        <p role="alert">
-          {health.data === undefined
-            ? 'The health report did not load. Reload to try again.'
-            : 'The health report did not reload. Showing the previous report.'}
-        </p>
-      )}
-      {health.isPending && (
-        <p role="status" className={pageStyles.muted}>
-          Reading the health report…
-        </p>
-      )}
+    <Page>
+      <PageHeader
+        actions={
+          <Pressable
+            label={health.isRefetching ? 'Reloading…' : 'Reload'}
+            size="medium"
+            kind="plain"
+            disabled={health.isFetching}
+            onClick={() => void health.refetch()}
+          />
+        }
+        title="Health"
+      />
+      <ReadProblem read={health}>
+        {health.data === undefined
+          ? 'The health report did not load.'
+          : 'The health report did not reload. This is the previous one.'}
+      </ReadProblem>
+      {health.isPending && <Loading>Loading the health report…</Loading>}
       {health.data !== undefined && <HealthReport {...health.data} />}
-    </main>
+    </Page>
   );
 }
 
@@ -67,43 +75,13 @@ const blocks = css({
   '& [data-ready=true]': { height: '16px', backgroundColor: 'bright.sky' },
 });
 
-const row = css({
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0,1fr) 7rem minmax(0,2fr)',
-  alignItems: 'center',
-  columnGap: '4',
-  rowGap: '1',
-  paddingBlock: '3',
-  borderBottomWidth: '1px',
-  borderColor: 'border.hairline',
-  _phone: { gridTemplateColumns: 'minmax(0,1fr) auto' },
-});
-
-const statusStyles = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '2',
-  textStyle: 'noteStrong',
-  _before: {
-    content: '""',
-    width: '12px',
-    height: '12px',
-    borderRadius: '4px',
-    backgroundColor: 'bright.pink',
-    borderColor: 'border.block',
-    borderWidth: '1px',
-  },
-  '&[data-ready=true]': { color: 'text.muted', _before: { backgroundColor: 'bright.sky' } },
-});
-
 function HealthReport(report: Report): ReactNode {
   const parts = report.parts;
 
   if (parts.length === 0) {
     return (
-      <div role="status" className={pageStyles.stack}>
-        <p className={pageStyles.subheading}>nixie reports {report.status}</p>
-        <p>No checks reported.</p>
+      <div role="status">
+        <Empty title={`nixie reports ${report.status}`}>No checks reported.</Empty>
       </div>
     );
   }
@@ -119,56 +97,36 @@ function HealthReport(report: Report): ReactNode {
 
   return (
     <>
-      <div role="status" className={pageStyles.stack}>
-        <div className={pageStyles.rowHeader}>
-          <p className={pageStyles.subheading}>{summaries[report.status]}</p>
-          <p className={css({ textStyle: 'panelTitle', color: 'text.muted' })}>
-            {`${String(ready.length)} of ${String(parts.length)} ready`}
-          </p>
-        </div>
-        <div aria-hidden="true">
-          <div className={blocks}>
-            {ordered.map((part) => (
-              <span
-                key={part.part}
-                data-ready={part.isReady}
-                title={formatSentenceStart(part.part)}
-              />
-            ))}
-          </div>
-          <Ground />
-        </div>
+      <div role="status">
+        <ListHeading
+          actions={`${String(ready.length)} of ${String(parts.length)} ready`}
+          title={summaries[report.status]}
+        />
       </div>
-      <section>
-        <ListHeading title="Health checks" detail={parts.length} />
-        <ul aria-label="Health checks" className={pageStyles.list}>
-          {ordered.map((part) => {
-            const note = part.isReady ? part.note : formatSentenceStart(part.reason);
-
-            return (
-              <li key={part.part} className={row}>
-                <span className={css({ textStyle: 'menuPlace' })}>
-                  {formatSentenceStart(part.part)}
-                </span>
-                <span className={statusStyles} data-ready={part.isReady}>
-                  {part.isReady ? 'Ready' : 'Not ready'}
-                </span>
-                {note === undefined ? null : (
-                  <span
-                    className={css({
-                      textStyle: 'listDetail',
-                      color: part.isReady ? 'text.muted' : 'text',
-                      _phone: { gridColumn: '1 / -1' },
-                    })}
-                  >
-                    {note}
-                  </span>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+      <div aria-hidden="true">
+        <div className={blocks}>
+          {ordered.map((part) => (
+            <span
+              key={part.part}
+              data-ready={part.isReady}
+              title={formatSentenceStart(part.part)}
+            />
+          ))}
+        </div>
+        <Ground />
+      </div>
+      <Section title="Health checks" detail={parts.length}>
+        <List aria-label="Health checks" density="compact">
+          {ordered.map((part) => (
+            <Row
+              end={part.isReady ? 'Ready' : <Badge tone="pink">Not ready</Badge>}
+              facts={part.isReady ? part.note : formatSentenceStart(part.reason)}
+              key={part.part}
+              title={formatSentenceStart(part.part)}
+            />
+          ))}
+        </List>
+      </Section>
     </>
   );
 }

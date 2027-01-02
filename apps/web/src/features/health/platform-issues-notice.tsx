@@ -1,8 +1,8 @@
 import { css } from '@heynixie/design-system/css';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { InlineLink } from '../../system/links/inline-link.ts';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 
@@ -16,8 +16,6 @@ const notice = css({
   paddingInline: '4',
   width: 'full',
 });
-
-const link = css({ color: 'link', textDecoration: 'underline' });
 
 // Says on every page what nixie can't do until it is fixed, each with a link to where to fix it.
 export function PlatformIssuesNotice(): ReactNode {
@@ -34,9 +32,7 @@ export function PlatformIssuesNotice(): ReactNode {
       <ul aria-label="Platform issues">
         {issues.map((issue) => (
           <li key={issue.issueID}>
-            <Link className={link} to={issue.page}>
-              {formatOutsideText(issue.text)}
-            </Link>
+            <InlineLink to={issue.page}>{formatOutsideText(issue.text)}</InlineLink>
           </li>
         ))}
       </ul>
