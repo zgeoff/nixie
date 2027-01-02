@@ -75,7 +75,7 @@ test('it keeps the work window closed until asked even on a wide conversation', 
 
   expect(within(panel).getByText('Two calls today')).toBeVisible();
 
-  await ctx.user.click(within(panel).getByRole('button', { name: 'Close what nixie is doing' }));
+  await ctx.user.click(within(panel).getByRole('button', { name: 'Close' }));
 
   expect(rendered.queryByText('Two calls today')).toBeNull();
   expect(button).toHaveAttribute('aria-expanded', 'false');
@@ -104,7 +104,7 @@ test('it closes the menu and asks about unsent messages when you sign out from i
   const drawer = within(rendered.getByRole('dialog', { name: 'Menu' }));
 
   await ctx.user.click(drawer.getByRole('button', { name: 'Sign out' }));
-  await rendered.findByRole('group', { name: 'Sign out' });
+  await rendered.findByRole('dialog', { name: 'Sign out' });
 
   expect(rendered.getByRole('button', { name: 'Stay signed in' })).toHaveFocus();
 

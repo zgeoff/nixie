@@ -1,4 +1,4 @@
-import { Icon, Pressable, Wordmark } from '@heynixie/design-system';
+import { ErrorNote, Inline, Pressable, SidePanel, Wordmark } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useRouterState } from '@tanstack/react-router';
@@ -61,31 +61,6 @@ const desktop = css({
 
 const logo = css({ flexShrink: '0', marginInlineEnd: { md: '2', xl: '5' } });
 
-const session = css({
-  position: 'fixed',
-  insetInlineStart: 'auto',
-  top: 'token(sizes.appBar)',
-  bottom: 'auto',
-  insetInlineEnd: '3',
-  margin: '0',
-  padding: '0',
-  color: 'text',
-  backgroundColor: 'bg.card',
-  borderColor: 'border.card',
-  borderWidth: 'block',
-  borderRadius: 'panel',
-  maxWidth: 'calc(100vw - 1.5rem)',
-  maxHeight: 'calc(100dvh - {sizes.appBar} - 1rem)',
-  width: '19rem',
-  '@supports (position-anchor: --session-tools)': {
-    positionAnchor: '--session-tools',
-    top: 'min(calc(anchor(bottom) + 8px), 25dvh)',
-    insetInlineEnd: 'clamp(12px, anchor(right), max(12px, calc(100vw - 19rem - 12px)))',
-    maxHeight: 'calc(100dvh - anchor(bottom) - 16px)',
-  },
-  _backdrop: { backgroundColor: 'scrim' },
-});
-
 const bottom = css({
   height: { base: 'calc(3.75rem + env(safe-area-inset-bottom))', md: '0' },
   flexShrink: '0',
@@ -122,13 +97,6 @@ const barNav = css({
 // On a phone these stand in the menu, so the page below keeps the room.
 const barActions = css({ display: { base: 'none', xl: 'flex' }, flexShrink: '0', gap: '2' });
 
-const drawerActions = css({
-  alignItems: 'flex-start',
-  display: { base: 'flex', xl: 'none' },
-  flexWrap: 'wrap',
-  gap: '2',
-});
-
 const navLink = css({
   borderBottomWidth: '2px',
   borderColor: 'transparent',
@@ -139,34 +107,6 @@ const navLink = css({
   whiteSpace: 'nowrap',
   _hover: { color: 'link' },
   _currentPage: { borderColor: 'link', color: 'link', fontWeight: 'semibold' },
-});
-
-const drawer = css({
-  backgroundColor: 'canvas',
-  borderInlineEndWidth: '1px',
-  color: 'text',
-  height: '100dvh',
-  insetInlineStart: '0',
-  margin: '0',
-  maxHeight: '100dvh',
-  maxWidth: '85vw',
-  overflowY: 'auto',
-  padding: '0',
-  width: '18rem',
-  _backdrop: { backgroundColor: 'scrim' },
-  _open: {
-    transition: 'inset-inline-start 200ms ease-out',
-    _motionReduce: { transition: 'none' },
-    _starting: { insetInlineStart: '-100%' },
-  },
-});
-
-const panel = css({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '4',
-  height: '100%',
-  padding: '4',
 });
 
 const drawerNav = css({
@@ -198,10 +138,8 @@ export function AppShell(props: AppShellProps): ReactNode {
   const hasWindow = areas.length > 0 && modules.some((module) => module.Glance !== undefined);
   const [destination, setDestination] = useState<HTMLDivElement | null>(null);
   const wide = useWideWindow();
-  const threadsRef = useRef<HTMLDialogElement>(null);
   const yap = areas.find((section) => section.label === 'Yap');
   const [showThreads, setShowThreads] = useState(false);
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const signOut = useMutation({ mutationFn: props.signOut });
@@ -234,47 +172,36 @@ export function AppShell(props: AppShellProps): ReactNode {
   const isConfirming = signOutChoice !== null;
 
   const failure = signOut.isError ? (
-    <p className={isConfirming ? undefined : alert} role="alert">
-      Sign-out did not finish, so this browser stays signed in.{' '}
-      {describeRequestError(signOut.error)}
-    </p>
+    <div className={isConfirming ? undefined : alert}>
+      <ErrorNote>
+        Sign-out did not finish, so this browser stays signed in.{' '}
+        {describeRequestError(signOut.error)}
+      </ErrorNote>
+    </div>
   ) : null;
 
-  const handleOpen = (): void => {
-    dialogRef.current?.showModal();
-    setIsOpen(true);
-  };
-
-  const handleClose = (): void => {
-    setIsOpen(false);
-    buttonRef.current?.focus();
-  };
-
   const closeDrawer = (): void => {
-    dialogRef.current?.close();
+    setIsOpen(false);
   };
 
   return (
     <div className={shell}>
       <header className={bar}>
         {yap ? (
-          <button
-            className={css({
-              display: { base: 'block', md: 'none' },
-              padding: '2',
-              cursor: 'pointer',
-            })}
-            type="button"
-            aria-label="Browse threads"
-            aria-expanded={showThreads}
-            aria-haspopup="dialog"
-            onClick={() => {
-              setShowThreads(true);
-              threadsRef.current?.showModal();
-            }}
-          >
-            <Icon name="menu" size="24" />
-          </button>
+          <div className={css({ display: { base: 'block', md: 'none' } })}>
+            <Pressable
+              aria-expanded={showThreads}
+              aria-haspopup="dialog"
+              aria-label="Browse threads"
+              icon="menu"
+              kind="quiet"
+              onClick={() => {
+                setShowThreads(true);
+              }}
+              shape="round"
+              size="small"
+            />
+          </div>
         ) : null}
         <Link className={logo} to="/" aria-label="nixie home">
           <Wordmark size="small" />
@@ -319,77 +246,39 @@ export function AppShell(props: AppShellProps): ReactNode {
           destination={destination}
           hasWindow={hasWindow && isStatusSettled}
           isOpen={isOpen}
-          onOpen={handleOpen}
+          onOpen={() => {
+            setIsOpen(true);
+          }}
           buttonRef={buttonRef}
         />
-        <dialog
-          aria-label={controls}
-          className={grouped ? session : drawer}
-          onClick={(event) => {
-            if (event.target === event.currentTarget) {
-              closeDrawer();
-            }
-          }}
-          onClose={(event) => {
-            // React also passes up the close of a dialog inside this one.
-            if (event.target === event.currentTarget) {
-              handleClose();
-            }
-          }}
-          ref={dialogRef}
-        >
-          <div className={panel}>
-            <div
-              className={css({
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-              })}
-            >
-              <h2 className={css({ fontFamily: 'name', fontSize: 'xl' })}>{controls}</h2>
-              <Pressable
-                shape="round"
-                size="small"
-                kind="plain"
-                type="button"
-                aria-label="Close"
-                icon="close"
-                onClick={closeDrawer}
-              />
-            </div>
+        {isOpen ? (
+          <SidePanel
+            heading={controls}
+            onClose={closeDrawer}
+            placement={grouped ? { kind: 'anchor', name: '--session-tools' } : { kind: 'start' }}
+          >
             <ThemePicker />
-            {isOpen
-              ? modules.map((module) =>
-                  module.SessionControl === undefined ? null : (
-                    <module.SessionControl key={module.name} />
-                  ),
-                )
-              : null}
-            <div
-              className={
-                grouped
-                  ? css({
-                      display: 'grid',
-                      gap: '2.5',
-                      '& button': { width: 'full' },
-                    })
-                  : drawerActions
-              }
-            >
-              {holds === undefined ? null : <PauseControl holds={holds} onPaused={closeDrawer} />}
-              <LockNow />
-              <Pressable
-                kind="plain"
-                size="small"
-                label="Sign out"
-                disabled={signOut.isPending}
-                onClick={() => {
-                  closeDrawer();
-                  buttonRef.current?.focus({ preventScroll: true });
-                  startSignOut();
-                }}
-                type="button"
-              />
+            {modules.map((module) =>
+              module.SessionControl === undefined ? null : (
+                <module.SessionControl key={module.name} />
+              ),
+            )}
+            <div className={grouped ? undefined : css({ display: { xl: 'none' } })}>
+              <Inline>
+                {holds === undefined ? null : <PauseControl holds={holds} onPaused={closeDrawer} />}
+                <LockNow />
+                <Pressable
+                  kind="plain"
+                  size="small"
+                  label="Sign out"
+                  disabled={signOut.isPending}
+                  onClick={() => {
+                    closeDrawer();
+                    startSignOut();
+                  }}
+                  type="button"
+                />
+              </Inline>
             </div>
             {grouped ? null : (
               <nav aria-label="Main" className={drawerNav}>
@@ -406,14 +295,14 @@ export function AppShell(props: AppShellProps): ReactNode {
                 ))}
               </nav>
             )}
-          </div>
-        </dialog>
+          </SidePanel>
+        ) : null}
       </header>
       <div>
         {holds !== undefined && pickPause(holds) !== null ? <PauseBanner /> : null}
         <ModuleNotices />
         <RetryNotice />
-        <LockNotice className={alert} />
+        <LockNotice />
         {isConfirming ? (
           <SignOutDialog
             lost={lost}
@@ -433,38 +322,24 @@ export function AppShell(props: AppShellProps): ReactNode {
       <div className={over} inert={signOut.isPending}>
         {isStatusSettled ? props.popup : null}
       </div>
-      {yap ? (
-        <dialog
-          className={drawer}
-          aria-label="Browse threads"
-          ref={threadsRef}
+      {yap && showThreads ? (
+        <SidePanel
+          heading="Browse threads"
           onClose={() => {
             setShowThreads(false);
           }}
-          onClick={(event) => {
-            if (
-              event.target === event.currentTarget ||
-              (event.target instanceof Element && event.target.closest('a'))
-            ) {
-              threadsRef.current?.close();
-            }
-          }}
+          placement={{ kind: 'start' }}
         >
-          <div className={panel}>
-            <div className={css({ alignSelf: 'flex-end' })}>
-              <Pressable
-                type="button"
-                size="small"
-                kind="plain"
-                shape="round"
-                icon="close"
-                aria-label="Close"
-                onClick={() => threadsRef.current?.close()}
-              />
-            </div>
-            {showThreads && isStatusSettled ? <SectionLinks section={yap} /> : null}
+          <div
+            onClick={(event) => {
+              if (event.target instanceof Element && event.target.closest('a')) {
+                setShowThreads(false);
+              }
+            }}
+          >
+            {isStatusSettled ? <SectionLinks section={yap} /> : null}
           </div>
-        </dialog>
+        </SidePanel>
       ) : null}
       <div className={body} inert={signOut.isPending}>
         {current && pathname !== '/tinker' && isStatusSettled ? (
