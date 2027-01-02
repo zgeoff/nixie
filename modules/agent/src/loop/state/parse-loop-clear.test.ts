@@ -149,6 +149,7 @@ test.each([
     'agent.request-started',
     {
       turnID: 't-1',
+      account: null,
       requestID: 'q-1',
       purpose: 'turn',
       contextWindow: 9000,
@@ -179,6 +180,7 @@ test.each([
     'agent.request-started',
     {
       turnID: 't-1',
+      account: null,
       requestID: 'q-1',
       purpose: 'turn',
       cutBy: 'm-1',

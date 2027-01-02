@@ -253,6 +253,30 @@ async function setupTest() {
       return { dataPath, rootKeyPath: store.rootKeyPath };
     },
 
+    // Connects an account that listens to recordings, on the Recordings page that is open.
+    connectListener: async (page: Awaited<ReturnType<typeof openBrowserPage>>): Promise<void> => {
+      const provider = 'li[aria-label="Google Gemini"]';
+      const allow = `${provider} input[aria-label="Allow recordings"]`;
+
+      await page.openSummary('Connect an account');
+      await page.waitForSelector(`${provider} button`);
+      await page.view.scrollTo(`${provider} button`);
+      await page.view.click(`${provider} button`);
+      await page.waitForSelector(`${provider} input[type=password]`);
+      await page.writeField(`${provider} form input`, 'Potting shed');
+      await page.writeField(`${provider} input[type=password]`, 'pear-pear-pear-pear');
+      await page.view.scrollTo(allow);
+      await page.view.click(allow);
+
+      await page.updateOption(
+        `${provider} div:has(> label input[aria-label="Allow recordings"]) select`,
+        'gemini-3.8-flash',
+      );
+
+      await page.clickButton('Save the key');
+      await page.waitForText('The assistant can answer questions about recordings you attach.');
+    },
+
     // Serves the web client from a new nixie whose settings name no model. Its shed is a provider
     // that gives the answer once it holds a key.
     startNew: async (answer: string) => {
@@ -3150,12 +3174,9 @@ test('it sends a recording picked again after removal and keeps it after disconn
     page.waitForText('No messages yet.'),
   ]);
 
-  await settings.view.click('main form input[type=password]');
-  await settings.view.type('pear-pear-pear-pear');
-  await settings.clickButton('Save the key');
-  await Promise.all([settings.waitForText('nixie has the key.'), page.waitForSelector(picker)]);
+  await Promise.all([ctx.connectListener(settings), page.waitForSelector(picker)]);
   await settings.clickButton('Replace the key');
-  await settings.waitForSelector('main form input[type=password]:focus');
+  await settings.waitForSelector('main form input[aria-label="This is the same account"]:focus');
   await settings.view.press('Escape');
   await settings.waitForButton('Replace the key');
   await settings.clickButton('Disconnect');
@@ -3184,7 +3205,7 @@ test('it sends a recording picked again after removal and keeps it after disconn
   await page.waitForText('Saved for later.');
   await settings.clickButton('Disconnect');
   await settings.clickButton('Disconnect it');
-  await settings.waitForText('nixie no longer has the key.');
+  await settings.waitForText('Potting shed disconnected.');
   await page.waitForSelector(picker);
   await page.view.reload();
   await page.waitForSelector('button[aria-label="Download robin.wav · 844 B"]');
@@ -3230,10 +3251,7 @@ test.each([['robin.m4a'], ['robin.mp4']])(
     await page.signInWithPasskey();
     await page.view.navigate(`${served.url}/recordings`);
     await page.waitForText('nixie can’t listen to recordings yet.');
-    await page.view.click('main form input[type=password]');
-    await page.view.type('pear-pear-pear-pear');
-    await page.clickButton('Save the key');
-    await page.waitForText('nixie has the key.');
+    await ctx.connectListener(page);
     await page.view.navigate(served.url);
     await page.waitForSelector(picker);
     await page.updateFileField(picker, robin);
@@ -4140,18 +4158,26 @@ test('it answers the message that waited once you connect the first model on the
   await page.waitForSelector('li[aria-label="The shed"] button');
   await page.view.scrollTo('li[aria-label="The shed"] button');
   await page.view.click('li[aria-label="The shed"] button');
-  await page.waitForSelector('form[aria-label="Connect The shed"] input');
-  await page.view.scrollTo('form[aria-label="Connect The shed"] input');
-  await page.view.click('form[aria-label="Connect The shed"] input');
-  await page.view.type('a-shed-key');
+
+  const form = 'form[aria-label="Connect The shed"]';
+
+  await page.waitForSelector(`${form} input[type=password]`);
+  await page.writeField(`${form} input`, 'Greenhouse');
+  await page.writeField(`${form} input[type=password]`, 'a-shed-key');
+  await page.updateOption(`${form} select`, 'claude-sonnet-5-5');
   await page.clickButton('Save the key');
-  await page.waitForText('Replace the key');
-  await page.view.scrollTo('main a[href="/models"]');
-  await page.view.click('main a[href="/models"]');
+  await page.waitForText('Setup complete.');
 
-  const models = 'main form select:has(optgroup[label="The shed"])';
+  const waiting = await fresh.you.act('models.read', {});
 
-  await page.waitForSelector(models);
+  invariant(waiting.kind === 'done');
+
+  expect(waiting.value.conversation.waiting).toBeString();
+  expect(waiting.value.connections).toMatchObject([{ label: 'Greenhouse', permissions: [] }]);
+  expect(fresh.requests).toHaveLength(0);
+
+  await page.clickButton('Allow conversation');
+  await page.waitForText('Stop conversation');
 
   await page.view.cdp('Emulation.setDeviceMetricsOverride', {
     width: 320,
@@ -4160,7 +4186,11 @@ test('it answers the message that waited once you connect the first model on the
     mobile: true,
   });
 
-  await page.updateChoice(models, 'The shed');
+  await page.view.navigate(`${fresh.url}/models`);
+
+  const models = 'form[aria-labelledby] select';
+
+  await page.waitForSelector(models);
   await page.waitForPaint();
 
   const fits: unknown = await page.view.evaluate(`(() => {
@@ -4169,8 +4199,6 @@ test('it answers the message that waited once you connect the first model on the
   })()`);
 
   expect(fits).toBe(true);
-
-  await page.clickButton('Use it');
 
   const texts = await waitFor(async () => {
     const read = await fresh.readTexts();

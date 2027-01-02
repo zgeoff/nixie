@@ -1,3 +1,4 @@
+import type { JsonObject, SubjectRef } from '../core-tier/types.ts';
 import type { ContactPlace } from '../places/types.ts';
 import type { ActionID, ActionOrigin, Effect } from '../types.ts';
 import type { networkPassMark } from './network-pass-mark.ts';
@@ -77,6 +78,10 @@ export interface PassState {
 
 // A place that work with no action goes to, such as a poll or a call.
 export interface Reach {
+  // Facts that the host already resolved for this request. A scoped reach must also
+  // satisfy the rules and use limits of the caller that started the work.
+  readonly scope?: { readonly uses: readonly SubjectRef[]; readonly input: JsonObject };
+
   // A scheme, a host and a port, such as https://api.mail.example.
   readonly origin: string;
 

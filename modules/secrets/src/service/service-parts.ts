@@ -19,6 +19,7 @@ export interface ServiceParts {
   readonly stored: StoredSecrets<'secrets', 'secret', ServiceTables>;
 
   // Both by the start of each ref, which names the feature and the type.
+  readonly holderOf: (ref: string) => string;
   readonly holders: ReadonlyMap<string, SecretOptions>;
   readonly hooks: ReadonlyMap<string, SignInHooks>;
   readonly getRunning: () => Running;

@@ -7,6 +7,7 @@ import { ListHeading } from '../../system/design/list-heading/list-heading.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { SearchField } from '../../system/design/search-field/search-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
+import { AccountPicker } from '../../system/modules/account-picker.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { buildUnpricedProfiles } from './build-unpriced-profiles.ts';
 import { ModelFacts } from './model-facts.tsx';
@@ -39,15 +40,23 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('');
+  const [connectionID, setConnectionID] = useState<string | null>(null);
   const [capability, setCapability] = useState('');
   const [manual, setManual] = useState(false);
   const expanded = open && !props.blocked;
-  const saving = useImagesChange('images.change-settings', settings);
+  const saving = useImagesChange(settings);
   const profiles = Object.values(settings.profiles);
   const full = profiles.length >= MAX_PROFILES;
+  const catalogue = settings.catalogues?.find((item) => item.connectionID === connectionID);
 
-  const matches = settings.providers.flatMap((provider) =>
-    (provider.models ?? [])
+  const matches = settings.providers.flatMap((provider) => {
+    const discovered = catalogue?.provider === provider.id ? catalogue.models : [];
+
+    const shipped =
+      provider.models?.filter((model) => !discovered.some((item) => item.model === model.model)) ??
+      [];
+
+    return [...discovered, ...shipped]
       .filter(
         (model) =>
           (!filter || provider.id === filter) &&
@@ -59,8 +68,8 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
             .toLowerCase()
             .includes(search.trim().toLowerCase()),
       )
-      .map((model) => ({ provider, model })),
-  );
+      .map((model) => ({ provider, model }));
+  });
 
   return (
     <div className={pageStyles.stack}>
@@ -101,6 +110,17 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
             borderColor: 'border.card',
           })}
         >
+          <AccountPicker
+            purpose="pictures"
+            connectionID={connectionID}
+            onPick={(id, provider) => {
+              setConnectionID(id);
+              setFilter(provider ?? '');
+            }}
+          />
+          {catalogue?.isStale === true ? (
+            <p role="alert">The last refresh failed. Check the available models before drawing.</p>
+          ) : null}
           <div
             className={css({
               display: 'grid',
@@ -120,6 +140,7 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
               value={filter}
               onChange={(event) => {
                 setFilter(event.target.value);
+                setConnectionID(null);
               }}
             >
               <option value="">All providers</option>
@@ -168,7 +189,7 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
           </div>
           {manual && !full ? (
             <ProfileForm
-              key={profiles.length}
+              key={JSON.stringify([profiles.length, filter, connectionID])}
               missingProfiles={0}
               adding
               name=""
@@ -176,6 +197,7 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
               profile={{
                 provider: filter === '' ? (settings.providers[0]?.id ?? '') : filter,
                 model: '',
+                ...(connectionID === null ? {} : { connectionID }),
               }}
             />
           ) : null}
@@ -186,6 +208,7 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
               onClick={() => {
                 setSearch('');
                 setFilter('');
+                setConnectionID(null);
                 setCapability('');
               }}
             >
@@ -198,7 +221,10 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
               const model = match.model;
 
               const added = profiles.some(
-                (item) => item.provider === provider.id && item.model === model.model,
+                (item) =>
+                  item.provider === provider.id &&
+                  item.model === model.model &&
+                  (item.connectionID ?? null) === connectionID,
               );
 
               const base = `${provider.id}-${model.model}`.slice(0, 60);
@@ -234,6 +260,7 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
                           ...buildUnpricedProfiles(settings.profiles),
                           [name]: {
                             provider: provider.id,
+                            ...(connectionID === null ? {} : { connectionID }),
                             model: model.model,
                           },
                         },

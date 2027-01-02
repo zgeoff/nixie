@@ -11,6 +11,7 @@ import { RATES_PROJECTION } from './projections/rates-projection.ts';
 import { REQUESTS_PROJECTION } from './projections/requests-projection.ts';
 import { buildRatesWorker } from './rates/build-rates-worker.ts';
 import { writeRequestCost } from './requests/write-request-cost.ts';
+import { addInferenceCost } from './schema/add-inference-cost.ts';
 import { SPENDING_MIGRATIONS } from './schema/spending-migrations.ts';
 import type {
   Charge,
@@ -58,6 +59,7 @@ export function createSpending<const Tool extends string>(options: SpendingOptio
       rate: { shortIDPrefix: 'spr', forget: 'never' },
     },
     migrations: SPENDING_MIGRATIONS,
+    eventMigrations: [addInferenceCost],
   });
 
   const deps = { tools, readZone };

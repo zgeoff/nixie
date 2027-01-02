@@ -13,17 +13,25 @@ hold the whole text.
 
 ## Connect the speech service
 
+If you have an xAI account in nixie, open **Call settings** and start at step 5.
+
 1. Sign up at the [xAI console](https://console.x.ai), and add credit.
 2. Make a key on its [API keys page](https://console.x.ai/team/default/api-keys).
-3. In Tinker, open "Call settings" and paste the key under "Grok Voice".
-4. Press "Save the key".
-5. Under "Settings", choose a voice.
-6. In "Dollars a minute", give the price of the model that the page names, from
-   [xAI's prices](https://docs.x.ai/developers/pricing).
-7. Press "Save".
+3. In Tinker, open **Call settings**, then **Connect an account**. Press **Connect** beside **xAI**.
+4. Name the account and paste the key. Tick **Allow live speech**, choose a **Live speech model**
+   and press **Save the key**.
+5. If you skipped steps 1 to 4, allow live speech on your account. Under **Settings**, select the
+   account and choose a voice.
+6. In **Dollars a minute**, enter the rate for that model from
+   [xAI's prices](https://docs.x.ai/developers/pricing). Press **Save**.
 
-   Without a price, the "Spending" page shows the cost of a call as unknown. When you change the
-   model, fill in the price again.
+Without a price, the "Spending" page shows the cost of a call as unknown. Changing the model or
+account clears the rate for the next call. To end an active call and prevent further calls on the
+account, press **Stop live speech**.
+
+To get written summaries, press **Allow call summaries** on the
+[conversation account](models.md#choose-what-runs-on-it). This lets nixie send it the transcript.
+You can leave summaries off and still make calls.
 
 Under "Grok Voice", choose "Replace API key" or "Disconnect".
 
@@ -38,8 +46,8 @@ Under "Grok Voice", choose "Replace API key" or "Disconnect".
 The call opens with the recent chat of its thread, and you talk to the thread's agent, or to the one
 that you picked. What you ask for on the call, such as a trigger or a file, stays with that thread.
 
-When the call ends, the thread gets a report of it, with a summary when the model writes one. To
-read every word, press "Transcript" on the report. nixie keeps no sound.
+When the call ends, the thread gets a report even without a summary. Press **Transcript** on the
+report to read the words or check why a summary is missing. nixie keeps no sound.
 
 To erase a line, open "Line actions" beside it. Press "Forget", then "Forget for good". If the
 report repeats those words, forget the report in the thread too.

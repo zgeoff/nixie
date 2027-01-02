@@ -1,3 +1,4 @@
+import type { SubjectRef } from '../core-tier/types.ts';
 import type { ContactPlace } from '../places/types.ts';
 import type { ActionOrigin, Effect } from '../types.ts';
 import type { RefusedPlace } from './types.ts';
@@ -18,10 +19,22 @@ interface NamedPlaces {
   readonly end: () => void;
 }
 
+interface RefusalScope {
+  readonly subjects: readonly SubjectRef[];
+  readonly stopped: AbortSignal;
+}
+
 export interface RefusedPlaces {
   // Starts an opening of the work. A place that an ended one was refused leaves the list, unless this
   // one names it too.
-  readonly open: (by: FeatureWork, places: readonly ContactPlace[]) => NamedPlaces;
+  readonly open: (
+    by: FeatureWork,
+    places: readonly ContactPlace[],
+    scope?: RefusalScope,
+  ) => NamedPlaces;
+
+  // After opening all networks of a worker round, forget scopes it no longer declares.
+  readonly finishOpening: (by: FeatureWork) => void;
 
   // Oldest first.
   readonly list: () => readonly RefusedPlace[];
@@ -33,7 +46,9 @@ export interface RefusedPlacesOptions {
 }
 
 interface Opening {
-  readonly by: FeatureWork;
+  readonly group: string;
+  readonly scope: string | undefined;
+  readonly stopped: AbortSignal | undefined;
   readonly refused: Map<string, RefusedPlace>;
   isOver: boolean;
 }
@@ -43,14 +58,38 @@ interface Opening {
 export function createRefusedPlaces(options: RefusedPlacesOptions): RefusedPlaces {
   const openings = new Set<Opening>();
 
+  // An ended request may never run again once the caller or permission is gone.
+  const clearStopped = () => {
+    for (const opening of openings) {
+      if (opening.stopped?.aborted === true) {
+        openings.delete(opening);
+      }
+    }
+  };
+
   return {
-    open: (by, places) => {
+    open: (by, places, scope) => {
+      clearStopped();
+
+      if (scope?.stopped.aborted === true) {
+        return { add: () => {}, clear: () => {}, end: () => {} };
+      }
+
       const named = new Set(places.map((place) => buildKey(place)));
 
-      const opening: Opening = { by, refused: new Map(), isOver: false };
+      const group = buildGroup(by);
+      const slot = JSON.stringify(scope?.subjects);
+
+      const opening: Opening = {
+        group,
+        scope: slot,
+        stopped: scope?.stopped,
+        refused: new Map(),
+        isOver: false,
+      };
 
       for (const past of openings) {
-        if (past.isOver && past.by.feature === by.feature && past.by.work === by.work) {
+        if (past.isOver && past.group === group && past.scope === slot) {
           openings.delete(past);
 
           // The rules may give the same answer, and the place has then been refused all along.
@@ -76,16 +115,31 @@ export function createRefusedPlaces(options: RefusedPlacesOptions): RefusedPlace
         },
         end: () => {
           opening.isOver = true;
+
+          if (opening.refused.size === 0) {
+            openings.delete(opening);
+          }
         },
       };
     },
+    finishOpening: (by) => {
+      const group = buildGroup(by);
+
+      for (const opening of openings) {
+        if (opening.group === group && opening.isOver) {
+          openings.delete(opening);
+        }
+      }
+    },
     list: () => {
+      clearStopped();
+
       const shown = new Map<string, RefusedPlace>();
 
       // Two openings that go on at once can both be refused one place.
       for (const opening of openings) {
         for (const [key, place] of opening.refused) {
-          const whole = JSON.stringify([opening.by.feature, opening.by.work, key]);
+          const whole = JSON.stringify([opening.group, key]);
           const other = shown.get(whole);
 
           if (other === undefined || place.sinceMs < other.sinceMs) {
@@ -101,4 +155,9 @@ export function createRefusedPlaces(options: RefusedPlacesOptions): RefusedPlace
 
 function buildKey(place: ContactPlace): string {
   return JSON.stringify([place.origin, place.within]);
+}
+
+// Keep only the identity in memory after a request ends, never the caller's live capability.
+function buildGroup(by: FeatureWork): string {
+  return JSON.stringify([by.feature, by.work, by.origin?.actor.id]);
 }

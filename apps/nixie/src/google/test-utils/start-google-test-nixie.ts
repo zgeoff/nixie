@@ -30,7 +30,8 @@ type TappedOperation =
   | 'agents.create'
   | 'agents.clone'
   | 'agents.edit'
-  | 'calls.connect'
+  | 'models.connect'
+  | 'calls.allow'
   | 'conversation.add-agent'
   | 'conversation.remove-agent'
   | 'google.set-client'
@@ -343,7 +344,19 @@ export async function startGoogleTestNixie(keepRequestCopies = false) {
 
     // Gives nixie the key of the speech service, and starts a call from your browser.
     startCall: async (threadID: string = CONVERSATION_THREAD_ID) => {
-      await actWithTap('calls.connect', { key: 'plum-plum-plum-plum' });
+      const account = await actWithTap('models.connect', {
+        provider: 'xai',
+        label: 'Studio',
+        key: 'plum-plum-plum-plum',
+      });
+
+      invariant(account.kind === 'done', account.kind);
+
+      const connectionID = account.value.connectionID;
+
+      await actWithTap('calls.allow', { connectionID });
+
+      await browser.act('calls.change', { connectionID });
 
       return startTestCall(nixie, sessionID, { threadID });
     },

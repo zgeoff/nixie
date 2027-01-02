@@ -119,7 +119,12 @@ export type ModelWait =
   | { readonly kind: 'sandbox-host' }
 
   // No model is chosen, or its provider can't be used now. provider is null when none is chosen.
-  | { readonly kind: 'model'; readonly provider: string | null; readonly text: string }
+  | {
+      readonly kind: 'model';
+      readonly provider: string | null;
+      readonly text: string;
+      readonly requiresNewTurn?: true;
+    }
 
   // The rules refuse the place the model is at.
   | { readonly kind: 'place'; readonly origin: string; readonly text: string };
@@ -130,7 +135,8 @@ export interface ModelRetry {
   readonly nextAtMs: number;
 }
 
-export type WriteUpdate = (update: LoopUpdate) => void;
+// Keep the caller with a live update. Only the update itself can go to a page.
+export type WriteUpdate = (update: LoopUpdate, origin?: ActionOrigin) => void;
 
 export interface LoopSettings {
   // The shortest and the longest wait before another look at a turn that neither a commit nor a time

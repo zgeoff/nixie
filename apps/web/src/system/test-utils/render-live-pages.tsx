@@ -25,6 +25,7 @@ export interface LivePagesOptions {
   readonly stub: StubNixie;
   readonly erasedSubject?: { readonly type: string; readonly id: string };
   readonly module: WebModule<string>;
+  readonly alongside?: readonly WebModule<string>[];
 
   // the address that the browser opens at
   readonly path: string;
@@ -77,7 +78,7 @@ export function renderLivePages(options: LivePagesOptions): LivePagesResult {
         startTimer: timer.startTimer,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
       },
-      modules: [options.module],
+      modules: [options.module, ...(options.alongside ?? [])],
     },
   );
 

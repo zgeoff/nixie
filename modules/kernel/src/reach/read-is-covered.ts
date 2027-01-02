@@ -18,7 +18,7 @@ export interface Coverage {
 // another feature or that named the place in another range.
 export async function readIsCovered(
   ktx: KernelReadTx,
-  context: Pick<KernelContext, 'log' | 'operations' | 'authority'>,
+  context: Pick<KernelContext, 'log' | 'operations' | 'formerOperations' | 'authority'>,
   coverage: Coverage,
   origin?: ActionOrigin,
 ): Promise<boolean> {

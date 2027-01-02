@@ -61,7 +61,7 @@ test('it fails with the money back when the provider is disconnected while the d
 
   await ctx.you('kernel.pause', {});
   await ctx.assistant('images.draw', { prompt: 'a cove' });
-  await ctx.you('images.disconnect', { provider: 'main' });
+  await ctx.disconnect('main');
   await ctx.connect('main', 'another-key-5678');
   await ctx.you('kernel.resume', {});
 
@@ -79,7 +79,7 @@ test('it keeps the model and the price it was asked with when the profile change
   await ctx.assistant('images.draw', { prompt: 'a cove' });
 
   await ctx.you('images.change-settings', {
-    profiles: { main: { provider: 'main', model: 'model-z' } },
+    profiles: { main: { connectionID: 'main', provider: 'main', model: 'model-z' } },
   });
 
   await ctx.you('kernel.resume', {});
@@ -116,7 +116,7 @@ test('it draws a card again when the profile changes while it waits, so no appro
   const [seen] = await ctx.readCards();
 
   await ctx.you('images.change-settings', {
-    profiles: { main: { provider: 'main', model: 'model-z' } },
+    profiles: { main: { connectionID: 'main', provider: 'main', model: 'model-z' } },
   });
 
   invariant(seen !== undefined, 'the draw waits for an answer');

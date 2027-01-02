@@ -78,6 +78,8 @@ test('it shows what was said on the call, and links back to its thread', async (
         endedBy: 'you',
         isHere: false,
         wasLive: true,
+        connectionID: null,
+        summaryReason: 'Call summaries are off.',
         threadID: 'calls/call-1',
         parentThreadID: 'garden',
         agentID: null,
@@ -88,6 +90,8 @@ test('it shows what was said on the call, and links back to its thread', async (
   const rendered = ctx.renderAt('/call-transcript/call-1');
 
   await rendered.findByText('When is the plumber?');
+
+  expect(rendered.getByText('Call summaries are off.')).toBeVisible();
 
   expect({
     back: rendered.getByRole('link', { name: 'Back to the thread' }).getAttribute('href'),
@@ -107,6 +111,8 @@ test('it forgets one line for good once you confirm, and keeps its place', async
         endedBy: 'you',
         isHere: false,
         wasLive: true,
+        connectionID: null,
+        summaryReason: null,
         threadID: 'calls/call-1',
         parentThreadID: 'garden',
         agentID: null,
@@ -174,6 +180,8 @@ test('it offers no Forget on a line that is forgotten already', async () => {
         endedBy: 'you',
         isHere: false,
         wasLive: true,
+        connectionID: null,
+        summaryReason: null,
         threadID: 'calls/call-1',
         parentThreadID: 'garden',
         agentID: null,
@@ -213,6 +221,8 @@ test('it names the agent who spoke on a saved call', async () => {
         endedBy: 'you',
         isHere: false,
         wasLive: true,
+        connectionID: null,
+        summaryReason: null,
         threadID: 'calls/market',
         parentThreadID: 'orchard',
         agentID: 'agent-sage',

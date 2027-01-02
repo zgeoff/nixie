@@ -7,6 +7,7 @@ import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
+import { AccountPicker } from '../../system/modules/account-picker.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { buildUnpricedProfiles } from './build-unpriced-profiles.ts';
 import { ModelFacts } from './model-facts.tsx';
@@ -28,7 +29,16 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
   const adding = props.adding === true;
   const profile = props.profile;
   const currentProvider = props.settings.providers.find((item) => item.id === profile.provider);
-  const spec = currentProvider?.models?.find((item) => item.model === profile.model);
+  const [connectionID, setConnectionID] = useState(profile.connectionID ?? null);
+
+  const catalogue = props.settings.catalogues?.find(
+    (item) => item.connectionID === profile.connectionID && item.provider === profile.provider,
+  );
+
+  const spec =
+    catalogue?.models.find((item) => item.model === profile.model) ??
+    currentProvider?.models?.find((item) => item.model === profile.model);
+
   const [name, setName] = useState(props.name);
   const [removing, setRemoving] = useState(false);
   const duplicate = adding && Object.hasOwn(props.settings.profiles, name.trim());
@@ -53,9 +63,17 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
   const [model, setModel] = useState(profile.model);
   const [references, setReferences] = useState(String(profile.editReferences ?? ''));
   const selected = props.settings.providers.find((item) => item.id === provider);
-  const unlisted = selected?.models?.some((item) => item.model === model.trim()) !== true;
+
+  const selectedCatalogue = props.settings.catalogues?.find(
+    (item) => item.connectionID === connectionID && item.provider === provider,
+  );
+
+  const unlisted = ![...(selectedCatalogue?.models ?? []), ...(selected?.models ?? [])].some(
+    (item) => item.model === model.trim(),
+  );
+
   const [isRefused, setRefused] = useState(false);
-  const saving = useImagesChange('images.change-settings', props.settings);
+  const saving = useImagesChange(props.settings);
 
   const runSave = () => {
     if (!canEdit || selected === undefined || saving.isPending) {
@@ -74,6 +92,7 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
         ...buildUnpricedProfiles(props.settings.profiles),
         [name.trim()]: {
           provider,
+          ...(connectionID === null ? {} : { connectionID }),
           model: model.trim(),
           ...(unlisted && references !== '' ? { editReferences: Number(references) } : {}),
         },
@@ -162,7 +181,7 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
               model={spec}
               editReferences={profile.editReferences}
               provider={currentProvider?.name ?? profile.provider}
-              dollars={spec?.dollars ?? profile.dollars}
+              dollars={profile.dollars ?? spec?.dollars}
             />
             <p className={pageStyles.muted}>
               {props.name}
@@ -202,6 +221,7 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
               className={pageStyles.select}
               onChange={(event) => {
                 setProvider(event.target.value);
+                setConnectionID(null);
                 setReferences('');
               }}
               disabled={!canEdit}
@@ -219,6 +239,16 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
               ))}
             </select>
           </label>
+          <fieldset disabled={!canEdit} className={css({ display: 'contents' })}>
+            <AccountPicker
+              purpose="pictures"
+              connectionID={connectionID}
+              provider={provider}
+              onPick={(id) => {
+                setConnectionID(id);
+              }}
+            />
+          </fieldset>
           <TextField
             label="Model"
             disabled={!canEdit}

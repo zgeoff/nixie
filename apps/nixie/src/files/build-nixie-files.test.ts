@@ -84,9 +84,18 @@ async function setupTest() {
 
   // nixie takes a recording only while it can listen to one.
   const connectListener = async () => {
-    const connected = await nixie.you.act('recordings.connect', { key: 'pear-pear-pear-pear' });
+    const connected = await nixie.you.act('models.connect', {
+      provider: 'gemini',
+      key: 'pear-pear-pear-pear',
+      label: 'Voice memos',
+    });
 
     invariant(connected.kind === 'done', `the key ended ${connected.kind}`);
+
+    const connectionID = connected.value.connectionID;
+
+    await nixie.you.act('models.allow', { connectionID, purpose: 'recordings' });
+    await nixie.you.act('recordings.change', { connectionID });
   };
 
   const writeRecording = (name: string) => writeUpload(name, 'audio/mpeg', buildMP3Bytes(3));

@@ -10,24 +10,34 @@ export interface RequestInFlight {
 type MayGoOn = (sites: Sites) => boolean;
 
 export interface RequestsInFlight {
-  readonly start: (ref: string, signal?: AbortSignal | null, mayGoOn?: MayGoOn) => RequestInFlight;
+  readonly start: (
+    ref: string,
+    signal?: AbortSignal | null,
+    mayGoOn?: MayGoOn,
+    grantID?: string,
+  ) => RequestInFlight;
 
   // Ends every use of the secret, or with its new sites, each use that those leave out.
-  readonly cut: (ref: string, sites?: Sites | null) => void;
+  readonly cut: (ref: string, sites?: Sites | null, grantID?: string) => void;
 }
 
 // Every use of a secret, from before its value is read until its answer is in. Removing the secret
 // cuts them all. A later use finds no value to read, so nothing has to remember the cut.
 export function createRequestsInFlight(): RequestsInFlight {
+  const grants = new WeakMap<AbortController, string>();
   const running = new Map<string, Map<AbortController, MayGoOn>>();
 
   return {
-    start: (ref, signal, mayGoOn = () => false) => {
+    start: (ref, signal, mayGoOn, grantID) => {
       const controller = new AbortController();
 
       const started = running.get(ref) ?? new Map<AbortController, MayGoOn>();
 
-      started.set(controller, mayGoOn);
+      if (grantID !== undefined) {
+        grants.set(controller, grantID);
+      }
+
+      started.set(controller, mayGoOn ?? (() => false));
       running.set(ref, started);
 
       return {
@@ -40,11 +50,15 @@ export function createRequestsInFlight(): RequestsInFlight {
         },
       };
     },
-    cut: (ref, sites = null) => {
+    cut: (ref, sites, grantID) => {
       const started = running.get(ref) ?? new Map<AbortController, MayGoOn>();
 
       for (const [controller, mayGoOn] of started) {
-        if (sites === null || !mayGoOn(sites)) {
+        if (grantID !== undefined && grants.get(controller) !== grantID) {
+          continue;
+        }
+
+        if (sites === undefined || sites === null || !mayGoOn(sites)) {
           started.delete(controller);
 
           // The request may have left already, which only the code that sends it can tell.

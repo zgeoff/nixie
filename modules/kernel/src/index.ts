@@ -1,3 +1,4 @@
+export type { EventMigration } from './core-tier/types.ts';
 export { listEventMigrations } from './host/list-event-migrations.ts';
 export { listOwnerSchemas } from './host/list-owner-schemas.ts';
 export { readStoreRefusal } from './host/read-store-refusal.ts';

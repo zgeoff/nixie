@@ -6,9 +6,9 @@ import { ConnectionHeading } from '../../system/design/connection-heading/connec
 import { Icon } from '../../system/design/icon/icon.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { AccountControls } from '../../system/modules/account-controls.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import { KeyForm } from './key-form.tsx';
 import { ListenerForm } from './listener-form.tsx';
 
 // Whether nixie can listen to a recording, who listens, and what a question costs.
@@ -45,25 +45,22 @@ export function RecordingsPage(): ReactNode {
       ) : null}
       {recordings === undefined ? null : (
         <>
-          <div className={pageStyles.actions}>
-            <h2 className={pageStyles.subheading}>{recordings.listener}</h2>
-            {recordings.isConnected ? <span className={pageStyles.muted}>Key saved</span> : null}
-          </div>
           <div className={css({ display: 'grid', gap: '2', maxWidth: '68ch' })}>
+            <h2 className={pageStyles.subheading}>{recordings.listener}</h2>
             <p className={css({ textStyle: 'lead' })}>
               {recordings.isConnected
                 ? 'The assistant can answer questions about recordings you attach.'
-                : 'nixie can’t listen to recordings yet. Save your API key so the assistant can answer questions about them.'}
+                : `nixie can’t listen to recordings yet. ${recordings.unavailable?.message ?? 'Choose an account and allow recordings before asking about one.'}`}
             </p>
             <p className={pageStyles.muted}>
-              You can attach recordings and use voice typing without a key.
+              You can attach recordings and use voice typing without an account.
             </p>
             <p className={css({ textStyle: 'reason' })}>
               When the assistant asks about a recording, nixie sends the recording to{' '}
               {recordings.listener}, at {new URL(recordings.origin).host}.
             </p>
           </div>
-          <KeyForm recordings={recordings} />
+          <AccountControls purposes={['recordings']} />
           <ListenerForm recordings={recordings} />
         </>
       )}

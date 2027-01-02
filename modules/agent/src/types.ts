@@ -124,7 +124,10 @@ export interface RequestEnded {
   readonly cutBy?: 'restart' | 'user';
 }
 
-export type SentTo = Pick<ModelChoice, 'provider' | 'model'>;
+export type SentTo = Pick<
+  ModelChoice,
+  'provider' | 'model' | 'connectionID' | 'grantID' | 'accountPurpose' | 'priceBasis'
+>;
 
 // One request's end for whoever prices it or hears that a key was refused, whatever thread it was on.
 export interface PricedRequest
@@ -480,6 +483,12 @@ export interface ModelRequest {
 // What the user chose for a role or a task: a model at one of the connected providers. A turn keeps
 // the choice it began with.
 export interface ModelChoice {
+  // Only a managed account has a connection. A running turn also pins the permission.
+  readonly connectionID?: string;
+  readonly grantID?: string;
+  readonly accountPurpose?: string;
+  readonly priceBasis?: string;
+
   // The provider's ID.
   readonly provider: string;
   readonly model: string;

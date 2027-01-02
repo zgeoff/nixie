@@ -190,6 +190,12 @@
 @heynixie/kernel EventEnvelope.shortID
 @heynixie/kernel EventEnvelope.subject
 @heynixie/kernel EventID
+@heynixie/kernel EventMigration
+@heynixie/kernel EventMigration.kinds
+@heynixie/kernel EventMigration.name
+@heynixie/kernel EventMigration.up
+@heynixie/kernel EventMigration.up.clear
+@heynixie/kernel EventMigration.up.payload
 @heynixie/kernel Feature
 @heynixie/kernel Feature.about
 @heynixie/kernel Feature.features
@@ -271,6 +277,7 @@
 @heynixie/kernel HostPlan.findGrant
 @heynixie/kernel HostPlan.findGrant.label
 @heynixie/kernel HostPlan.findGrant.subject
+@heynixie/kernel HostPlan.formerOperations
 @heynixie/kernel HostPlan.importActors
 @heynixie/kernel HostPlan.importActors.actor
 @heynixie/kernel HostPlan.importActors.onImport
@@ -290,6 +297,7 @@
 @heynixie/kernel HostPlan.scrubPayload
 @heynixie/kernel HostPlan.scrubText
 @heynixie/kernel HostPlan.services
+@heynixie/kernel HostPlan.upgrade
 @heynixie/kernel HostPlan.whenUnknown
 @heynixie/kernel HostPlan.whenUnknown.change
 @heynixie/kernel HostPlan.whenUnknown.read
@@ -840,6 +848,9 @@
 @heynixie/kernel Reach
 @heynixie/kernel Reach.coveredBy
 @heynixie/kernel Reach.origin
+@heynixie/kernel Reach.scope
+@heynixie/kernel Reach.scope.input
+@heynixie/kernel Reach.scope.uses
 @heynixie/kernel Reach.within
 @heynixie/kernel ReadDb
 @heynixie/kernel ReadTx
@@ -1050,6 +1061,7 @@
 @heynixie/kernel WalkOptions.textMarks
 @heynixie/kernel WiredPort
 @heynixie/kernel WiredRead
+@heynixie/kernel WiredRead.hasFeature
 @heynixie/kernel WiredRead.readInstalled
 @heynixie/kernel WiredRead.readInstalled.operations
 @heynixie/kernel WiredRead.readInstalled.operations.broughtBy
@@ -1057,7 +1069,6 @@
 @heynixie/kernel WiredRead.readInstalled.works
 @heynixie/kernel WiredReadPort
 @heynixie/kernel WiredTx
-@heynixie/kernel WiredTx.readInstalled
 @heynixie/kernel WorkNetwork
 @heynixie/kernel WorkNetwork.close
 @heynixie/kernel WorkNetwork.network
@@ -1090,6 +1101,7 @@
 @heynixie/kernel WorkerContext.closing
 @heynixie/kernel WorkerContext.log
 @heynixie/kernel WorkerContext.network
+@heynixie/kernel WorkerContext.networkFor
 @heynixie/kernel WorkerContext.read
 @heynixie/kernel WorkerContext.signal
 @heynixie/kernel WorkerContext.write
@@ -1168,11 +1180,6 @@
 @heynixie/kernel defineCapabilities.rows
 @heynixie/kernel defineFeature
 @heynixie/kernel defineFeature.eventMigrations
-@heynixie/kernel defineFeature.eventMigrations.kinds
-@heynixie/kernel defineFeature.eventMigrations.name
-@heynixie/kernel defineFeature.eventMigrations.up
-@heynixie/kernel defineFeature.eventMigrations.up.clear
-@heynixie/kernel defineFeature.eventMigrations.up.payload
 @heynixie/kernel defineFeature.forget
 @heynixie/kernel defineFeature.migrations
 @heynixie/kernel defineFeature.name
@@ -1215,11 +1222,6 @@
 @heynixie/kernel isUseAllowed
 @heynixie/kernel listEventMigrations
 @heynixie/kernel listEventMigrations.migrations
-@heynixie/kernel listEventMigrations.migrations.kinds
-@heynixie/kernel listEventMigrations.migrations.name
-@heynixie/kernel listEventMigrations.migrations.up
-@heynixie/kernel listEventMigrations.migrations.up.clear
-@heynixie/kernel listEventMigrations.migrations.up.payload
 @heynixie/kernel listEventMigrations.owner
 @heynixie/kernel listOwnerSchemas
 @heynixie/kernel listOwnerSchemas.migrations
@@ -1343,6 +1345,7 @@
 @heynixie/kernel/test-utils TestHostOptions.capabilities.rows
 @heynixie/kernel/test-utils TestHostOptions.features
 @heynixie/kernel/test-utils TestHostOptions.findGrant
+@heynixie/kernel/test-utils TestHostOptions.formerOperations
 @heynixie/kernel/test-utils TestHostOptions.ids
 @heynixie/kernel/test-utils TestHostOptions.importActors
 @heynixie/kernel/test-utils TestHostOptions.log
@@ -1360,6 +1363,7 @@
 @heynixie/kernel/test-utils TestHostOptions.scrubText
 @heynixie/kernel/test-utils TestHostOptions.services
 @heynixie/kernel/test-utils TestHostOptions.startMs
+@heynixie/kernel/test-utils TestHostOptions.upgrade
 @heynixie/kernel/test-utils TestHostOptions.whenUnknown
 @heynixie/kernel/test-utils TestHostOptions.workers
 @heynixie/kernel/test-utils buildMarket

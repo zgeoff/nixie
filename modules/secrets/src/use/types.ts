@@ -247,6 +247,9 @@ export interface SecretUse {
 
 // A secret whose sites are read once its use is known, so a change in between cuts the use off.
 export interface HeldUse {
+  readonly isUpload?: true;
+  readonly removalURL?: string;
+  readonly grantID?: string;
   readonly ref: SecretRef;
 
   // the one part of the value that a fill types, as its feature named it

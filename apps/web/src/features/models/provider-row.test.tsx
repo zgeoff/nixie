@@ -10,41 +10,10 @@ function setupTest() {
   return { stub: buildStubNixie({}), user: userEvent.setup() };
 }
 
-test('it retries a failed code read without starting another sign-in', async () => {
-  const ctx = setupTest();
-
-  const provider = buildMockProvider({
-    connect: 'code',
-    asks: null,
-    signIn: { state: 'waiting', endsAtMs: 120_000, reason: null },
-  });
-
-  const rendered = render(<ProviderRow provider={provider} />, { nixie: ctx.stub.nixie });
-
-  await rendered.findByRole('alert');
-
-  ctx.stub.updateValue('models.read-sign-in', {
-    address: 'https://sign-in.test/device',
-    code: 'LEAF-871',
-    endsAtMs: 120_000,
-  });
-
-  await ctx.user.click(rendered.getByRole('button', { name: 'Load the code again' }));
-
-  const code = await rendered.findByText('LEAF-871');
-
-  expect(code).toBeVisible();
-
-  expect(ctx.stub.calls.map((call) => call.operation)).toStrictEqual([
-    'models.read-sign-in',
-    'models.read-sign-in',
-  ]);
-});
-
 test('it shows the context window alongside the model prices', async () => {
   const ctx = setupTest();
 
-  const rendered = render(<ProviderRow provider={buildMockProvider()} />, {
+  const rendered = render(<ProviderRow accounts={[]} provider={buildMockProvider()} />, {
     nixie: ctx.stub.nixie,
   });
 
@@ -53,21 +22,13 @@ test('it shows the context window alongside the model prices', async () => {
   expect(rendered.getByText('100,000 tokens')).toBeVisible();
 });
 
-test('it returns focus to Disconnect when you dismiss the confirmation with Escape', async () => {
-  const ctx = setupTest();
-  const provider = buildMockProvider({ state: 'connected', fingerprint: '269fcaca' });
-  const rendered = render(<ProviderRow provider={provider} />, { nixie: ctx.stub.nixie });
-
-  await ctx.user.click(rendered.getByRole('button', { name: 'Disconnect' }));
-  await ctx.user.keyboard('{Escape}');
-
-  expect(rendered.getByRole('button', { name: 'Disconnect' })).toHaveFocus();
-});
-
 test('it warns before you replace a model that you added', async () => {
   const ctx = setupTest();
   const provider = buildMockProvider({ models: [buildMockModel({ isYours: true })] });
-  const rendered = render(<ProviderRow provider={provider} />, { nixie: ctx.stub.nixie });
+
+  const rendered = render(<ProviderRow accounts={[]} provider={provider} />, {
+    nixie: ctx.stub.nixie,
+  });
 
   await ctx.user.click(rendered.getByText('Models and prices'));
   await ctx.user.click(rendered.getByText('Add a model'));
@@ -80,7 +41,7 @@ test('it warns before you replace a model that you added', async () => {
 test('it takes you back to Add a model when you cancel registration', async () => {
   const ctx = setupTest();
 
-  const rendered = render(<ProviderRow provider={buildMockProvider()} />, {
+  const rendered = render(<ProviderRow accounts={[]} provider={buildMockProvider()} />, {
     nixie: ctx.stub.nixie,
   });
 
@@ -94,7 +55,7 @@ test('it takes you back to Add a model when you cancel registration', async () =
 test('it returns focus to Connect after you cancel with Escape', async () => {
   const ctx = setupTest();
 
-  const rendered = render(<ProviderRow provider={buildMockProvider()} />, {
+  const rendered = render(<ProviderRow accounts={[]} provider={buildMockProvider()} />, {
     nixie: ctx.stub.nixie,
   });
 
@@ -107,13 +68,14 @@ test('it returns focus to Connect after you cancel with Escape', async () => {
 test('it returns focus to Connect after you save without moving away', async () => {
   const ctx = setupTest();
 
-  ctx.stub.updateValue('models.connect', null);
+  ctx.stub.updateValue('models.connect', { connectionID: 'grove', pending: false });
 
-  const rendered = render(<ProviderRow provider={buildMockProvider()} />, {
+  const rendered = render(<ProviderRow accounts={[]} provider={buildMockProvider()} />, {
     nixie: ctx.stub.nixie,
   });
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Connect' }));
+  await ctx.user.type(rendered.getByLabelText('Account name'), 'Grove');
   await ctx.user.type(rendered.getByLabelText('Key'), 'sample-value');
   await ctx.user.click(rendered.getByRole('button', { name: 'Save the key' }));
 
@@ -127,7 +89,7 @@ test('it returns focus to Add a model after you save without moving away', async
 
   ctx.stub.updateValue('models.set-model', null);
 
-  const rendered = render(<ProviderRow provider={buildMockProvider()} />, {
+  const rendered = render(<ProviderRow accounts={[]} provider={buildMockProvider()} />, {
     nixie: ctx.stub.nixie,
   });
 
@@ -145,7 +107,7 @@ test('it returns focus to Add a model after you save without moving away', async
 test('it keeps focus in search when the key finishes saving', async () => {
   const ctx = setupTest();
 
-  ctx.stub.updateValue('models.connect', null);
+  ctx.stub.updateValue('models.connect', { connectionID: 'grove', pending: false });
 
   const gate = ctx.stub.hold('models.connect');
 
@@ -153,10 +115,13 @@ test('it keeps focus in search when the key finishes saving', async () => {
     models: [buildMockModel(), buildMockModel({ id: 'pine-2', name: 'Pine' })],
   });
 
-  const rendered = render(<ProviderRow provider={provider} />, { nixie: ctx.stub.nixie });
+  const rendered = render(<ProviderRow accounts={[]} provider={provider} />, {
+    nixie: ctx.stub.nixie,
+  });
 
   await ctx.user.click(rendered.getByText('Models and prices'));
   await ctx.user.click(rendered.getByRole('button', { name: 'Connect' }));
+  await ctx.user.type(rendered.getByLabelText('Account name'), 'Grove');
   await ctx.user.type(rendered.getByLabelText('Key'), 'sample-value');
   await ctx.user.click(rendered.getByRole('button', { name: 'Save the key' }));
 
@@ -182,7 +147,9 @@ test('it keeps focus in search when the new model finishes saving', async () => 
     models: [buildMockModel(), buildMockModel({ id: 'pine-2', name: 'Pine' })],
   });
 
-  const rendered = render(<ProviderRow provider={provider} />, { nixie: ctx.stub.nixie });
+  const rendered = render(<ProviderRow accounts={[]} provider={provider} />, {
+    nixie: ctx.stub.nixie,
+  });
 
   await ctx.user.click(rendered.getByText('Models and prices'));
   await ctx.user.click(rendered.getByText('Add a model'));

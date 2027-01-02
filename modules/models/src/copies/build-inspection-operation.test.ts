@@ -878,6 +878,7 @@ test('it labels a known request unavailable when its recorded opening is missing
   await ctx.appendRecord({
     kind: 'agent.request-started',
     clear: {
+      account: null,
       turnID: 'morning',
       requestID: 'forecast',
       purpose: 'turn',

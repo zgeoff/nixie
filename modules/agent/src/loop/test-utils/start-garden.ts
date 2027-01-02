@@ -101,7 +101,15 @@ export async function startGarden(options: GardenOptions = {}) {
 
     const service = threads.create({
       capability: kernelPorts.capability,
-      worker: 'assistant',
+      worker:
+        options.delegated === true
+          ? () =>
+              Promise.resolve({
+                kind: 'active' as const,
+                actorID: 'assistant',
+                work: { caller: 'garden', requesterID: 'owner', audience: ['owner'] },
+              })
+          : 'assistant',
       isUserMessage: (id) => id === 'owner',
       operationsFor: () => [...operations, ...(extra?.operations ?? [])],
       isKindNamed: () => true,
@@ -236,7 +244,11 @@ export async function startGarden(options: GardenOptions = {}) {
         (place) => place.id === 'models.garden.test',
       );
 
-      if (input.check.kind === 'reach' && isGreenhouse && !model.isAllowed) {
+      if (
+        input.check.kind === 'reach' &&
+        isGreenhouse &&
+        (!model.isAllowed || input.actor.id === model.blockedActor)
+      ) {
         return Promise.resolve({
           kind: 'deny',
           reason: { text: 'The gate is shut.', credits: [] },

@@ -10,6 +10,8 @@ import type { SignedInClear } from './parse-signed-in-clear.ts';
 export type RemovalOutcome = 'confirmed' | 'refused' | 'unknown' | 'not-attempted';
 
 interface SitesTables {
+  readonly secrets_transfers: { ref: string; holder: string };
+
   // the event that seals where a secret may go, for one that doesn't use its feature's default
   readonly secrets_sites: { ref: string; event_id: string; subject_id: string; seq: number };
   readonly secrets_removals: { ref: string; outcome: RemovalOutcome; at_ms: number };

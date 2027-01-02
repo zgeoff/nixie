@@ -21,7 +21,8 @@ the outcome, including when the provider might have charged for a drawing that n
 
 ## Before and after approval
 
-The drawing request ties the provider, size and price, when known, to the pictures the assistant
+The assistant can draw only with an [account](../assistant/models.md) that permits pictures. The
+request ties that permission, the model, size and price, when known, to the pictures the assistant
 wants to send. If any of those pictures counts as a user photo, the request carries that fact. A
 rule that lets the assistant draw from words alone can't grant access to those photos.
 

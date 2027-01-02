@@ -1,3 +1,5 @@
+export type { Product, Purpose, Resolution, Selection } from './accounts/types.ts';
+export { TEXT_USES } from './accounts/build-products.ts';
 export { createModels } from './create-models.ts';
 export type { ModelsOptions } from './create-models.ts';
 export { makeModelsContext } from './context/make-models-context.ts';

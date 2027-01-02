@@ -10,6 +10,7 @@ import { usePress } from '../../system/act/use-press.ts';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
+import { AccountPicker } from '../../system/modules/account-picker.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { formatPrice } from './format-price.ts';
@@ -20,32 +21,50 @@ export interface ListenerFormProps {
   readonly recordings: RecordingsRead;
 }
 
+type PriceField = 'dollarsPerSecond' | 'dollarsPerQuestion';
+
+// What you changed and have not saved. An empty price asks for the suggested one.
+interface ListenerDraft {
+  readonly connectionID?: string | null;
+  readonly provider?: string;
+  readonly model?: string;
+  readonly dollarsPerSecond?: string;
+  readonly dollarsPerQuestion?: string;
+}
+
 // The model that listens, and the prices that the cost of each question comes from.
 export function ListenerForm(props: ListenerFormProps): ReactNode {
   const recordings = props.recordings;
   const press = usePress('recordings.change', recordings);
   const queryClient = useQueryClient();
   const nixie = useNixieClient();
+  const [draft, setDraft] = useState<ListenerDraft>({});
 
-  const [draft, setDraft] = useState<{
-    model?: string;
-    dollarsPerSecond?: string;
-    dollarsPerQuestion?: string;
-  }>({});
+  const connectionID =
+    draft.connectionID === undefined ? recordings.connectionID : draft.connectionID;
 
+  const provider = draft.provider ?? recordings.provider;
   const model = draft.model ?? recordings.model;
   const second = draft.dollarsPerSecond ?? formatPrice(recordings.dollarsPerSecond);
   const question = draft.dollarsPerQuestion ?? formatPrice(recordings.dollarsPerQuestion);
-  const dollarsPerSecond = parsePrice(second);
-  const dollarsPerQuestion = parsePrice(question);
+  const dollarsPerSecond = readPrice(second);
+  const dollarsPerQuestion = readPrice(question);
+
+  // nixie picks its own model and prices for what a switch leaves out, so send what you see.
+  const isSwitched = connectionID !== recordings.connectionID || model.trim() !== recordings.model;
 
   const changes =
-    dollarsPerSecond === null || dollarsPerQuestion === null
+    dollarsPerSecond === undefined || dollarsPerQuestion === undefined
       ? null
       : {
-          ...(model.trim() === recordings.model ? {} : { model: model.trim() }),
-          ...(dollarsPerSecond === recordings.dollarsPerSecond ? {} : { dollarsPerSecond }),
-          ...(dollarsPerQuestion === recordings.dollarsPerQuestion ? {} : { dollarsPerQuestion }),
+          ...(connectionID === recordings.connectionID ? {} : { connectionID }),
+          ...(isSwitched ? { model: model.trim() } : {}),
+          ...(isSwitched || dollarsPerSecond !== recordings.dollarsPerSecond
+            ? { dollarsPerSecond }
+            : {}),
+          ...(isSwitched || dollarsPerQuestion !== recordings.dollarsPerQuestion
+            ? { dollarsPerQuestion }
+            : {}),
         };
 
   const [isRefused, setRefused] = useState(false);
@@ -55,18 +74,18 @@ export function ListenerForm(props: ListenerFormProps): ReactNode {
     onSuccess: (_, saved) => {
       queryClient.setQueryData(
         buildOperationQuery(nixie, 'recordings.read', {}).queryKey,
-        (current) => (current === undefined ? undefined : { ...current, ...saved }),
+        (current) => (current === undefined ? undefined : mergeSaved(current, saved)),
       );
     },
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: buildOperationKey('recordings.read') }),
   });
 
-  const edit = (field: keyof typeof draft, value: string, normalize = false): void => {
+  const edit = (field: PriceField, value: string, normalize = false): void => {
     const saved = recordings[field];
-    const baseline = typeof saved === 'string' ? saved : formatPrice(saved);
+    const baseline = formatPrice(saved);
     const submitted = change.isPending && change.variables[field] !== undefined;
-    const equivalent = field === 'model' ? value.trim() === saved : parsePrice(value) === saved;
+    const equivalent = parsePrice(value) === saved;
 
     setDraft((previous) => {
       const next = { ...previous };
@@ -78,6 +97,23 @@ export function ListenerForm(props: ListenerFormProps): ReactNode {
       }
 
       return next;
+    });
+  };
+
+  const editChoice = (patch: Pick<ListenerDraft, 'connectionID' | 'provider' | 'model'>): void => {
+    const saving = change.isPending ? change.variables : {};
+    const isSubmitted = saving.connectionID !== undefined || saving.model !== undefined;
+
+    setRefused(false);
+
+    setDraft((previous) => {
+      const next = { ...previous, ...patch, dollarsPerSecond: '', dollarsPerQuestion: '' };
+
+      const isSaved =
+        (next.connectionID === undefined || next.connectionID === recordings.connectionID) &&
+        (next.model === undefined || next.model.trim() === recordings.model);
+
+      return isSaved && !isSubmitted ? {} : next;
     });
   };
 
@@ -103,17 +139,7 @@ export function ListenerForm(props: ListenerFormProps): ReactNode {
 
         change.mutate(changes, {
           onSuccess: () => {
-            setDraft((current) => {
-              const next = { ...current };
-
-              for (const field of ['model', 'dollarsPerSecond', 'dollarsPerQuestion'] as const) {
-                if (next[field] === draft[field]) {
-                  delete next[field];
-                }
-              }
-
-              return next;
-            });
+            setDraft((current) => dropSaved(current, draft));
           },
         });
       }}
@@ -129,10 +155,22 @@ export function ListenerForm(props: ListenerFormProps): ReactNode {
       >
         <h2 className={pageStyles.subheading}>Model and prices</h2>
         <p className={pageStyles.muted}>
-          When you change the model, enter its prices. In Spending you’ll see the cost of each
-          question plus the seconds of audio the assistant sends.
+          Another account or model clears your prices. Leave a price blank to use the suggested one.
+          In Spending you’ll see the cost of each question plus the seconds of audio the assistant
+          sends.
         </p>
       </div>
+      <AccountPicker
+        purpose="recordings"
+        connectionID={connectionID}
+        onPick={(id, product, suggested) => {
+          editChoice({
+            connectionID: id,
+            ...(product === null ? {} : { provider: product }),
+            ...(product !== provider && suggested !== null ? { model: suggested } : {}),
+          });
+        }}
+      />
       <div
         className={css({
           display: 'grid',
@@ -147,19 +185,16 @@ export function ListenerForm(props: ListenerFormProps): ReactNode {
           autoCapitalize="none"
           spellCheck={false}
           autoComplete="off"
-          onBlur={(event) => {
-            edit('model', event.target.value, true);
-          }}
           onChange={(event) => {
-            edit('model', event.target.value);
+            editChoice({ model: event.target.value });
           }}
           value={model}
         />
         <TextField
           label="Dollars per second"
-          aria-invalid={isRefused && dollarsPerSecond === null}
+          aria-invalid={isRefused && dollarsPerSecond === undefined}
           aria-describedby={
-            isRefused && dollarsPerSecond === null ? 'recording-price-error' : undefined
+            isRefused && dollarsPerSecond === undefined ? 'recording-price-error' : undefined
           }
           placeholder="0.009"
           autoComplete="off"
@@ -175,9 +210,9 @@ export function ListenerForm(props: ListenerFormProps): ReactNode {
         />
         <TextField
           label="Dollars per question"
-          aria-invalid={isRefused && dollarsPerQuestion === null}
+          aria-invalid={isRefused && dollarsPerQuestion === undefined}
           aria-describedby={
-            isRefused && dollarsPerQuestion === null ? 'recording-price-error' : undefined
+            isRefused && dollarsPerQuestion === undefined ? 'recording-price-error' : undefined
           }
           placeholder="0.01"
           autoComplete="off"
@@ -218,7 +253,7 @@ export function ListenerForm(props: ListenerFormProps): ReactNode {
       </div>
       {isRefused ? (
         <p id="recording-price-error" role="alert">
-          Write each price in dollars, above 0, such as 0.009.
+          Enter a price in dollars, such as 0 or 0.009.
         </p>
       ) : null}
       <PressWait press={press} />
@@ -227,4 +262,39 @@ export function ListenerForm(props: ListenerFormProps): ReactNode {
       ) : null}
     </form>
   );
+}
+
+// The dollars you typed, null for a field you left blank, or undefined for a text that is no price.
+function readPrice(text: string): number | null | undefined {
+  return text.trim() === '' ? null : (parsePrice(text) ?? undefined);
+}
+
+// A suggested price shows once nixie answers with it.
+function mergeSaved(current: RecordingsRead, saved: InputOf<'recordings.change'>): RecordingsRead {
+  return {
+    ...current,
+    connectionID: saved.connectionID === undefined ? current.connectionID : saved.connectionID,
+    model: saved.model ?? current.model,
+    dollarsPerSecond: saved.dollarsPerSecond ?? current.dollarsPerSecond,
+    dollarsPerQuestion: saved.dollarsPerQuestion ?? current.dollarsPerQuestion,
+  };
+}
+
+// Keeps what you typed during a save. Its prices belong to the account and model beside them.
+function dropSaved(current: ListenerDraft, saved: ListenerDraft): ListenerDraft {
+  if (current.connectionID !== saved.connectionID || current.model !== saved.model) {
+    return current;
+  }
+
+  const second = current.dollarsPerSecond;
+  const question = current.dollarsPerQuestion;
+
+  return {
+    ...(second === undefined || second === saved.dollarsPerSecond
+      ? {}
+      : { dollarsPerSecond: second }),
+    ...(question === undefined || question === saved.dollarsPerQuestion
+      ? {}
+      : { dollarsPerQuestion: question }),
+  };
 }

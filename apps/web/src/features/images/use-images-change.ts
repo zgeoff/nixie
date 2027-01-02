@@ -8,13 +8,10 @@ import { SETTINGS_CHANGE_KEY } from './constants.ts';
 
 // One button of the settings, which then reads them again. shown is what the page shows of the
 // setting, as images.read-settings answered it.
-export function useImagesChange<Name extends 'images.change-settings' | 'images.disconnect'>(
-  name: Name,
-  shown: unknown,
-) {
+export function useImagesChange(shown: unknown) {
   const nixie = useNixieClient();
   const read = useQuery(buildOperationQuery(nixie, 'images.read-settings', {}));
-  const press = usePress(name, shown);
+  const press = usePress('images.change-settings', shown);
   const queryClient = useQueryClient();
 
   // One change at a time, because a saved profile sends every profile as the page last read it.
@@ -22,7 +19,7 @@ export function useImagesChange<Name extends 'images.change-settings' | 'images.
 
   const change = useMutation({
     mutationKey: SETTINGS_CHANGE_KEY,
-    mutationFn: (input: InputOf<Name>) => runOperation(press, input),
+    mutationFn: (input: InputOf<'images.change-settings'>) => runOperation(press, input),
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: buildOperationKey('images.read-settings') }),
   });

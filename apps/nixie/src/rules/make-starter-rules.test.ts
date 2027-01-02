@@ -107,7 +107,16 @@ function setupTest() {
                   tx,
                 ]);
 
-                impacts[name] = impactSchema.parse(impact).widensAccess;
+                const widens = impactSchema.parse(impact).widensAccess;
+
+                impacts[name] = widens;
+
+                // Each provider and purpose names the same withdrawal of permission.
+                if (name === 'models.revoke') {
+                  for (const effect of operation.effects ?? []) {
+                    impacts[effect] = widens;
+                  }
+                }
               }
 
               return done(null);
@@ -225,7 +234,6 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'calls.ring': { reason: 'The beans need water.' },
     'calls.brief': { callID: 'call-1', text: 'The beans have water now.' },
     'calls.decline': { callID: 'call-1' },
-    'calls.disconnect': {},
     'calls.hang-up': { callID: 'call-1' },
     'devices.enrol': { code: 'BEANS-PEAS1', name: 'Laptop' },
     'devices.issue-operator-code': {},
@@ -319,10 +327,8 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'vault.lock': { entryID: 'entry-1' },
     'images.draw': { prompt: 'A heron in a pond' },
     'images.forget': { imageID: 'image-1' },
-    'images.disconnect': { provider: 'orchard' },
     'mcp.disconnect': { server: 'orchard' },
     'models.choose': { conversation: { provider: 'orchard', model: 'pine-1' } },
-    'models.disconnect': { provider: 'orchard' },
     'models.keep-copies': { forHours: 2 },
     'models.set-model': {
       provider: 'orchard',
@@ -332,7 +338,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'moments.remove-reflection': { momentID: 'moment-1', version: 1, reflectionID: 'reflection-1' },
     'notifications.push': { noticeID: 'notice-1', browserID: 'browser-1' },
     'notifications.send': { text: 'The beans have water now.' },
-    'recordings.disconnect': {},
+    'models.revoke': { connectionID: 'account-1', purpose: 'recordings' },
     'web.disconnect': {},
   };
 
@@ -351,7 +357,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     // The kernel answers for its own two. An invitation is an effect of the calendar's changes, and
     // opening a page has the first of the computer's three. A click, with the others, a payment and each
     // of the vault's need an open page.
-    unread: [...named].filter((name) => !(name in inputs)).toSorted(),
+    unread: [...named].filter((name) => !(name in impacts)).toSorted(),
     refused: widening.filter((name) => !excepted.includes(name)),
     excepted,
   }).toStrictEqual({

@@ -6,10 +6,10 @@ import { Ground } from '../../system/design/ground/ground.tsx';
 import { Icon } from '../../system/design/icon/icon.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { AccountControls } from '../../system/modules/account-controls.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { DoNotDisturbSwitch } from './do-not-disturb-switch.tsx';
-import { KeySection } from './key-section.tsx';
 import { SettingsForm } from './settings-form.tsx';
 import type { CallsRead } from './types.ts';
 
@@ -89,18 +89,29 @@ function LoadedSettings(props: LoadedSettingsProps): ReactNode {
   return (
     <>
       {read.isConnected ? (
-        <>
-          <DoNotDisturbSwitch settings={settings} />
-          <Ground />
-          <SettingsForm
-            key={JSON.stringify({ ...settings, doNotDisturb: null })}
-            settings={settings}
-            voices={read.voices}
-            hasCall={read.call !== null}
-          />
-        </>
-      ) : null}
-      <KeySection key={read.origin} read={read} />
+        <DoNotDisturbSwitch settings={settings} />
+      ) : (
+        <p>
+          {read.unavailable?.message ??
+            'Choose an account for live speech and allow it before you call.'}
+        </p>
+      )}
+      <p className={pageStyles.muted}>
+        During a call you send your voice, the agent’s persona and instructions, recent chat and
+        tool results to {read.service} from {read.company} at {read.origin}. When you reconnect, you
+        send recent chat again. If the agent has memory, you also share its index of memories,
+        including system memories. A short memory may appear in full. The speech service also
+        receives any memories the agent looks up.
+      </p>
+      <p>Call summaries use your conversation model. You can keep them off and still make calls.</p>
+      <AccountControls purposes={['live-speech', 'call-summary']} />
+      <Ground />
+      <SettingsForm
+        key={JSON.stringify({ ...settings, doNotDisturb: null })}
+        settings={settings}
+        voices={read.voices}
+        hasCall={read.call !== null}
+      />
     </>
   );
 }

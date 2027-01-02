@@ -41,7 +41,8 @@ function setupTest() {
 
   const claims = {
     email: 'ada@orchard.test',
-    'https://api.openai.com/auth': { chatgpt_plan_type: 'plus' },
+    sub: 'reader-9',
+    'https://api.openai.com/auth': { chatgpt_plan_type: 'plus', chatgpt_account_id: 'account-9' },
   };
 
   const idToken = `h.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.s`;
@@ -129,7 +130,12 @@ test('it trades an approval for a token and names who signed in', async () => {
   const checked = await ctx.check();
 
   expect({ checked, sent: ctx.sent }).toStrictEqual({
-    checked: { kind: 'accepted', token: 'refresh-fern', account: 'ada@orchard.test, plan plus' },
+    checked: {
+      kind: 'accepted',
+      token: 'refresh-fern',
+      account: 'ada@orchard.test, plan plus',
+      identity: JSON.stringify(['reader-9', 'account-9']),
+    },
     sent: [
       {
         url: 'https://auth.openai.com/api/accounts/deviceauth/token',

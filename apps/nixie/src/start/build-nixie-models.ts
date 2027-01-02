@@ -1,24 +1,54 @@
 import type { ProviderProfile } from '@heynixie/model-provider';
-import { createModels } from '@heynixie/models';
-import type { ModelsOptions, RequestCopies } from '@heynixie/models';
+import { TEXT_USES, createModels, createRequestCopies } from '@heynixie/models';
+import type { ModelsOptions, RequestCopiesOptions } from '@heynixie/models';
+import type { MediaProviders } from './build-media-providers.ts';
 import { listShippedProviders } from './list-shipped-providers.ts';
+import type { NixieParts } from './types.ts';
 
-// The models feature over the five shipped providers and any test fixtures.
-export function buildNixieModels(
-  model: Pick<Partial<ModelsOptions<ProviderProfile>>, 'providers' | 'first'> | null,
-  copies: RequestCopies | null,
-  warnDays: number | undefined,
-  readAgentModelAccess: NonNullable<ModelsOptions<ProviderProfile>['readAgentModelAccess']>,
-) {
-  const first = model?.first;
-  const requestCopies = copies ?? undefined;
-  const keyWarnDays = warnDays;
+interface Options {
+  readonly media: MediaProviders;
+  readonly readSelections: NonNullable<ModelsOptions<ProviderProfile>['readSelections']>;
+  readonly parts: Pick<NixieParts, 'model' | 'requestCopies' | 'keyWarnDays'>;
+  readonly ownerActorID: string;
+  readonly scrubText: RequestCopiesOptions['scrubText'];
+  readonly readAgentModelAccess: NonNullable<
+    ModelsOptions<ProviderProfile>['readAgentModelAccess']
+  >;
+}
+
+export function buildNixieModels(options: Options) {
+  const parts = options.parts;
+  const first = parts.model?.first;
+
+  const requestCopies =
+    parts.requestCopies === undefined
+      ? undefined
+      : createRequestCopies({
+          ...parts.requestCopies,
+          scrubText: options.scrubText,
+          ownerActorID: options.ownerActorID,
+        });
+
+  const keyWarnDays = parts.keyWarnDays;
+
+  const callers = {
+    conversation: 'conversation',
+    activity: 'workingline',
+    'call-summary': 'calls',
+  };
 
   return createModels<ProviderProfile>({
-    providers: [...listShippedProviders(), ...(model?.providers ?? [])],
+    textUses: TEXT_USES.map((use) => ({
+      id: use.id,
+      disclosure: use.disclosure,
+      requires: callers[use.id],
+    })),
+    media: options.media,
+    readSelections: options.readSelections,
+    providers: [...listShippedProviders(), ...(parts.model?.providers ?? [])],
     ...(first === undefined ? {} : { first }),
     ...(requestCopies === undefined ? {} : { copies: requestCopies }),
     ...(keyWarnDays === undefined ? {} : { warnDays: keyWarnDays }),
-    readAgentModelAccess,
+    readAgentModelAccess: options.readAgentModelAccess,
   });
 }

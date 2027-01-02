@@ -29,6 +29,17 @@ async function setupTest() {
 }
 
 test.each<{ from: string; specifier: string; names: string[] }>([
+  { from: 'modules/images/src/a.ts', specifier: '@heynixie/models', names: ['module'] },
+  { from: 'modules/recordings/src/a.ts', specifier: '@heynixie/models', names: ['module'] },
+  { from: 'modules/calls/src/a.ts', specifier: '@heynixie/models', names: ['module'] },
+  { from: 'modules/conversation/src/a.ts', specifier: '@heynixie/models', names: ['module'] },
+  { from: 'modules/models/src/a.ts', specifier: '@heynixie/inference-gemini', names: ['module'] },
+  { from: 'modules/models/src/a.ts', specifier: '@heynixie/images', names: ['module'] },
+  {
+    from: 'adapters/inference-gemini/src/a.ts',
+    specifier: '@heynixie/recordings',
+    names: ['adapter'],
+  },
   { from: 'modules/memory/src/a.ts', specifier: '@heynixie/rules', names: ['module'] },
   { from: 'modules/memory/src/a.ts', specifier: '@heynixie/network', names: ['module'] },
   {

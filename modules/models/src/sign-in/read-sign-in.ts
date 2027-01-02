@@ -7,6 +7,7 @@ import { parseStartedPayload } from './parse-started-payload.ts';
 import type { StartedPayload } from './parse-started-payload.ts';
 
 interface KnownSignIn {
+  readonly revision: number;
   readonly subjectID: string;
   readonly actionID: ActionID;
 }
@@ -26,19 +27,23 @@ export type KeptSignIn =
 // when the provider had none.
 export async function readSignIn(
   tx: Pick<ReadTx<ModelsScope>, 'db' | 'readPayload'>,
-  provider: string,
+  connectionID: string,
 ): Promise<KeptSignIn | null> {
   const row = await tx.db
-    .selectFrom('models_sign_ins')
+    .selectFrom('models_attempts')
     .selectAll()
-    .where('provider', '=', provider)
+    .where('connection_id', '=', connectionID)
     .executeTakeFirst();
 
   if (row === undefined) {
     return null;
   }
 
-  const known = { subjectID: row.subject_id, actionID: toTagged<ActionID>(row.action_id) };
+  const known = {
+    revision: row.revision,
+    subjectID: row.subject_id,
+    actionID: toTagged<ActionID>(row.action_id),
+  };
 
   if (row.state === 'asked') {
     return { ...known, state: 'asked', endsAtMs: row.ends_at_ms ?? 0 };

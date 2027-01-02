@@ -1,7 +1,7 @@
 import type { WriteTx } from '@heynixie/kernel';
 import type { Message } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
-import { CALL_SUBJECT_TYPE, SUMMARY_ROLE } from '../constants.ts';
+import { CALL_KINDS, CALL_SUBJECT_TYPE, SUMMARY_ROLE } from '../constants.ts';
 import { writeReport } from '../end/write-report.ts';
 import { CALL_MESSAGE_TYPES } from '../messages/call-message-types.ts';
 import { readCall } from '../state/read-call.ts';
@@ -40,7 +40,7 @@ const SYSTEM =
 const MOST_SUMMARY_TOKENS = 2000;
 
 // Asks once. With nothing said and nothing done, or no answer, there is no summary.
-async function askForSummary(parts: CallParts, step: CallStep): Promise<string | null> {
+async function askForSummary(parts: CallParts, step: CallStep) {
   const transcript = await readTranscript(parts, step);
 
   if (transcript === null || transcript === '') {
@@ -49,17 +49,27 @@ async function askForSummary(parts: CallParts, step: CallStep): Promise<string |
 
   const answered = await parts.asks.ask({
     role: SUMMARY_ROLE,
+    origin: step.origin,
     system: SYSTEM,
     prompt: transcript,
     maxTokens: MOST_SUMMARY_TOKENS,
     signal: step.stopped,
   });
 
-  return answered.kind === 'none' ? null : answered.text;
+  if (answered.kind === 'answered') {
+    return { text: answered.text, reason: null };
+  }
+
+  const reason =
+    answered.reason === 'no-model'
+      ? 'No model could summarise this call. Check the conversation account, its call summary permission and your rules.'
+      : 'The model could not provide a summary.';
+
+  return { text: null, reason };
 }
 
 interface Finishing {
-  readonly summary: string | null;
+  readonly summary: Awaited<ReturnType<typeof askForSummary>>;
 
   // What an earlier try took from the thread, and what this one takes.
   readonly taken: readonly Message[];
@@ -72,7 +82,7 @@ function writeFinished(
   call: CallRow | null,
   finishing: Finishing,
 ): Promise<'finished' | 'more'> {
-  const summary = finishing.summary;
+  const summary = finishing.summary?.text ?? null;
 
   return step.commit(async (tx) => {
     await tx.take(finishing.unread);
@@ -84,7 +94,13 @@ function writeFinished(
     }
 
     if (call !== null && call.live_at_ms !== null) {
-      const subject = { type: CALL_SUBJECT_TYPE, id: call.call_id };
+      const subject = { type: CALL_SUBJECT_TYPE, id: call.call_id } as const;
+      const reason = finishing.summary?.reason ?? null;
+
+      if (reason !== null) {
+        await tx.append({ kind: CALL_KINDS.noSummary, subject, clear: { reason } });
+      }
+
       const actions = summary === null ? await tx.readEndedActions(subject) : [];
 
       const unheard = await readUnheard(tx, parts, step.thread.id, [

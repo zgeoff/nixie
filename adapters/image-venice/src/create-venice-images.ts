@@ -58,6 +58,12 @@ export function createVeniceImages() {
       const detail = failure.safeParse(parseJSON(body)).data;
       const message = detail?.error ?? `Venice answered ${String(response.status)}.`;
 
+      if (response.status === 401) {
+        await context.noteKeyRefused?.();
+
+        return { kind: 'refused', message, isBilled: false };
+      }
+
       if (response.status === 429) {
         return { kind: 'rate-limited', retryAfterMs: parseRetryAfterMs(response.headers), message };
       }

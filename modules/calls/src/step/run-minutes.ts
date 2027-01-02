@@ -4,7 +4,7 @@ import { hasMissedMinute } from '../end/has-missed-minute.ts';
 import { writeCallEnd } from '../end/write-call-end.ts';
 import { writeOwedMinutes } from '../end/write-owed-minutes.ts';
 import { readCall } from '../state/read-call.ts';
-import type { CallParts } from '../types.ts';
+import type { CallParts, CallRow } from '../types.ts';
 import { readIsRuledOut } from './read-is-ruled-out.ts';
 import type { CallStep } from './types.ts';
 
@@ -14,10 +14,11 @@ import type { CallStep } from './types.ts';
 export async function runMinutes(
   parts: CallParts,
   step: CallStep,
-  callID: string,
+  opened: CallRow,
   signal: AbortSignal,
 ): Promise<void> {
   const clock = parts.options.clock;
+  const callID = opened.call_id;
 
   while (!signal.aborted) {
     try {
@@ -36,7 +37,7 @@ export async function runMinutes(
       await clock.sleep(Math.max(0, nextAtMs - clock.now()), signal);
 
       if (!signal.aborted) {
-        await writeNextMinute(parts, step, callID);
+        await writeNextMinute(parts, step, opened);
       }
     } catch (error) {
       if (!signal.aborted) {
@@ -48,8 +49,9 @@ export async function runMinutes(
   }
 }
 
-async function writeNextMinute(parts: CallParts, step: CallStep, callID: string): Promise<void> {
-  const isDenied = await readIsRuledOut(step, parts.options.speech.origin);
+async function writeNextMinute(parts: CallParts, step: CallStep, opened: CallRow): Promise<void> {
+  const callID = opened.call_id;
+  const isDenied = opened.origin === null ? true : await readIsRuledOut(step, opened.origin);
 
   await step.commit(async (tx) => {
     const call = await readCall(tx, callID);

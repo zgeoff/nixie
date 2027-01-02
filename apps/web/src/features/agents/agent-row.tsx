@@ -80,6 +80,7 @@ export function AgentRow(props: AgentRowProps): ReactNode {
   const controls = pickControls(agent, isDefault);
   const shown = open !== null && controls.includes(open) ? open : null;
   const settings = pickSettings(agent);
+  const withheld = agent.withheldOperations ?? [];
   const directory = use(AgentDirectoryContext);
   const instructions = directory.instructionsPage;
   const menu = controls.filter((control) => control !== 'edit');
@@ -221,6 +222,9 @@ export function AgentRow(props: AgentRowProps): ReactNode {
           </div>
         ) : null}
       </div>
+      {withheld.length > 0 ? (
+        <p role="alert">Review the tools that are now off for this agent. {withheld.join(', ')}</p>
+      ) : null}
       {shown === null ? null : (
         <AgentControlForm agent={agent} name={name} onClose={close} shown={shown} />
       )}

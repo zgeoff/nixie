@@ -83,9 +83,10 @@ export async function startCallsHost() {
     kernelPorts = createKernelPorts();
 
     const garden = buildTestGarden();
+    const provider = speech.buildService();
 
     const calls = createCalls({
-      speech: speech.service,
+      speech: provider.service,
       clock: {
         now: () => running.host.clock.now(),
         sleep: (durationMs, signal) => running.host.clock.sleep(durationMs, signal),
@@ -229,7 +230,8 @@ export async function startCallsHost() {
       garden,
       calls,
       threading,
-      features: [calls.feature, garden.feature] as const,
+      accounts: provider.accounts,
+      features: [calls.feature, garden.feature, provider.accounts.feature] as const,
       services,
     };
   };
@@ -418,8 +420,25 @@ export async function startCallsHost() {
 
     // Keeps the key, since no call starts without it, and sets the price of a minute.
     connect: async () => {
-      await act('calls.connect', { key: 'thistle-key-77' });
-      await act('calls.change', { dollarsPerMinute: 0.25 });
+      await act('calls.allow', { connectionID: 'studio' });
+      await act('calls.change', { connectionID: 'studio', dollarsPerMinute: 0.25 });
+    },
+    disconnect: async (id: string) => {
+      const removed = await running.host.write(running.garden.feature, async (tx) => {
+        const account = await running.accounts.resolve(tx.wired, 'studio');
+
+        if (account === null) {
+          return false;
+        }
+
+        await running.calls.endForGrant(tx.wired, account.grantID, { id, label: id });
+
+        return running.accounts.disconnect(tx.wired, 'studio');
+      });
+
+      await waitForQuiet();
+
+      return removed;
     },
     join,
     readSession,

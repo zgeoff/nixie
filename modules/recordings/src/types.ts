@@ -1,5 +1,4 @@
-import type { FeatureNetwork, SealedSecret, WiredPort } from '@heynixie/kernel';
-import type { SecretHandle, Sites } from '@heynixie/secrets';
+import type { FeatureNetwork, SubjectRef, WiredPort, WiredReadPort } from '@heynixie/kernel';
 import type { Settings, SettingsTables } from '@heynixie/settings';
 
 // What the listener is asked: a whole file, and the part that the question is about.
@@ -15,39 +14,64 @@ export interface Asked {
 }
 
 export interface ListenerContext {
+  readonly record: (note: WiredPort<[], void>) => Promise<void>;
+  readonly noteRemovalFailed: () => void;
   readonly fetch: FeatureNetwork['fetch'];
-
-  // The user's key, which only a request to the listener's own origin may carry.
-  readonly secret: SealedSecret;
   readonly signal: AbortSignal;
 }
 
-// The model that listens. Its adapter imports nothing from here: its type fits by shape.
+export interface Listening {
+  readonly grantID: string;
+  readonly connectionID: string;
+  readonly label: string;
+  readonly provider: string;
+  readonly origin: string;
+  readonly uses: readonly SubjectRef[];
+  readonly revision: number;
+  readonly ask: (asked: Asked, context: ListenerContext) => Promise<string>;
+}
+
 export interface Listener {
-  // What the page and a card call it.
+  readonly providerID: string;
   readonly name: string;
   readonly origin: string;
-
-  // Where the key may go, and the header it goes in.
-  readonly keySites: Sites;
-
-  // What a setting left alone has.
-  readonly defaults: ListenerValues;
-
-  // Gives the answer, or throws SendRefusedError with the sentence for the assistant. changed is
-  // 'nothing' only when the service billed nothing, and canClear then says that another try may work.
-  // Any other error keeps its charge.
-  readonly ask: (asked: Asked, context: ListenerContext) => Promise<string>;
+  readonly defaults: Omit<ListenerValues, 'connectionID'>;
+  readonly describe: WiredReadPort<
+    [connectionID: string],
+    {
+      readonly provider: string;
+      readonly providerID: string | null;
+      readonly label: string;
+      readonly origin: string | null;
+      readonly uses: readonly SubjectRef[];
+      readonly basis: string;
+      readonly defaults: Omit<ListenerValues, 'connectionID'>;
+    }
+  >;
+  readonly resolve: WiredReadPort<
+    [values: ListenerValues],
+    Listening | { readonly kind: string; readonly message: string } | null
+  >;
+  readonly resolveQueued: WiredReadPort<[grantID: string, model: string], Listening | null>;
+  readonly quote: (seconds: number, values: ListenerValues) => number;
 }
 
 // oxlint-disable-next-line typescript/consistent-type-definitions -- settings take a type with an index signature
 export type ListenerValues = {
+  readonly connectionID: string | null;
   readonly model: string;
   readonly dollarsPerSecond: number;
   readonly dollarsPerQuestion: number;
 };
 
 interface Charge {
+  readonly inference: {
+    connectionID: string;
+    provider: string;
+    model: string;
+    purpose: string;
+    priceBasis: string;
+  };
   readonly key: string;
 
   // null for a price that nobody knows.
@@ -68,6 +92,8 @@ interface ListenerRow {
   id: number;
   subject_id: string;
   key_ref: string;
+  action_id: string | null;
+  event_id: string | null;
 }
 
 export type RecordingsTables = SettingsTables<'recordings', 'settings'> & {
@@ -79,8 +105,6 @@ export interface RecordingsScope {
   readonly tables: RecordingsTables;
   readonly subjects: 'recordings.listener' | 'recordings.settings';
 }
-
-export type Keys = SecretHandle;
 
 export type RecordingsSettings = Settings<
   'recordings',

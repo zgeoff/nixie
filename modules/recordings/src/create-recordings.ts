@@ -1,12 +1,10 @@
 import { files } from '@heynixie/files';
 import { defineFeature } from '@heynixie/kernel';
-import { secrets } from '@heynixie/secrets';
 import { LISTENER_PROJECTION } from './listener/listener-projection.ts';
 import { buildAsk } from './operations/build-ask.ts';
 import { buildChange } from './operations/build-change.ts';
-import { buildConnect } from './operations/build-connect.ts';
-import { buildDisconnect } from './operations/build-disconnect.ts';
 import { buildRead } from './operations/build-read.ts';
+import { addListenerOrigin } from './schema/add-listener-origin.ts';
 import { createListenerTable } from './schema/create-listener-table.ts';
 import { buildRecordingsSettings } from './settings/build-recordings-settings.ts';
 import type { Listener, PaidPort, RecordingsTables } from './types.ts';
@@ -21,7 +19,7 @@ export interface RecordingsOptions {
 // Questions about a recording, which a second model listens to, so the assistant can run on any model.
 export function createRecordings(options: RecordingsOptions) {
   const listener = options.listener;
-  const settings = buildRecordingsSettings(listener.defaults);
+  const settings = buildRecordingsSettings({ ...listener.defaults, connectionID: null });
 
   const kit = defineFeature<RecordingsTables>()({
     name: 'recordings',
@@ -31,14 +29,15 @@ export function createRecordings(options: RecordingsOptions) {
       listener: { shortIDPrefix: 'lis', forget: 'never' },
       settings: { shortIDPrefix: 'rcs', forget: 'never' },
     },
-    migrations: [...settings.migrations, { name: 'create-listener', up: createListenerTable }],
+    migrations: [
+      ...settings.migrations,
+      { name: 'create-listener', up: createListenerTable },
+      { name: 'add-listener-origin', up: addListenerOrigin },
+    ],
     uses: {
       files: files.use(),
-      keys: secrets.use({ type: 'listener-key', releaseSites: [listener.keySites] }),
     },
   });
-
-  const keys = kit.uses.keys;
 
   const feature = kit.feature({
     about: 'ask about a recording and manage the service that listens to it.',
@@ -47,18 +46,42 @@ export function createRecordings(options: RecordingsOptions) {
         buildAsk({
           listener,
           settings,
-          keys,
           paid: options.paid,
           files: kit.uses.files,
         }),
       ),
       'recordings.read': kit.operation(buildRead(listener, settings)),
-      'recordings.connect': kit.operation(buildConnect(listener, keys)),
-      'recordings.change': kit.operation(buildChange(settings)),
-      'recordings.disconnect': kit.operation(buildDisconnect(listener, keys)),
+      'recordings.change': kit.operation(buildChange(settings, listener)),
     },
     projections: [kit.projection(settings.projection), kit.projection(LISTENER_PROJECTION)],
   });
 
-  return { feature };
+  const readLegacy = kit.readPort(async (tx) => {
+    const row = await tx.db.selectFrom('recordings_listener').selectAll().executeTakeFirst();
+
+    return row === undefined
+      ? null
+      : {
+          ref: row.key_ref,
+          actionID: row.action_id,
+          eventID: row.event_id,
+          subjectID: row.subject_id,
+        };
+  });
+
+  const bindLegacy = kit.port(async (tx, connectionID: string) => {
+    const changed = await settings.change(tx, { connectionID });
+
+    if (changed.kind === 'invalid') {
+      throw new Error('Could not bind the listener account.');
+    }
+  });
+
+  const readSelection = kit.readPort(async (tx) => {
+    const current = await settings.read(tx);
+
+    return current.values;
+  });
+
+  return { feature, readLegacy, bindLegacy, readSelection };
 }

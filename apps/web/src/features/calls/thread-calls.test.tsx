@@ -196,6 +196,8 @@ test('it opens the live call thread from Transcript and keeps call controls besi
         endedBy: null,
         isHere: true,
         wasLive: true,
+        connectionID: null,
+        summaryReason: null,
         threadID: 'calls/call-1',
         parentThreadID: 'garden',
         agentID: 'agent-fern',
@@ -268,6 +270,8 @@ test('it keeps a forgotten line of a call gone when nixie cannot be read again',
         endedBy: null,
         isHere: true,
         wasLive: true,
+        connectionID: null,
+        summaryReason: null,
         threadID: 'calls/call-1',
         parentThreadID: 'garden',
         agentID: 'agent-fern',
@@ -511,6 +515,8 @@ test('it says how a ring that is over ended, and offers a call instead', async (
         endedBy: 'missed',
         isHere: false,
         wasLive: false,
+        summaryReason: null,
+        connectionID: null,
         threadID: 'calls/call-7',
         parentThreadID: 'garden',
         agentID: 'agent-fern',
@@ -759,6 +765,28 @@ test('it asks who to call by name when several agents are in the thread', async 
   expect(before).toStrictEqual([]);
 });
 
+test('it explains the missing permission on a connected speech account', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'calls.read',
+    buildMockCallsRead({
+      isConnected: false,
+      unavailable: { kind: 'disallowed', message: 'Allow live speech for this account.' },
+    }),
+  );
+
+  const rendered = ctx.renderThread('/threads/garden');
+
+  const button = await rendered.findCallButton();
+
+  await ctx.user.click(button);
+
+  expect(rendered.getByText(/Allow live speech for this account/u)).toBeVisible();
+  expect(rendered.getByRole('link', { name: 'Call settings' })).toBeVisible();
+  expect(ctx.readInputs('calls.start')).toStrictEqual([]);
+});
+
 test('it sends an unconnected caller to Call settings, and offers no call', async () => {
   const ctx = setupTest();
 
@@ -872,6 +900,8 @@ test.each([
         endedBy: 'missed',
         isHere: false,
         wasLive: false,
+        summaryReason: null,
+        connectionID: null,
         threadID: 'calls/call-7',
         parentThreadID: 'garden',
         agentID: 'agent-fern',
@@ -894,6 +924,8 @@ test('it says that you declined a newer ring, and never goes back to the old one
     endedBy: 'missed',
     isHere: false,
     wasLive: false,
+    summaryReason: null,
+    connectionID: null,
     threadID: 'calls/call-7',
     parentThreadID: 'garden',
     agentID: 'agent-fern',

@@ -4,7 +4,7 @@ import { NoAnswerError } from '../../../system/act/no-answer-error.ts';
 import { describeStartError } from './describe-start-error.ts';
 
 test.each([
-  ['not-connected', 'This nixie has no speech service to call through.'],
+  ['not-connected', 'Choose an account and allow live speech in Call settings.'],
   ['call-running', 'A call is already running.'],
   ['ring-over', 'This call is no longer ringing. Another device answered it, or it ended.'],
   ['not-found', 'This call is no longer ringing. Another device answered it, or it ended.'],
@@ -16,6 +16,17 @@ test.each([
   });
 
   expect(describeStartError(error)).toBe(text);
+});
+
+test('it gives the remedy for the speech account without calling it disconnected', () => {
+  const error = new ActionFailureError('calls.start', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'not-connected' },
+    sentence: 'Allow live speech for this account.',
+  });
+
+  expect(describeStartError(error)).toBe('Allow live speech for this account.');
 });
 
 test("it gives nixie's own sentence for any other refusal", () => {

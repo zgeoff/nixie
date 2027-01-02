@@ -10,7 +10,7 @@ import type { OperationsOf, WiredRead } from '@heynixie/kernel';
 import { createLogExport } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
 import { createMCP } from '@heynixie/mcp';
-import { createRequestCopies, toKeylessCopyPayload } from '@heynixie/models';
+import { toKeylessCopyPayload } from '@heynixie/models';
 import { canHoldRegistration, createNotifications } from '@heynixie/notifications';
 import { createFrankfurterRates } from '@heynixie/rates-frankfurter';
 import { createRules } from '@heynixie/rules';
@@ -23,6 +23,7 @@ import { createSpending } from '@heynixie/spending';
 import { createVault } from '@heynixie/vault';
 import type { Vault } from '@heynixie/vault';
 import { createWallet } from '@heynixie/wallet';
+import { readMediaSelections } from '../accounts/read-media-selections.ts';
 import { buildAgentModelAccess } from '../agents/build-agent-model-access.ts';
 import { readAgentPlaces } from '../agents/read-agent-places.ts';
 import { buildComputerFeature } from '../computer/build-computer-feature.ts';
@@ -42,6 +43,7 @@ import { makeActionThreadRead } from '../threads/make-action-thread-read.ts';
 import { makeNewsInboxRead } from '../threads/make-news-inbox-read.ts';
 import { buildNixieWeb } from '../web-pages/build-nixie-web.ts';
 import { makeTranscriptRead } from '../web-pages/make-transcript-read.ts';
+import { buildMediaProviders } from './build-media-providers.ts';
 import { buildNixieCalls } from './build-nixie-calls.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixieImages } from './build-nixie-images.ts';
@@ -230,21 +232,23 @@ export function buildNixieFeatures(
     readPlaceScope: (wired, actorID) => readAgentPlaces(wired, actorID, assistant.agents),
   });
 
-  const requestCopies =
-    parts.requestCopies === undefined
-      ? null
-      : createRequestCopies({
-          ...parts.requestCopies,
-          scrubText: secretsService.scrubText,
-          ownerActorID: actors.owner.id,
-        });
-
-  const modelChoice = buildNixieModels(
-    parts.model ?? null,
-    requestCopies,
-    parts.keyWarnDays,
-    buildAgentModelAccess(() => ({ ownerID: actors.owner.id, registry: assistant.agents })),
+  const media = buildMediaProviders(
+    parts.clock,
+    (wired, grantID, actor) => calls.endForGrant(wired, grantID, actor),
+    parts.media,
   );
+
+  const modelChoice = buildNixieModels({
+    readSelections: (wired) => readMediaSelections(wired, { imaging, recordings, calls }),
+    media,
+    parts,
+    scrubText: secretsService.scrubText,
+    ownerActorID: actors.owner.id,
+    readAgentModelAccess: buildAgentModelAccess(() => ({
+      ownerID: actors.owner.id,
+      registry: assistant.agents,
+    })),
+  });
 
   const rates = createFrankfurterRates({ url: parts.ratesURL ?? DEFAULT_RATES_URL });
 
@@ -271,7 +275,7 @@ export function buildNixieFeatures(
           },
   });
 
-  const recordings = buildNixieRecordings(parts.clock, spending.paidFor('recordings.ask'));
+  const recordings = buildNixieRecordings(media, modelChoice, spending.paidFor('recordings.ask'));
 
   const assistant = buildNixieAssistant(actors, parts, {
     readCallParent: (wired, threadID) => calls.readCallParent(wired, threadID),
@@ -359,7 +363,7 @@ export function buildNixieFeatures(
     conversionMargin: parts.walletConversionMargin ?? WALLET_CONVERSION_MARGIN,
   });
 
-  const imaging = buildNixieImages({
+  const imaging = buildNixieImages(media, modelChoice, {
     isOwner: assistant.isOwner,
     isCodeFile: assistant.isCodeFile,
     paid: spending.paidFor('images.draw'),
@@ -437,6 +441,8 @@ export function buildNixieFeatures(
       paid: spending.paidFor('calls.minute'),
     },
     { ordinary: assistant.conversation.ordinary, registry: assistant.agents },
+    media,
+    modelChoice,
   );
 
   const health = makeNixieHealth({
@@ -489,6 +495,8 @@ export function buildNixieFeatures(
     search: searching,
     ruling,
     modelChoice,
+    recordings,
+    imaging,
     spending,
     calls,
     assistant,

@@ -7,9 +7,9 @@ feature that isn't here works as soon as the assistant does.
 In Tinker, type a page or group name in "Find a setting or service". You can combine words. For
 example, type `connections mail` to find "Mailbox settings" under "Connections".
 
-You can also ask the assistant to set up a connection. Approve the card when it asks. For a model
-provider that signs in with a pairing code, the assistant can tell you the short-lived code. The
-code can appear in the log.
+You can also ask the assistant to set up a connection. Check the destination and use before
+approving. For a [model account](models.md) that signs in with a pairing code, the assistant can
+tell you the short-lived code. The code can appear in the log.
 
 ## Before you connect anything
 
@@ -74,17 +74,19 @@ tool from the next turn. To change keys, press "Replace the key".
 
 ## Drawing
 
-1. Make an API key at OpenAI, at Google for Gemini, or at Venice.
-2. In Tinker, open "Drawing settings".
-3. Under the provider, paste the key in "API key" and press "Save". Expect: "connected" beside the
-   provider's name.
-4. To use Venice, press "Add model", find a model and press "Add". Each Venice model either draws a
-   new picture or edits one, so add one marked "Generate" and one marked "Edit" to do both.
-5. The default is an OpenAI model. If you connected only another provider, press the star beside one
-   of its models.
+1. Open **Drawing settings** in Tinker. Look under **Accounts** for your OpenAI API, Google Gemini
+   or Venice account. A ChatGPT plan doesn’t include the OpenAI API.
+2. If the account is missing, open **Connect an account**. Press **Connect** beside the provider.
+   Name the account, paste the API key and press **Save the key**.
+3. On that account, press **Allow pictures**. Check what goes to the provider before approving.
+4. To use an existing profile, open **Edit settings**, choose the account and press **Save**. For a
+   different model, press **Add model**, choose the account, find the model and press **Add**. Some
+   models only draw from words or only edit. Check **Generate** and **Edit** beside the model.
+5. Press the star beside the profile to use by default.
 
-nixie counts each picture's cost at the price in its model catalogue. Where the page shows "Price
-unknown", nixie leaves the cost unknown.
+Check the estimated price beside the model. If nixie can’t refresh the catalogue, check the warning
+on the account before relying on a price. **Price unknown** means nixie has no estimate. If you stop
+pictures, [recordings](recordings.md) can still use the account with your permission.
 
 ## Challenges on web pages
 

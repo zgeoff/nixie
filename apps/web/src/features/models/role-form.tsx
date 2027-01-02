@@ -102,6 +102,7 @@ export function RoleForm(props: RoleFormProps): ReactNode {
       <div className={pageStyles.stack}>
         <fieldset disabled={saving.isPending} className={pageStyles.stack}>
           <ChoiceFields
+            purpose={role === 'small' ? 'activity' : 'conversation'}
             current={current}
             none={props.none}
             onPick={(choice) => {

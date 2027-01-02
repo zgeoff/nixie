@@ -73,7 +73,12 @@ type AskedCode =
 
 export type CheckedSignIn =
   | { readonly kind: 'waiting' }
-  | { readonly kind: 'accepted'; readonly token: string; readonly account: string }
+  | {
+      readonly kind: 'accepted';
+      readonly token: string;
+      readonly account: string;
+      readonly identity?: string;
+    }
   | { readonly kind: 'refused'; readonly reason: string };
 
 interface AddedRates {
@@ -126,5 +131,9 @@ export interface ModelSource<Connect> {
   readonly buildProfile: (choice: ModelChoice, added?: AddedModel) => ProviderProfile;
 
   // Dollars, or null when no price is known.
-  readonly findPrice: (model: string, usage: ModelUsage, added?: AddedModel) => number | null;
+  readonly findPrice: (
+    model: string,
+    usage: ModelUsage,
+    added?: Partial<AddedModel>,
+  ) => number | null;
 }

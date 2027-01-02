@@ -9,7 +9,12 @@ const modelWait = z.discriminatedUnion('kind', [
 
   // text says why no request can go out, in words for the user. provider is null while no model is
   // chosen.
-  z.object({ kind: z.literal('model'), provider: z.string().nullable(), text: z.string() }),
+  z.object({
+    kind: z.literal('model'),
+    provider: z.string().nullable(),
+    text: z.string(),
+    requiresNewTurn: z.literal(true).exactOptional(),
+  }),
   z.object({ kind: z.literal('place'), origin: z.string(), text: z.string() }),
 ]);
 

@@ -83,6 +83,7 @@ export interface Definitions extends ToolList {
 }
 
 export interface LoopRuntime {
+  readonly pinsTurns?: boolean;
   readonly actorID?: string;
 
   // Read before each step of an open turn, outside any transaction, with the choice that the turn's
@@ -151,7 +152,10 @@ export interface TurnContext {
 }
 
 // A turn under way when nixie begins to stop goes on until its signal aborts, so it hears no closing.
-export type WorkContext = Omit<WorkerContext<LoopScope>, 'closing' | 'network'>;
+export type WorkContext = Pick<
+  WorkerContext<LoopScope>,
+  'act' | 'atMs' | 'log' | 'read' | 'signal' | 'write'
+>;
 
 // A message no step has taken yet.
 export interface UnreadMessage extends ThreadMessage {

@@ -11,8 +11,6 @@ function setupTest() {
   const stub = buildStubNixie({
     'calls.read': buildMockCallsRead(),
     'calls.change': buildMockCallsRead().settings,
-    'calls.connect': null,
-    'calls.disconnect': true,
   });
 
   return {
@@ -134,94 +132,20 @@ test('it saves only the setting that you changed', async () => {
   });
 });
 
-test('it connects with the service API key without notices about provider data', async () => {
+test('it explains what goes to the speech service and separates summaries before connecting', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValue('calls.read', buildMockCallsRead({ isConnected: false }));
 
-  const rendered = renderWithRouter(<CallSettingsPage />, { nixie: ctx.nixie });
-
-  const key = await rendered.findByLabelText('API key');
-
-  expect(key).toHaveAttribute('placeholder', 'Paste your Lark Labs key');
-
-  await ctx.user.type(key, 'spk-invented');
-
-  const shown = {
-    note: rendered.getByRole('region', { name: 'Speech service' }).textContent,
-    buttons: rendered.getAllByRole('button').map((button) => button.textContent),
-  };
-
-  await ctx.user.click(rendered.getByRole('button', { name: 'Save the key' }));
-
-  await waitFor(() => {
-    expect(ctx.readInputs('calls.connect')).toStrictEqual([{ key: 'spk-invented' }]);
-  });
-
-  expect(shown).toStrictEqual({
-    note: expect.stringMatching(/^Lark VoiceAPI keySave the key$/u),
-    buttons: ['Save the key'],
-  });
-});
-
-test('it keeps a newer key typed before the first connection finishes refreshing', async () => {
-  const ctx = setupTest();
-
-  ctx.stub.updateValue('calls.read', buildMockCallsRead({ isConnected: false }));
-
-  const gate = ctx.stub.hold('calls.connect');
   const page = renderWithRouter(<CallSettingsPage />, { nixie: ctx.nixie });
 
-  try {
-    const field = await page.findByLabelText('API key');
+  const note = await page.findByText(/During a call you send/u);
 
-    await ctx.user.type(field, 'first-example');
-    await ctx.user.click(page.getByRole('button', { name: 'Save the key' }));
-
-    await waitFor(() => {
-      expect(ctx.readInputs('calls.connect')).toHaveLength(1);
-    });
-
-    await ctx.user.clear(field);
-    await ctx.user.type(field, 'later-example');
-
-    ctx.stub.updateValue('calls.read', buildMockCallsRead());
-  } finally {
-    gate.resolve();
-  }
-
-  const replace = await page.findByRole('button', { name: 'Replace API key' });
-
-  await ctx.user.click(replace);
-
-  expect(page.getByLabelText('API key')).toHaveValue('later-example');
-  expect(ctx.readInputs('calls.connect')).toStrictEqual([{ key: 'first-example' }]);
-});
-
-test('it asks before it erases the key', async () => {
-  const ctx = setupTest();
-  const rendered = renderWithRouter(<CallSettingsPage />, { nixie: ctx.nixie });
-
-  await rendered.findByRole('button', { name: 'Disconnect' });
-
-  const disconnect = rendered.getByRole('button', { name: 'Disconnect' });
-
-  await ctx.user.click(disconnect);
-
-  const before = ctx.readInputs('calls.disconnect');
-  const dialog = rendered.getByRole('dialog', { name: 'Disconnect Lark Voice?' });
-
-  // Another browser may have started a call since the last read.
-  expect(dialog).toHaveTextContent('This ends any call in progress.');
-  expect(dialog).not.toHaveTextContent(/revoke it/u);
-
-  await ctx.user.click(rendered.getByRole('button', { name: 'Disconnect it' }));
-
-  await waitFor(() => {
-    expect(ctx.readInputs('calls.disconnect')).toStrictEqual([{}]);
-  });
-
-  expect(before).toStrictEqual([]);
+  expect(note).toHaveTextContent('Lark Voice from Lark Labs at https://speech.example');
+  expect(note).toHaveTextContent('A short memory may appear in full.');
+  expect(page.getByText(/Call summaries use your conversation model/u)).toBeVisible();
+  expect(page.getByLabelText('Model')).toBeVisible();
+  expect(page.queryByLabelText('Key')).toBeNull();
 });
 
 test('it shows the saved voice as unavailable when the service no longer offers it', async () => {
@@ -273,19 +197,7 @@ test('it saves a price you re-enter for another model even when both models cost
   });
 });
 
-test('it leaves the speech service connected when you cancel with Escape', async () => {
-  const ctx = setupTest();
-  const rendered = renderWithRouter(<CallSettingsPage />, { nixie: ctx.nixie });
-
-  await rendered.findByRole('button', { name: 'Disconnect' });
-  await ctx.user.click(rendered.getByRole('button', { name: 'Disconnect' }));
-  await ctx.user.keyboard('{Escape}');
-
-  expect(rendered.getByRole('button', { name: 'Disconnect' })).toBeEnabled();
-  expect(ctx.readInputs('calls.disconnect')).toStrictEqual([]);
-});
-
-test('it refuses zero as a price and explains how to leave the cost unknown', async () => {
+test('it saves zero as the price of a call that costs nothing', async () => {
   const ctx = setupTest();
   const rendered = renderWithRouter(<CallSettingsPage />, { nixie: ctx.nixie });
 
@@ -293,8 +205,23 @@ test('it refuses zero as a price and explains how to leave the cost unknown', as
 
   await ctx.user.clear(price);
   await ctx.user.type(price, '0');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save' }));
 
-  expect(price).toHaveAccessibleDescription(/Enter a price above zero or leave it blank\./u);
+  await waitFor(() => {
+    expect(ctx.readInputs('calls.change')).toStrictEqual([{ dollarsPerMinute: 0 }]);
+  });
+});
+
+test('it refuses a price below zero and explains how to leave the cost unknown', async () => {
+  const ctx = setupTest();
+  const rendered = renderWithRouter(<CallSettingsPage />, { nixie: ctx.nixie });
+
+  const price = await rendered.findByRole('spinbutton', { name: 'Dollars a minute' });
+
+  await ctx.user.clear(price);
+  await ctx.user.type(price, '-1');
+
+  expect(price).toHaveAccessibleDescription(/Enter a price of 0 or more, or leave it blank\./u);
   expect(rendered.getByRole('button', { name: 'Save' })).toBeDisabled();
 });
 

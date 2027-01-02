@@ -1,25 +1,32 @@
+import type { WiredReadPort } from '@heynixie/kernel';
 import { secrets } from '@heynixie/secrets';
-import type { Provider } from '../types.ts';
+import type { Sites } from '@heynixie/secrets';
+import type { Product } from '../accounts/types.ts';
 
-// One use of the secrets service for each provider that takes a credential, by the provider's ID,
-// so no two providers share one.
-export function buildCredentials<Profile>(providers: readonly Provider<Profile>[]) {
-  return Object.fromEntries(
-    providers.flatMap((provider) =>
-      provider.connect.kind === 'none'
-        ? []
-        : [[provider.id, secrets.use(toSecretOptions(provider.id, provider.connect))]],
-    ),
-  );
-}
-
-function toSecretOptions(
-  type: string,
-  connect: Exclude<Provider<unknown>['connect'], { kind: 'none' }>,
+export function buildCredentials(
+  products: readonly Product[],
+  readGrant: WiredReadPort<[string, string, string], Sites | null>,
 ) {
-  return {
-    type,
-    sites: connect.sites,
-    ...(connect.kind === 'code' ? { signIn: connect.renewal } : {}),
-  };
+  return Object.fromEntries(
+    products.flatMap((product) => {
+      const id = product.id;
+      const connect = product.connect;
+      const purposes = product.purposes;
+
+      return connect.kind === 'none'
+        ? []
+        : [
+            [
+              id,
+              secrets.scoped.use({
+                type: id,
+                sites: connect.sites,
+                bindings: Object.fromEntries(purposes.map((use) => [use.id, use.sites])),
+                readGrant,
+                ...(connect.kind === 'code' ? { signIn: connect.renewal } : {}),
+              }),
+            ] as const,
+          ];
+    }),
+  );
 }

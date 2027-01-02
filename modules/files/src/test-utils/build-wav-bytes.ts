@@ -5,11 +5,11 @@ const BYTE_RATE = 16_000;
 
 // A mono WAV file of silence at 8 kHz and 16 bits, as long as the seconds given.
 export function buildWAVBytes(seconds: number): Uint8Array<ArrayBuffer> {
-  const data = new Uint8Array(seconds * BYTE_RATE);
+  const bytes = seconds * BYTE_RATE;
 
-  return Uint8Array.from([
+  const header = Uint8Array.from([
     ...toASCIIBytes('RIFF'),
-    ...toUint32Bytes(36 + data.length, true),
+    ...toUint32Bytes(36 + bytes, true),
     ...toASCIIBytes('WAVE'),
     ...toASCIIBytes('fmt '),
     ...toUint32Bytes(16, true),
@@ -24,7 +24,12 @@ export function buildWAVBytes(seconds: number): Uint8Array<ArrayBuffer> {
     16,
     0,
     ...toASCIIBytes('data'),
-    ...toUint32Bytes(data.length, true),
-    ...data,
+    ...toUint32Bytes(bytes, true),
   ]);
+
+  const wav = new Uint8Array(header.length + bytes);
+
+  wav.set(header);
+
+  return wav;
 }

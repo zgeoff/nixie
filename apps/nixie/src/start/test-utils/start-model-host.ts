@@ -164,15 +164,51 @@ export async function startModelHost(plan: ModelHostPlan) {
 
   const you = started.nixie.you;
 
-  if (plan.isNew !== true && plan.store === undefined) {
-    const home = await you.act('models.connect', { provider: 'home', key: 'orchard-secret-key' });
+  const accounts = new Map<string, string>();
 
-    invariant(home.kind === 'done', `the test model connection ended ${home.kind}`);
+  const account = (provider: string) => {
+    const connectionID = accounts.get(provider);
+
+    invariant(connectionID !== undefined);
+
+    return connectionID;
+  };
+
+  const connect = async (provider: string, key: string) => {
+    const saved = await you.act('models.connect', { provider, key, label: provider });
+
+    invariant(saved.kind === 'done', `the connection ended ${saved.kind}`);
+
+    const connectionID = saved.value.connectionID;
+
+    const allowed = await you.act('models.allow', { connectionID, purpose: 'conversation' });
+
+    invariant(allowed.kind === 'done', `permission ended ${allowed.kind}`);
+
+    accounts.set(provider, connectionID);
+
+    return connectionID;
+  };
+
+  const replace = (provider: string, key: string, expectedRevision: number) =>
+    you.act('models.replace', {
+      connectionID: account(provider),
+      key,
+      expectedRevision,
+      sameAccount: true,
+    });
+
+  if (plan.isNew !== true && plan.store === undefined) {
+    const connectionID = await connect('home', 'orchard-secret-key');
+
+    const choice = await you.act('models.choose', {
+      conversation: { connectionID, provider: 'home', model: homeModel, effort: 'medium' },
+    });
+
+    invariant(choice.kind === 'done');
 
     if (plan.shedURL !== undefined) {
-      const shed = await you.act('models.connect', { provider: 'shed', key: 'shed-secret-key' });
-
-      invariant(shed.kind === 'done', `the shed connection ended ${shed.kind}`);
+      await connect('shed', 'shed-secret-key');
     }
   }
 
@@ -188,6 +224,9 @@ export async function startModelHost(plan: ModelHostPlan) {
     store,
     stop,
     you,
+    connect,
+    replace,
+    account,
     logLines,
     clock,
     url: web?.url ?? '',

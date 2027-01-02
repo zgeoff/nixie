@@ -5,7 +5,6 @@ import {
   EDITED_KIND,
   LINKED_KIND,
   NOTE_READ_KIND,
-  PRIVATE_OPENED_KIND,
   RETIRED_KIND,
   UNLINKED_KIND,
   WRITTEN_KIND,
@@ -22,15 +21,7 @@ export function buildNotebookProjection(): Projection<NotebookTables> {
   return {
     name: 'notes',
     version: 3,
-    kinds: [
-      WRITTEN_KIND,
-      EDITED_KIND,
-      RETIRED_KIND,
-      LINKED_KIND,
-      UNLINKED_KIND,
-      NOTE_READ_KIND,
-      PRIVATE_OPENED_KIND,
-    ],
+    kinds: [WRITTEN_KIND, EDITED_KIND, RETIRED_KIND, LINKED_KIND, UNLINKED_KIND, NOTE_READ_KIND],
     reset: async (db) => {
       await toOwnTables(db).deleteFrom('notebook_notes').execute();
       await toOwnTables(db).deleteFrom('notebook_links').execute();

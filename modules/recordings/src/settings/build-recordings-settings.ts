@@ -6,6 +6,11 @@ import type { ListenerValues, RecordingsSettings, RecordingsTables } from '../ty
 const MOST_DOLLARS = 100;
 
 export const LISTENER_VALUES = z.object({
+  connectionID: z
+    .string()
+    .min(1)
+    .nullable()
+    .describe('The model account permitted to listen, or null to clear the choice.'),
   model: z
     .string()
     .trim()
@@ -13,12 +18,12 @@ export const LISTENER_VALUES = z.object({
     .describe("The ID of the model that listens, as the listener's service names it."),
   dollarsPerSecond: z
     .number()
-    .positive()
+    .nonnegative()
     .max(MOST_DOLLARS)
     .describe('What a second of a recording costs at most.'),
   dollarsPerQuestion: z
     .number()
-    .positive()
+    .nonnegative()
     .max(MOST_DOLLARS)
     .describe('What a question costs at most, beside the seconds of its recording.'),
 });

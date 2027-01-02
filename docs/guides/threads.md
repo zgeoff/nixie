@@ -55,8 +55,7 @@ If nixie asks you to review the participants, check who is in the thread. To try
 If the model you want is missing, [add a named model](models.md#choose-what-runs-on-it) on
 **Models**. Choose a model when you start a thread. Open the participants at the top of the thread
 and choose a model beside the agent’s name. The change takes effect when you choose it. Read how
-nixie handles a
-[model change during a turn](../architecture/assistant/models.md#what-an-empty-choice-means).
+nixie handles a [model change during a turn](../architecture/assistant/models.md#work-in-progress).
 
 ## Set a heartbeat
 

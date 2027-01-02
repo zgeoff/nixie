@@ -32,6 +32,7 @@ export function wireTestNixie(
 
   const isKept = (name: string) =>
     name !== surfaces?.missingRow &&
+    (surfaces?.hasRecordings !== false || !name.startsWith('recordings.')) &&
     (surfaces?.hasScripts !== false || !name.startsWith('scripts'));
 
   const features: [...NixieFeatures['features'], ...UntypedFeature[]] = [
@@ -42,6 +43,13 @@ export function wireTestNixie(
   if (surfaces?.hasScripts === false) {
     features.splice(
       features.findIndex((feature) => feature.name === 'scripts'),
+      1,
+    );
+  }
+
+  if (surfaces?.hasRecordings === false) {
+    features.splice(
+      features.findIndex((feature) => feature.name === 'recordings'),
       1,
     );
   }

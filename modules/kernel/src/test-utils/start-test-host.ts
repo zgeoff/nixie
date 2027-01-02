@@ -108,6 +108,8 @@ export interface TestHostOptions<
   readonly readFileFacts?: ReadFileFacts;
 
   // Hears each answer to a card the rules raised; nobody does by default.
+  readonly upgrade?: NonNullable<HostPlan<readonly Feature[]>['upgrade']>;
+  readonly formerOperations?: ReadonlyMap<string, string>;
   readonly onAnswered?: NonNullable<HostPlan<readonly Feature[]>['onAnswered']>;
 
   // The kernel's own ports, which each restart binds to the host it starts.
@@ -337,6 +339,10 @@ async function startOnStore<
         : options.outbox(wired, notice);
     },
     ...(options.readFileFacts === undefined ? {} : { readFileFacts: options.readFileFacts }),
+    ...(options.upgrade === undefined ? {} : { upgrade: options.upgrade }),
+    ...(options.formerOperations === undefined
+      ? {}
+      : { formerOperations: options.formerOperations }),
     ...(options.onAnswered === undefined ? {} : { onAnswered: options.onAnswered }),
     ...(options.ports === undefined ? {} : { ports: options.ports }),
   };

@@ -1,11 +1,12 @@
 export const CALL_SUBJECT_TYPE = 'calls.call';
-export const SPEECH_SUBJECT_TYPE = 'calls.speech';
 
 // What the ID of a call's thread starts with.
 export const CALL_THREADS = 'calls/';
 
 export const CALL_KINDS = {
   opened: 'calls.opened',
+  bound: 'calls.speech-chosen',
+  noSummary: 'calls.summary-skipped',
   answered: 'calls.answered',
   connected: 'calls.connected',
   minuteStarted: 'calls.minute-started',

@@ -1,32 +1,36 @@
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { CodeSignIn } from './code-sign-in.tsx';
-import { DisconnectControl } from './disconnect-control.tsx';
-import { formatProviderState } from './format-provider-state.ts';
 import { KeyForm } from './key-form.tsx';
+import { namePurpose } from './name-purpose.ts';
 import { OfferedModels } from './offered-models.tsx';
-import type { ShownProvider } from './types.ts';
+import type { ShownConnection, ShownProvider } from './types.ts';
 
-export interface ProviderRowProps {
+interface ProviderRowProps {
   readonly provider: ShownProvider;
+  readonly accounts: readonly ShownConnection[];
 }
 
-// One provider: how it stands, how to connect it, and what it offers.
 export function ProviderRow(props: ProviderRowProps): ReactNode {
   const provider = props.provider;
+  const accounts = props.accounts;
+  const own = accounts.filter((account) => account.provider === provider.id);
 
-  const isBroken =
-    provider.state === 'ended' ||
-    provider.state === 'key-refused' ||
-    provider.signIn?.state === 'failed';
+  const isBroken = own.some(
+    (account) =>
+      account.state === 'ended' ||
+      account.state === 'key-refused' ||
+      account.signIn?.state === 'failed',
+  );
 
-  const isConnected = provider.state === 'connected';
+  const isConnected =
+    provider.connect === 'none' || own.some((account) => account.state === 'connected');
 
-  const setup =
-    provider.connect === 'paste' ? 'Connect with a key or token' : 'Sign in with a code';
-
-  const canBrowse = provider.models.length > 0;
+  const setup = {
+    none: 'Set up in this nixie',
+    paste: 'Connect with a key or token',
+    code: 'Sign in with a code',
+  }[provider.connect];
 
   return (
     <li
@@ -90,11 +94,8 @@ export function ProviderRow(props: ProviderRowProps): ReactNode {
           </svg>
           <div className={css({ minWidth: '0' })}>
             <h2 className={css({ textStyle: 'panelTitle' })}>{provider.name}</h2>
-            <p className={pageStyles.muted}>
-              {provider.state === 'not-connected' && provider.connect !== 'none'
-                ? setup
-                : formatProviderState(provider)}
-            </p>
+            <p className={pageStyles.muted}>{setup}</p>
+            <p>{provider.purposes.map((use) => namePurpose(use.id)).join(' · ')}</p>
           </div>
         </div>
         <div
@@ -117,16 +118,10 @@ export function ProviderRow(props: ProviderRowProps): ReactNode {
             '& > [role=alert]': { flexBasis: '100%' },
           })}
         >
-          {provider.connect === 'paste' ? <KeyForm provider={provider} /> : null}
-          {provider.connect === 'code' ? <CodeSignIn provider={provider} /> : null}
-          <DisconnectControl provider={provider} />
+          {provider.connect === 'none' ? null : <KeyForm provider={provider} accounts={accounts} />}
         </div>
       </div>
-      {canBrowse ? (
-        <OfferedModels provider={provider} />
-      ) : (
-        <p className={pageStyles.muted}>No models are available from {provider.name}.</p>
-      )}
+      {provider.models.length === 0 ? null : <OfferedModels provider={provider} />}
     </li>
   );
 }

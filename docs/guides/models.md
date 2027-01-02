@@ -1,42 +1,74 @@
-# Connect a model
+# Connect a model account
 
-The assistant answers once nixie has a [sandbox host](sandbox-host.md) and a model. Connect a
-provider in Tinker, then choose your models in Friends. You can connect several providers, and
-choose different models for agents, threads and the line that shows what the assistant is doing.
+Connect an account once and choose what nixie can send to it. For example, you can let one Google
+Gemini account draw pictures and keep recordings off. You can also use two accounts at the same
+provider. To get a reply in a conversation, set up a [sandbox host](sandbox-host.md) and allow
+conversation on the account you choose.
 
 ## Connect a provider
 
-1. In Tinker, open "Model providers" and press "Connect" beside the provider.
-2. Get what the form asks for:
+1. In Tinker, open **Model providers**. If the account is there, go to
+   [its permissions](#change-what-an-account-can-do).
+2. For a text model, get the sign-in details for your provider.
 
    | Provider      | What to bring                                                             |
    | ------------- | ------------------------------------------------------------------------- |
    | Claude plan   | the token that `claude setup-token` prints on a computer with Claude Code |
-   | ChatGPT plan  | nothing: the page shows an address and a code to type there               |
+   | ChatGPT plan  | a browser to open the address where you enter the code                    |
    | Anthropic API | an API key from the Claude Console                                        |
    | OpenAI API    | an API key from OpenAI's platform settings                                |
    | OpenRouter    | a key from OpenRouter's settings                                          |
 
-3. For the ChatGPT plan, use your passkey if prompted. Open the displayed address on any device.
-   Sign in and type the code. nixie goes on by itself when you finish.
-4. For the other providers, paste the token or key. If it expires, fill in "Last day it works, if it
-   has one". Press "Save the key" and use your passkey.
+   For [pictures](connect-services.md#drawing), [recordings](recordings.md#connect-gemini) or
+   [live speech](voice-calls.md#connect-the-speech-service), follow the guide for that use.
 
-Keep track of expiry dates yourself. When a transcript opens near the last day of the conversation
-provider's key, nixie asks the assistant to warn you. The assistant may miss the warning.
+3. Press **Connect** beside the provider. Give the account a name that distinguishes it from others,
+   such as **Illustrations**.
+4. Read what each use sends and where. Tick only the uses you want. For a first conversation, tick
+   **Allow conversation** and choose a **Conversation model**.
+5. Complete the sign-in. Use your passkey when prompted.
 
-On a plan, you pay one price for all your requests. The "Spending" page still shows list prices,
-which you aren't charged.
+   - For a ChatGPT plan, press **Get a code**. Keep the setup page open. Open the address in another
+     tab or on another device, sign in and enter the code.
+   - For a key or token, paste it in **Key**. If it expires, enter its last day. Press **Save the
+     key**. Keep the key out of messages because the conversation keeps what you send.
+
+6. Check **Accounts**. If a step failed, press **Try this step again**. If you left during sign-in,
+   finish setting permissions and choosing models on the connected account.
+
+Track expiry dates yourself. When a transcript opens near the last day you entered for the
+conversation account, nixie asks the assistant to warn you. The assistant can miss the warning.
+
+You get separate accounts for a plan and an API key from the same company. On **Spending**, compare
+the list prices of requests even when your plan covers them.
+
+## Change what an account can do
+
+In Friends, open **Models**. Under **Accounts**, find the account by name. Check which models use it
+and what each use sends. You can change these permissions independently.
+
+| What nixie can do                                       | Button                   |
+| ------------------------------------------------------- | ------------------------ |
+| Send messages, attachments and tool results for a reply | **Allow conversation**   |
+| Describe what the assistant is doing during a long turn | **Allow activity lines** |
+| Send call transcripts for written summaries             | **Allow call summaries** |
+| Send prompts and pictures to draw or edit               | **Allow pictures**       |
+| Send a whole audio file to answer a question about it   | **Allow recordings**     |
+| Send microphone audio and context during a call         | **Allow live speech**    |
+
+To end one permission, press its **Stop** button. For example, **Stop recordings** leaves pictures
+alone. nixie stops work using that permission. It can’t take back data the provider received.
 
 ## Choose what runs on it
 
-In Friends, open "Models". Under "Default models", choose a model for each kind of work and press
-"Use it". Agents use the new model on their next reply.
+On **Models**, under **Default models**, choose a model and its account. Press **Use it**. Agents
+use the new model on their next reply. If **Permission off** appears, nixie saves your choice but
+waits for you to allow that use on the account. Choosing a model grants no access.
 
 - Under **Conversation**, choose the model agents use when neither the thread nor the agent has a
-  named choice.
+  named choice. Call summaries use this same choice when you allow them.
 - Under **Working updates**, choose a model to describe what the assistant is doing during a long
-  turn. Leave it off to skip these updates.
+  turn. Choose **Off** to skip those requests even if the account has permission.
 
 Choose **Short** or **Long** under **Prompt cache preference**. Each provider decides how long it
 can keep a prompt. If you see **Upstream provider**, you can choose one or let the provider pick.
@@ -46,8 +78,35 @@ the suggested name, describe when to use it and press **Save model**. Choose it 
 settings or [in one thread](threads.md#use-a-model-in-one-thread). The thread's choice takes
 priority.
 
-When a model stops working, such as after its key ends, the work waits. It goes on once you connect
-the provider again or choose another model.
+If the provider offers a text model that’s missing, open **Models and prices** under that provider
+in **Model providers**. Press **Add a model**. Enter the model ID and context window, then press
+**Save it**. Each account at that provider can use the entry with its own permissions.
+
+## Replace a key or switch accounts
+
+Use **Replace the key** or **Sign in again** only for the same account. Check every permitted use
+before confirming. When the replacement succeeds, nixie closes pending approvals for the account.
+Approved work that was waiting uses the new credential.
+
+To change who gets the data or the bill, connect another account. Do the same if nixie can’t confirm
+that a sign-in belongs to the original account. Allow the uses you want and change each choice. A
+turn that has sent a request stays on its original account. If its permission ended, press
+**Interrupt** and send a new message.
+
+Before pressing **Disconnect**, check which choices still use the account. Disconnecting removes it
+permanently from nixie. If you no longer need the key, end it at the provider too.
+
+## Check accounts after an upgrade
+
+If you connected the same provider in several places, look for a separate account for each former
+use. Check the labels and prices before moving work. For example, to use the account that draws
+pictures for recordings too, [choose that account for recordings](recordings.md#connect-gemini)
+before disconnecting the other one.
+
+Check **Rules** and **Agents** for warnings about access that needs review. Confirm any missing
+permissions you still want, and start any unfinished sign-in again. To go back, restore the
+[backup from before the upgrade](../runbooks/backup-and-restore.md#go-back-after-an-upgrade) with
+the previous release before resuming work.
 
 ## Move model setup to Models
 

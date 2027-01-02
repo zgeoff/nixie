@@ -6,6 +6,7 @@ import { LOOP_KINDS } from '../constants.ts';
 import type { ToolUseOutcome } from '../types.ts';
 import { FILE_SELECTION_SCHEMA } from './file-selection-schema.ts';
 import { KEPT_FILES_SCHEMA } from './kept-files-schema.ts';
+import { requestAccount } from './to-request-account.ts';
 import type {
   ClearReason,
   CompactionCause,
@@ -131,16 +132,23 @@ const selection = z.object({
   version: z.string(),
 });
 
-const requestStarted = z.object({
-  turnID: z.string(),
-  requestID: z.string(),
-  purpose: z.enum(PURPOSES),
-  cutBy: z.string().exactOptional(),
-  isFull: z.literal(true).exactOptional(),
-  contextWindow: z.number(),
-  choice,
-  selection: selection.exactOptional(),
-});
+const requestStarted = z
+  .object({
+    turnID: z.string(),
+    requestID: z.string(),
+    purpose: z.enum(PURPOSES),
+    cutBy: z.string().exactOptional(),
+    isFull: z.literal(true).exactOptional(),
+    contextWindow: z.number(),
+    choice,
+    account: requestAccount,
+    selection: selection.exactOptional(),
+  })
+  .transform((request) => {
+    const { account, ...rest } = request;
+
+    return { ...rest, choice: { ...request.choice, ...account } };
+  });
 
 const toolUseRef = z.object({ id: z.string(), name: z.string() });
 

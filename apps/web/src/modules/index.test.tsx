@@ -12,12 +12,15 @@ import { isRecord } from '@zgeoff/std';
 import { useState } from 'react';
 import type { ReactElement } from 'react';
 import { AgentsPage } from '../features/agents/agents-page.tsx';
+import { buildMockCallsRead } from '../features/calls/test-utils/build-mock-calls-read.ts';
 import { ForgottenRuns } from '../features/code/forgotten-runs.tsx';
 import { buildMockThreadMessage } from '../features/conversation/test-utils/build-mock-thread-message.ts';
 import { buildMockThreadRead } from '../features/conversation/test-utils/build-mock-thread-read.ts';
 import { renderConversation } from '../features/conversation/test-utils/render-conversation.tsx';
 import { FilesPage } from '../features/files/files-page.tsx';
 import { InstructionsPage } from '../features/instructions/instructions-page.tsx';
+import { buildMockConnection } from '../features/models/test-utils/build-mock-connection.ts';
+import { buildMockProvider } from '../features/models/test-utils/build-mock-provider.ts';
 import { MomentPage } from '../features/moments/moment-page.tsx';
 import { buildMockMomentRead } from '../features/moments/test-utils/build-mock-moment-read.ts';
 import { RulesPage } from '../features/rules/rules-page.tsx';
@@ -38,6 +41,7 @@ import { buildMockWireEvent } from '../system/test-utils/build-mock-wire-event.t
 import { buildStubNixie } from '../system/test-utils/build-stub-nixie.ts';
 import type { StubNixie } from '../system/test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../system/test-utils/build-stub-timer.ts';
+import { renderLivePages } from '../system/test-utils/render-live-pages.tsx';
 import { renderWithRouter } from '../system/test-utils/render-with-router.tsx';
 import { render } from '../system/test-utils/render.tsx';
 import { pickField } from '../system/utils/pick-field.ts';
@@ -54,6 +58,7 @@ import {
   imagesModule,
   instructionsModule,
   mailModule,
+  modelsModule,
   placesModule,
   recordingsModule,
   rulesModule,
@@ -63,6 +68,226 @@ import {
   threadsModule,
   triggersModule,
 } from './index.ts';
+
+function setupTest(selection?: Pick<OutputOf<'recordings.read'>, 'connectionID' | 'model'>) {
+  const listener = selection ?? { connectionID: 'willows', model: 'ear' };
+  const origin = 'https://orchard.test';
+
+  const models: OutputOf<'models.read'> = {
+    providers: [
+      buildMockProvider({
+        models: [],
+        purposes: [
+          {
+            id: 'pictures',
+            origin,
+            disclosure: 'Send prompts and reference pictures.',
+            allowOperation: 'models.allow',
+            models: ['ink'],
+          },
+          {
+            id: 'recordings',
+            origin,
+            disclosure: 'Upload the whole file temporarily.',
+            allowOperation: 'models.allow',
+            models: ['ear'],
+          },
+          {
+            id: 'live-speech',
+            origin,
+            disclosure: 'Send voice, context and tools.',
+            allowOperation: 'calls.allow',
+            models: ['speaker-1'],
+          },
+        ],
+      }),
+    ],
+    connections: [
+      buildMockConnection({ permissions: ['pictures'] }),
+      buildMockConnection({
+        label: 'Willows',
+        connectionID: 'willows',
+        permissions: ['recordings'],
+      }),
+    ],
+    conversation: { choice: null, waiting: null },
+    small: null,
+    agentModels: {},
+    contextWindows: { conversation: null },
+    copies: null,
+    issues: [],
+  };
+
+  const calls = buildMockCallsRead({ isConnected: false });
+
+  const stub = buildStubNixie({
+    'models.read': models,
+    'models.allow': null,
+    'models.revoke': null,
+    'models.connect': { connectionID: 'mulberry', pending: false },
+    'recordings.read': {
+      isConnected: true,
+      listener: 'Orchard',
+      origin,
+      connectionID: listener.connectionID,
+      model: listener.model,
+      provider: 'orchard',
+      dollarsPerSecond: 0.1,
+      dollarsPerQuestion: 0.5,
+    },
+    'recordings.change': null,
+    'calls.allow': null,
+    'calls.change': calls.settings,
+    'calls.read': calls,
+    'images.read-settings': {
+      defaultProfile: 'Lettering',
+      profiles: { Lettering: { provider: 'orchard', model: 'ink', connectionID: 'grove' } },
+      providers: [{ id: 'orchard', name: 'Orchard', isConnected: true }],
+    },
+    'images.change-settings': null,
+  });
+
+  return {
+    user: userEvent.setup(),
+    readChanges: () =>
+      stub.calls
+        .filter((call) => call.clientActionID !== undefined)
+        .map((call) => ({ operation: call.operation, input: call.input })),
+    show: (path: '/recordings' | '/call-settings' | '/drawing-settings') =>
+      renderLivePages({
+        stub,
+        path,
+        module: {
+          '/recordings': recordingsModule,
+          '/call-settings': callsModule,
+          '/drawing-settings': imagesModule,
+        }[path],
+        alongside: [modelsModule],
+      }),
+  };
+}
+
+test('it enables uploads on the account already used for pictures then changes the listener without copying the old rates', async () => {
+  const ctx = setupTest();
+  const page = ctx.show('/recordings');
+
+  const grove = await page.findByRole('region', { name: 'Grove' });
+
+  expect(within(grove).getByText(/whole file temporarily/u)).toBeVisible();
+
+  await ctx.user.click(within(grove).getByRole('button', { name: 'Allow recordings' }));
+
+  const form = within(page.getByRole('form', { name: 'Model and prices' }));
+
+  await ctx.user.selectOptions(form.getByLabelText('Account'), 'grove');
+  await ctx.user.click(form.getByRole('button', { name: 'Save changes' }));
+
+  expect(ctx.readChanges()).toStrictEqual([
+    { operation: 'models.allow', input: { connectionID: 'grove', purpose: 'recordings' } },
+    {
+      operation: 'recordings.change',
+      input: {
+        connectionID: 'grove',
+        model: 'ear',
+        dollarsPerQuestion: null,
+        dollarsPerSecond: null,
+      },
+    },
+  ]);
+});
+
+test.each([null, 'retired'])(
+  'it keeps the custom listener when choosing the same provider from %p',
+  async (connectionID) => {
+    const ctx = setupTest({ connectionID, model: 'ear-custom' });
+    const page = ctx.show('/recordings');
+
+    await page.findByRole('option', { name: /Grove/u });
+
+    const form = within(page.getByRole('form', { name: 'Model and prices' }));
+
+    await ctx.user.selectOptions(form.getByLabelText('Account'), 'grove');
+
+    expect(form.getByLabelText('Model')).toHaveValue('ear-custom');
+  },
+);
+
+test('it grants speech through calls and keeps the choice separate', async () => {
+  const ctx = setupTest();
+  const page = ctx.show('/call-settings');
+
+  const grove = await page.findByRole('region', { name: 'Grove' });
+
+  await ctx.user.click(within(grove).getByRole('button', { name: 'Allow live speech' }));
+  await ctx.user.selectOptions(page.getByLabelText('Account'), 'grove');
+  await ctx.user.click(page.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => {
+    expect(ctx.readChanges()).toStrictEqual([
+      { operation: 'calls.allow', input: { connectionID: 'grove' } },
+      { operation: 'calls.change', input: { connectionID: 'grove' } },
+    ]);
+  });
+});
+
+test('it moves a picture profile to another account without granting permission', async () => {
+  const ctx = setupTest();
+  const page = ctx.show('/drawing-settings');
+
+  const profile = await page.findByRole('form', { name: 'Profile Lettering' });
+
+  const form = within(profile);
+
+  await ctx.user.click(form.getByText('Edit settings'));
+  await ctx.user.selectOptions(form.getByLabelText('Account'), 'willows');
+  await ctx.user.click(form.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => {
+    expect(ctx.readChanges()).toStrictEqual([
+      {
+        operation: 'images.change-settings',
+        input: {
+          profiles: { Lettering: { provider: 'orchard', model: 'ink', connectionID: 'willows' } },
+        },
+      },
+    ]);
+  });
+});
+
+test('it connects another account and adds a profile without overwriting the first one', async () => {
+  const ctx = setupTest();
+  const page = ctx.show('/drawing-settings');
+
+  const open = await page.findByText('Connect an account');
+
+  await ctx.user.click(open);
+  await ctx.user.click(page.getByRole('button', { name: 'Connect' }));
+  await ctx.user.type(page.getByLabelText('Account name'), 'Mulberry');
+  await ctx.user.type(page.getByLabelText('Key'), 'mulberry-first');
+  await ctx.user.click(page.getByRole('checkbox', { name: 'Allow pictures' }));
+  await ctx.user.selectOptions(page.getByLabelText('Pictures model'), 'ink');
+  await ctx.user.type(page.getByLabelText('New profile name'), 'Sketch');
+  await ctx.user.click(page.getByRole('button', { name: 'Save the key' }));
+
+  await waitFor(() => {
+    expect(ctx.readChanges()).toStrictEqual([
+      {
+        operation: 'models.connect',
+        input: { provider: 'orchard', label: 'Mulberry', key: 'mulberry-first' },
+      },
+      { operation: 'models.allow', input: { connectionID: 'mulberry', purpose: 'pictures' } },
+      {
+        operation: 'images.change-settings',
+        input: {
+          profiles: {
+            Lettering: { provider: 'orchard', model: 'ink', connectionID: 'grove' },
+            Sketch: { provider: 'orchard', model: 'ink', connectionID: 'mulberry' },
+          },
+        },
+      },
+    ]);
+  });
+});
 
 test.each([
   'conversation.membership-opened',
@@ -385,6 +610,8 @@ test('it keeps the program off the card that asks to run code until you open it,
 test('it offers to attach a recording in the open conversation before you save a listener key', async () => {
   const read = {
     isConnected: false,
+    connectionID: null,
+    provider: 'orchard',
     listener: 'Orchard Ear',
     origin: 'https://ear.orchard.test',
     model: 'ear-2',

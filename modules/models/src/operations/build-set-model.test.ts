@@ -15,9 +15,19 @@ async function setupTest() {
     },
   );
 
-  await ctx.owner.act('models.connect', { provider: 'orchard', key: 'key-1' });
+  const connected = await ctx.owner.act('models.connect', {
+    provider: 'orchard',
+    key: 'garden-key-1',
+    label: 'Pears',
+  });
+
+  const connectionID = connected.connectionID;
+
+  await ctx.owner.act('models.allow', { connectionID, purpose: 'conversation' });
 
   return Object.assign(ctx, {
+    connectionID,
+
     // Starts a release whose list for the provider is another.
     restartWith: async (listed: readonly OfferedModel[]) => {
       models = createModels({ providers: [buildTestProvider({ id: 'orchard', models: listed })] });
@@ -57,7 +67,7 @@ test('it offers a model that you typed in, which then answers and is priced', as
   });
 
   await ctx.owner.act('models.choose', {
-    conversation: { provider: 'orchard', model: 'thistle-2' },
+    conversation: { connectionID: ctx.connectionID, provider: 'orchard', model: 'thistle-2' },
   });
 
   const model = await ctx.readModel();
@@ -124,7 +134,7 @@ test('it goes by the list, and sends the usual effort, once a release lists a mo
   });
 
   await ctx.owner.act('models.choose', {
-    conversation: { provider: 'orchard', model: 'thistle-2' },
+    conversation: { connectionID: ctx.connectionID, provider: 'orchard', model: 'thistle-2' },
   });
 
   await ctx.restartWith([

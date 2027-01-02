@@ -78,9 +78,13 @@ export interface WorkerContext<S extends Scope> {
     options?: WorkerActOptions,
   ) => Promise<ActionResult>;
 
-  // For looking, at the places in reaches. A change outside is an action. It ends with the round, and
-  // gives up on a request that gets no byte for 60 seconds.
+  // For looking at the unscoped places in reaches. A change outside is an action. Each network
+  // ends with the round, and gives up on a request that gets no byte for 60 seconds.
   readonly network: FeatureNetwork;
+
+  // A scoped place has its own network, even if another scope names the same site.
+  // Null when the worker did not declare that exact reach at the start of the round.
+  readonly networkFor: (reach: Reach) => FeatureNetwork | null;
   readonly write: <T>(work: (tx: WriteTx<S>) => Promise<T>) => Promise<T>;
   readonly read: <T>(work: (tx: ReadTx<S>) => Promise<T>) => Promise<T>;
 

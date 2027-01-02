@@ -1,13 +1,19 @@
 import { done } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
-import { readConnection } from '../listener/read-connection.ts';
+import { listenerProblem } from '../ask/ask-refusal.ts';
 import type { Listener, RecordingsScope, RecordingsSettings } from '../types.ts';
 
 const readInput = z.strictObject({});
 
 const readOutput = z.object({
-  isConnected: z.boolean().describe('Whether nixie has a key to listen with.'),
+  connectionID: z.string().nullable(),
+  isConnected: z.boolean().describe('Whether the chosen account may listen now.'),
+  unavailable: listenerProblem.optional(),
+  provider: z
+    .string()
+    .nullable()
+    .describe('The provider of the saved listener, including a disconnected choice.'),
   listener: z.string(),
   origin: z.string().describe('Where a recording goes when a question is asked about it.'),
   model: z.string(),
@@ -32,13 +38,20 @@ export function buildRead(
     }),
     describe: () => ({ sentence: 'Read how nixie listens to recordings', fields: [] }),
     apply: async (tx) => {
-      const connection = await readConnection(tx);
       const kept = await settings.read(tx);
+      const connection = await listener.resolve(tx.wired, kept.values);
+
+      const chosen =
+        kept.values.connectionID === null
+          ? null
+          : await listener.describe(tx.wired, kept.values.connectionID);
 
       return done({
-        isConnected: connection !== null,
-        listener: listener.name,
-        origin: listener.origin,
+        isConnected: connection !== null && 'ask' in connection,
+        ...(connection !== null && 'message' in connection ? { unavailable: connection } : {}),
+        provider: chosen === null ? listener.providerID : chosen.providerID,
+        listener: chosen?.label ?? listener.name,
+        origin: chosen?.origin ?? listener.origin,
         ...kept.values,
       });
     },

@@ -1,0 +1,20 @@
+{
+  "name": "@heynixie/inference-gemini",
+  "version": "0.0.0",
+  "private": true,
+  "description": "draws pictures and answers questions about recordings through the Gemini API",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/secrets": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
+  }
+}

@@ -41,6 +41,7 @@ export interface GardenStart {
 }
 
 export interface GardenOptions extends Partial<GardenStart> {
+  readonly delegated?: boolean;
   readonly log?: Log;
   readonly contextWindow?: number;
 
@@ -166,4 +167,5 @@ export interface GardenModel {
 
   // Whether the rules let a request go to the greenhouse. They allow every other provider.
   isAllowed: boolean;
+  blockedActor?: string;
 }

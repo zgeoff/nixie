@@ -32,6 +32,7 @@ export function CallTranscriptPage(): ReactNode {
   const asked = read.data?.asked;
   const owners = useItemOwners();
   const agentName = owners.options.find((agent) => agent.agentID === asked?.agentID)?.label;
+  const reason = asked?.summaryReason ?? '';
 
   return (
     <main className={cx(pageStyles.page, css({ height: 'full', minHeight: '16rem' }))}>
@@ -77,6 +78,7 @@ export function CallTranscriptPage(): ReactNode {
           />
         </div>
       ) : null}
+      {reason === '' ? null : <p className={pageStyles.muted}>{reason}</p>}
       {asked === null ? <p>nixie has no record of that call.</p> : null}
       {asked === undefined || asked === null ? null : (
         <Transcript

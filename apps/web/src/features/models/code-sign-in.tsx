@@ -1,69 +1,17 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
-import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { PressWait } from '../../system/act/press-wait.tsx';
-import { runOperation } from '../../system/act/run-operation.ts';
-import { usePress } from '../../system/act/use-press.ts';
+import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import type { ShownProvider } from './types.ts';
+import type { ShownConnection, ShownProvider } from './types.ts';
 
-export interface CodeSignInProps {
+interface CodeSignInProps {
   readonly provider: ShownProvider;
-}
-
-// Signs in with a code that the user types on the provider's own page. The live stream reads the
-// page again when the code comes and when the sign-in ends.
-export function CodeSignIn(props: CodeSignInProps): ReactNode {
-  const provider = props.provider;
-  const signIn = provider.signIn;
-  const press = usePress('models.connect', provider);
-  const queryClient = useQueryClient();
-
-  const connect = useMutation({
-    mutationFn: () => runOperation(press, { provider: provider.id }),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: buildOperationKey('models.read') }),
-  });
-
-  const isWaiting = signIn?.state === 'waiting';
-
-  return (
-    <>
-      {isWaiting ? (
-        <WaitingCode provider={provider} reason={signIn.reason} />
-      ) : (
-        <Pressable
-          kind={provider.state === 'connected' ? 'plain' : 'pink'}
-          size="small"
-          aria-description={provider.name}
-          label={connect.isPending ? 'Connecting…' : pickLabel(provider)}
-          disabled={connect.isPending}
-          onClick={() => {
-            connect.mutate();
-          }}
-        />
-      )}
-      {signIn?.state === 'failed' ? (
-        <p role="alert">The sign-in did not finish. {signIn.reason}</p>
-      ) : null}
-      <PressWait press={press} />
-      {connect.isError ? (
-        <p role="alert">{describePressError('The sign-in did not start.', connect.error)}</p>
-      ) : null}
-    </>
-  );
-}
-
-interface WaitingCodeProps {
-  readonly provider: ShownProvider;
-
-  // What keeps nixie from the provider now, such as a rule.
-  readonly reason: string | null;
+  readonly account: ShownConnection;
 }
 
 const shownCode = css({
@@ -80,16 +28,19 @@ const shownCode = css({
   color: 'text.onBright',
 });
 
-function WaitingCode(props: WaitingCodeProps): ReactNode {
+export function CodeSignIn(props: CodeSignInProps): ReactNode {
   const nixie = useNixieClient();
 
   // Dropped from memory once the code no longer shows.
   const read = useQuery({
-    ...buildOperationQuery(nixie, 'models.read-sign-in', { provider: props.provider.id }),
+    ...buildOperationQuery(nixie, 'models.read-sign-in', {
+      connectionID: props.account.connectionID,
+    }),
     gcTime: 0,
   });
 
   const waiting = read.data ?? null;
+  const reason = props.account.signIn?.reason ?? '';
 
   return (
     <div aria-label={`Sign in to ${props.provider.name}`} className={pageStyles.stack} role="group">
@@ -117,7 +68,7 @@ function WaitingCode(props: WaitingCodeProps): ReactNode {
           </p>
         </>
       )}
-      {props.reason === null ? null : <p role="alert">{props.reason}</p>}
+      {reason === '' ? null : <p role="alert">{reason}</p>}
       {read.isError ? (
         <div className={pageStyles.actions}>
           <p role="alert">The code did not load. {describeRequestError(read.error)}</p>
@@ -134,8 +85,4 @@ function WaitingCode(props: WaitingCodeProps): ReactNode {
       ) : null}
     </div>
   );
-}
-
-function pickLabel(provider: ShownProvider): string {
-  return provider.state === 'connected' ? 'Sign in again' : 'Connect';
 }

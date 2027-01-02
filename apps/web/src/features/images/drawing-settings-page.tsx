@@ -3,14 +3,12 @@ import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { BackLink } from '../../system/design/back-link/back-link.tsx';
-import { Ground } from '../../system/design/ground/ground.tsx';
-import { ListHeading } from '../../system/design/list-heading/list-heading.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { AccountControls } from '../../system/modules/account-controls.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { ModelPicker } from './model-picker.tsx';
 import { ProfileForm } from './profile-form.tsx';
-import { ProviderForm } from './provider-form.tsx';
 import type { ImagesSettings } from './types.ts';
 
 export function DrawingSettingsPage(): ReactNode {
@@ -57,7 +55,7 @@ interface SettingsDetailsProps {
 
 function SettingsDetails(props: SettingsDetailsProps): ReactNode {
   const settings = props.settings;
-  const connected = settings.providers.filter((provider) => provider.isConnected).length;
+  const hasProvider = settings.providers.some((provider) => provider.isConnected);
   const profiles = Object.entries(settings.profiles);
 
   const missing = profiles.filter(
@@ -69,24 +67,16 @@ function SettingsDetails(props: SettingsDetailsProps): ReactNode {
 
   return (
     <>
-      <section className={css({ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: '2' })}>
-        <ListHeading title="Providers" detail={`${String(connected)} connected`} />
-        {settings.providers.length === 0 ? (
-          <p>You need a drawing provider in this installation of nixie.</p>
-        ) : null}
-        {settings.providers.length > 0 && connected === 0 ? (
-          <p>
-            The assistant can draw once you connect a provider with its API key. Each picture costs
-            money there.
-          </p>
-        ) : null}
-        <div>
-          <Ground />
-          {settings.providers.map((provider) => (
-            <ProviderForm key={provider.id} provider={provider} />
-          ))}
-        </div>
-      </section>
+      <AccountControls purposes={['pictures']} />
+      {settings.providers.length === 0 ? (
+        <p>You need a drawing provider in this installation of nixie.</p>
+      ) : null}
+      {settings.providers.length > 0 && !hasProvider ? (
+        <p>
+          Choose an account and allow pictures before drawing. Your provider may charge for each
+          picture.
+        </p>
+      ) : null}
       {profiles.length > 0 || settings.providers.length > 0 ? (
         <section className={css({ paddingTop: '2' })}>
           <ModelPicker settings={settings} blocked={missing.length > 0} />

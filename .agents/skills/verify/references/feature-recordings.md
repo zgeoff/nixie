@@ -4,14 +4,14 @@ Use `local` for the listening service stand-in. A preview has no stand-in even w
 replies.
 
 The user sends a recording in the conversation, and the assistant asks a listening service about it.
-The user saves one key to turn this on, on the page `/recordings`. Voice typing is behind "+" in the
-composer, and needs no key.
+The user chooses an account on `/recordings` and separately allows it to listen. Voice typing is
+behind "+" in the composer and needs no account.
 
 ## Sub-features
 
-- the key: attach a recording before connecting the listening service. Once you save a key, the
-  assistant can ask about the recording. You can replace the key or disconnect.
-- model and prices: enter prices above $0 and up to $100. nixie caps each
+- Attach a recording even before connecting a listening service. "Stop recordings" ends that
+  account's access to audio without disabling pictures.
+- Enter prices from $0 to $100. nixie caps each
   [price](../../../../modules/recordings/src/settings/build-recordings-settings.ts) to catch
   misplaced decimals. The total for a question can exceed $100. See the cost under "Listening to
   recordings" on the [spending page](feature-spending.md). nixie gives back the cost of a question
@@ -30,17 +30,18 @@ composer, and needs no key.
 
 ## How to drive it
 
-Save a key for the listening service. If the browser asks for a passkey, press "Add a passkey".
+On `local`, [connect a Google Gemini account](feature-models.md#connect-an-account) with only
+pictures allowed. Open "Recordings" and choose its "Account" under "Model and prices" by ref.
 
 ```wringer
 bun verify browser goto /recordings
-bun verify browser type --label Key --value pear-pear-pear-pear
-bun verify browser click --role button --name 'Save the key'
+bun verify browser snapshot --until-text 'Model and prices'
 ```
 
-Check for "nixie has the key." Under "Model and prices", change "Dollars per second" or "Dollars per
-question". Press "Save changes". Wait for "Model and prices saved." Reload the page and check the
-saved price.
+Press "Save changes" after choosing the account. Read why nixie can't listen yet. Press "Allow
+recordings" on that account and reload. Change the price of a question to zero, press "Save changes"
+and wait for "Model and prices saved." Reload the page and check the saved price. Then choose
+another account and check that both prices clear.
 
 Send a file with `send-upload` because the browser commands can't pick a file. Use `bun -e` to write
 `buildMP3Bytes(12)` from
@@ -70,8 +71,9 @@ bun verify db query "select short_id from events_short_ids where subject_type = 
 
 ## Gotchas
 
-- To check a wrong key, save one that ends in `wrong` and ask about a recording. nixie saves the key
-  without testing it. The stand-in refuses the request before it records the question.
+- To check a wrong key, connect an account with a key ending in `wrong` and ask about a recording.
+  nixie saves the key without testing it. The stand-in refuses the request before it records the
+  question.
 - To clear what the stand-in heard, run `up --restart`, because `action reset-data` keeps it.
 - Name a recording with the ending of its format, such as `.wav` or `.m4a`, because `send-upload`
   picks the type from the file's name. An MP4 with video is a file the assistant can't listen to.
@@ -79,5 +81,5 @@ bun verify db query "select short_id from events_short_ids where subject_type = 
   [Gemini's 20 MB inline request limit](https://ai.google.dev/gemini-api/docs/audio#inline-audio).
   The fixture holds MP3 frame headers and zeros. Check the question with `listener received` and see
   the upload and cleanup in the
-  [adapter test](../../../../adapters/listener-gemini/src/create-gemini-listener.test.ts).
+  [adapter test](../../../../adapters/inference-gemini/src/create-gemini-listener.test.ts).
 - After a reload, open "+". If "Turn on voice typing" appears, press it again.

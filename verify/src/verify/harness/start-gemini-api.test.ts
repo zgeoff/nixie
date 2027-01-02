@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { startStandInGemini } from '@heynixie/listener-gemini/test-utils';
+import { startStandInGemini } from '@heynixie/inference-gemini/test-utils';
 import { startGeminiAPI } from './start-gemini-api.ts';
 import { startImageAPI } from './start-image-api.ts';
 
@@ -16,6 +16,7 @@ function setupTest() {
 
   return {
     listener,
+    list: () => fetch(new URL('/v1beta/models?pageSize=1000', api.url)),
     ask: (path: string, body: unknown) =>
       fetch(new URL(path, api.url), {
         method: 'POST',
@@ -24,6 +25,16 @@ function setupTest() {
       }),
   };
 }
+
+test('it reads image models without sending a catalogue request to the listener', async () => {
+  const ctx = setupTest();
+
+  const response = await ctx.list();
+  const list: unknown = await response.json();
+
+  expect(list).toStrictEqual({ models: [{ name: 'models/gemini-nano-banana-3' }] });
+  expect(ctx.listener.requests).toStrictEqual([]);
+});
 
 test('it draws a picture for a request with no sound, and answers a question about a sound', async () => {
   const ctx = setupTest();

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
+import { startStandInGemini } from '@heynixie/inference-gemini/test-utils';
 import { startStandInGrok } from '@heynixie/speech-xai/test-utils';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -9,8 +10,32 @@ import { startWebJourney } from './start-web-journey.ts';
 import type { WebJourneyPlan } from './start-web-journey.ts';
 import type { JourneyTurn } from './write-journey-model.ts';
 
-function setupTest(plan: WebJourneyPlan) {
-  return startWebJourney(plan);
+async function setupTest(plan: WebJourneyPlan) {
+  const journey = await startWebJourney(plan);
+
+  return {
+    ...journey,
+
+    // Connects a speech account on its settings page, allows it and picks its model.
+    connectSpeech: async (key: string): Promise<void> => {
+      await journey.openPage('Call settings');
+      await journey.openSummary('Connect an account');
+
+      const speaker = 'li[aria-label="xAI"] button';
+
+      await journey.waitForSelector(speaker);
+      await journey.view.scrollTo(speaker);
+      await journey.view.click(speaker);
+      await journey.writeLabelled('Account name', 'Sunroom');
+      await journey.writeField('main form input[type=password]', key);
+      await journey.view.scrollTo('input[aria-label="Allow live speech"]');
+      await journey.view.click('input[aria-label="Allow live speech"]');
+      await journey.updateLabelled('Live speech model', 'grok-voice-3.0');
+      await journey.clickButton('Save the key');
+      await journey.waitForText('Setup complete.');
+      await journey.waitForSelector('main [role=switch][aria-label="Do not disturb"]');
+    },
+  };
 }
 
 test('it centres a line in the message box and keeps the thread pickers within the window', async () => {
@@ -2267,6 +2292,88 @@ test('it switches connection methods on a narrow phone', async () => {
   expect(fits).toBe(true);
 });
 
+test('it shares a model account between pictures and recordings and stops just one after reload', async () => {
+  const gemini = startStandInGemini();
+
+  registerTestCleanup(gemini.stop);
+
+  gemini.replyTo('GET /v1beta/models', () =>
+    Response.json({ models: [{ name: 'models/gemini-3.1-flash-image' }] }),
+  );
+
+  const ctx = await setupTest({
+    conversation: [],
+    standIns: { 'https://generativelanguage.googleapis.com': new URL(gemini.url).origin },
+  });
+
+  await ctx.openPage('Recordings');
+  await ctx.openSummary('Connect an account');
+  await ctx.clickButton('Connect');
+  await ctx.writeLabelled('Account name', 'Fern studio');
+  await ctx.writeField('main form input[type=password]', 'garden-morning');
+  await ctx.view.scrollTo('input[aria-label="Allow pictures"]');
+  await ctx.view.click('input[aria-label="Allow pictures"]');
+  await ctx.updateLabelled('Recordings model', 'gemini-3.8-flash');
+  await ctx.clickButton('Save the key');
+  await ctx.waitForText('Setup complete.');
+
+  const other = await ctx.openDevice();
+  const before = await other.act('recordings.read', {});
+
+  invariant(before.kind === 'done');
+
+  await ctx.clickButton('Allow recordings');
+  await ctx.waitForText('Stop recordings');
+
+  const during = await other.act('recordings.read', {});
+
+  invariant(during.kind === 'done');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 844,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.reload();
+
+  const reloaded = await ctx.waitForText('Stop recordings');
+
+  expect(reloaded).toContain('Fern studio');
+
+  const layout: unknown = await ctx.view.evaluate(`(() => {
+    const main = document.querySelector('main');
+    const button = Array.from(main.querySelectorAll('button')).find(item => item.textContent.trim() === 'Stop recordings');
+    const box = button.getBoundingClientRect();
+
+    return {
+      fits: main.scrollWidth <= main.clientWidth && document.documentElement.scrollWidth <= innerWidth,
+      reachable: box.left >= 0 && box.right <= innerWidth,
+    };
+  })()`);
+
+  expect(layout).toStrictEqual({ fits: true, reachable: true });
+
+  await ctx.clickButton('Stop recordings');
+  await ctx.waitForText('Allow recordings for this account');
+
+  const after = await other.act('recordings.read', {});
+  const accounts = await other.act('models.read', {});
+
+  invariant(after.kind === 'done' && accounts.kind === 'done');
+
+  expect([
+    before.value.isConnected,
+    during.value.isConnected,
+    after.value.isConnected,
+  ]).toStrictEqual([false, true, false]);
+
+  expect(accounts.value.connections).toMatchObject([
+    { label: 'Fern studio', connectionID: after.value.connectionID, permissions: ['pictures'] },
+  ]);
+});
+
 test('it takes your call once you save the key, writes the note that you ask for, and keeps the words', async () => {
   const speech = startStandInGrok({ key: 'plum-plum-plum-plum' });
 
@@ -2282,66 +2389,8 @@ test('it takes your call once you save the key, writes the note that you ask for
     standIns: { 'https://api.grok.com': speech.url },
   });
 
-  await ctx.openPage('Call settings');
-  await ctx.waitForSelector('main form input[type=password]');
-  await ctx.writeField('main form input[type=password]', 'plum-plum-plum-plum');
-  await ctx.clickButton('Save the key');
-  await ctx.waitForText('Dollars a minute');
-
-  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
-    width: 320,
-    height: 740,
-    mobile: true,
-    deviceScaleFactor: 1,
-  });
-
-  await ctx.writeLabelled('Dollars a minute', '0');
-  await ctx.waitForText('Enter a price above zero');
-  await ctx.writeLabelled('Dollars a minute', '0.08');
-  await ctx.clickButton('Session controls');
-
-  const quiet = 'dialog[open] [role=switch][aria-label="Do not disturb"]';
-
-  await ctx.waitForSelector(quiet);
-  await ctx.view.click(quiet);
-  await ctx.waitForSelector('main [data-quiet="true"]');
-  await ctx.view.press('Escape');
-
-  const price = await ctx.view.evaluate(
-    "document.querySelector('input[placeholder=Unknown]').value",
-  );
-
-  expect(price).toBe('0.08');
-
-  await ctx.view.click('main [role=switch][aria-label="Do not disturb"]');
-  await ctx.waitForSelector('main [data-quiet="false"]');
-  await ctx.clickButton('Save');
-  await ctx.waitForSelector('main form[aria-label="Call settings"] button[type=submit]:disabled');
-  await ctx.view.reload();
-  await ctx.waitForSelector('main input[placeholder=Unknown]');
-
-  const savedPrice = await ctx.view.evaluate(
-    "document.querySelector('main input[placeholder=Unknown]').value",
-  );
-
-  expect(savedPrice).toBe('0.08');
-
-  await ctx.clickButton('Disconnect');
-  await ctx.waitForButton('Disconnect it');
-  await ctx.view.press('Escape');
-  await ctx.waitForButton('Disconnect');
-  await ctx.waitForPaint();
-
-  const settingsFit = await ctx.view
-    .evaluate(`[...document.querySelectorAll('main,main form,main button,main select,main label')].filter(node=>node.checkVisibility()).every(node=>{
-    const box=node.getBoundingClientRect();
-    return box.left >= 0 && box.right<=innerWidth && node.scrollWidth<=node.clientWidth+1;
-  })`);
-
-  expect(settingsFit).toBe(true);
-
+  await ctx.connectSpeech('plum-plum-plum-plum');
   await ctx.addMicrophone();
-  await ctx.view.cdp('Emulation.clearDeviceMetricsOverride', {});
   await ctx.openPage('Threads');
   await ctx.openPageLink('Conversation');
   await ctx.clickButton('Call');
@@ -2491,4 +2540,70 @@ test.each([
   );
 
   expect(shown).toStrictEqual([true, '/']);
+});
+
+test('it keeps a typed price through do not disturb and a reload, and fits the call settings on a phone', async () => {
+  const speech = startStandInGrok({ key: 'plum-plum-plum-plum' });
+
+  registerTestCleanup(() => speech.stop());
+
+  const ctx = await setupTest({
+    conversation: [],
+    standIns: { 'https://api.grok.com': speech.url },
+  });
+
+  await ctx.connectSpeech('plum-plum-plum-plum');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 740,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.writeLabelled('Dollars a minute', '-1');
+  await ctx.waitForText('Enter a price of 0 or more');
+  await ctx.writeLabelled('Dollars a minute', '0.08');
+  await ctx.clickButton('Session controls');
+
+  const quiet = 'dialog[open] [role=switch][aria-label="Do not disturb"]';
+
+  await ctx.waitForSelector(quiet);
+  await ctx.view.click(quiet);
+  await ctx.waitForSelector('main [data-quiet="true"]');
+  await ctx.view.press('Escape');
+
+  const price = await ctx.view.evaluate(
+    "document.querySelector('input[placeholder=Unknown]').value",
+  );
+
+  expect(price).toBe('0.08');
+
+  await ctx.view.scrollTo('main [role=switch][aria-label="Do not disturb"]');
+  await ctx.view.click('main [role=switch][aria-label="Do not disturb"]');
+  await ctx.waitForSelector('main [data-quiet="false"]');
+  await ctx.clickButton('Save');
+  await ctx.waitForSelector('main form[aria-label="Call settings"] button[type=submit]:disabled');
+  await ctx.view.reload();
+  await ctx.waitForSelector('main input[placeholder=Unknown]');
+
+  const savedPrice = await ctx.view.evaluate(
+    "document.querySelector('main input[placeholder=Unknown]').value",
+  );
+
+  expect(savedPrice).toBe('0.08');
+
+  await ctx.clickButton('Disconnect');
+  await ctx.waitForButton('Disconnect it');
+  await ctx.view.press('Escape');
+  await ctx.waitForButton('Disconnect');
+  await ctx.waitForPaint();
+
+  const settingsFit = await ctx.view
+    .evaluate(`[...document.querySelectorAll('main,main form,main button,main select,main label')].filter(node=>node.checkVisibility()).every(node=>{
+    const box=node.getBoundingClientRect();
+    return box.left >= 0 && box.right<=innerWidth && node.scrollWidth<=node.clientWidth+1;
+  })`);
+
+  expect(settingsFit).toBe(true);
 });

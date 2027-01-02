@@ -3,6 +3,8 @@ import type { Policy, SubjectRef } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { AGENT_SUBJECT_TYPE } from './constants.ts';
 import { pickAccountLimits } from './grant/pick-account-limits.ts';
+import { upgradeOperations } from './grant/upgrade-operations.ts';
+import type { ConvertOperations } from './grant/upgrade-operations.ts';
 import { buildChooseDefault } from './operations/build-choose-default.ts';
 import { buildClone } from './operations/build-clone.ts';
 import { buildCreate } from './operations/build-create.ts';
@@ -86,6 +88,9 @@ export function agents(options: AgentsOptions) {
 
   return {
     feature,
+    upgradeOperations: kit.port((tx, convert: ConvertOperations) =>
+      upgradeOperations(tx, parts, convert),
+    ),
 
     // The actors of the registered agents, for the host's actor listing and capabilities.
     directory,

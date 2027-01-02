@@ -1,10 +1,21 @@
 import { encodeTestPicture } from '@heynixie/files/test-utils';
+import type { FeatureNetwork, SealedSecret } from '@heynixie/kernel';
+import type { Sites } from '@heynixie/secrets';
 import type { DrawReply, DrawRequest, ImageProvider } from '../types.ts';
 
 type Reply = (request: DrawRequest, signal: AbortSignal) => DrawReply | Promise<DrawReply>;
 
+interface DrawContext {
+  readonly network: FeatureNetwork;
+  readonly secret: SealedSecret;
+  readonly signal: AbortSignal;
+}
+
 export interface ScriptedProvider {
-  readonly provider: ImageProvider;
+  readonly provider: ImageProvider & {
+    keySites: Sites;
+    draw: (request: DrawRequest, context: DrawContext) => Promise<DrawReply>;
+  };
 
   // What each request asked for, in order.
   readonly requests: DrawRequest[];

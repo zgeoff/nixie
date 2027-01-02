@@ -6,7 +6,6 @@ import { createRemovalWait } from './create-removal-wait.ts';
 import type { ServiceParts } from './service-parts.ts';
 import { SITES_KINDS } from './sites-projection.ts';
 import type { RemovalOutcome } from './sites-projection.ts';
-import { toHolderPrefix } from './to-holder-prefix.ts';
 import { waitForTellTimeout } from './wait-for-tell-timeout.ts';
 
 const REMOVE_EVERY_MS = 60_000;
@@ -110,7 +109,7 @@ export function createRemovals(parts: RemovalParts): Removals {
           break;
         }
 
-        const own = holders.get(toHolderPrefix(ref));
+        const own = holders.get(parts.holderOf(ref));
 
         const late = new AbortController();
 

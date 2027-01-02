@@ -11,6 +11,19 @@ test('it says in the words of the wait why no model can answer', () => {
   );
 });
 
+test('it does not promise to resume a turn that lost its permission', () => {
+  const text = formatRetryWait({
+    waitsFor: {
+      kind: 'model',
+      provider: 'orchard',
+      requiresNewTurn: true,
+      text: 'Interrupt this turn and start again.',
+    },
+  });
+
+  expect(text).not.toContain('goes on by itself');
+});
+
 test('it says why the turn waits when a rule refuses the place that the model is at', () => {
   const text = formatRetryWait({
     waitsFor: {

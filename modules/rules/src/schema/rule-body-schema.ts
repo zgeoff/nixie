@@ -18,7 +18,10 @@ const shownCallerFields = {
 };
 
 // The body of a saved rule.
-export const ruleBodySchema = buildBodySchema(storedCallerFields);
+export const ruleBodySchema = buildBodySchema(storedCallerFields).safeExtend({
+  needsReview: z.literal(true).optional(),
+  implicitEffects: z.array(z.string()).optional(),
+});
 
 // The same rule as it is written and read.
 export const ruleInputSchema = buildBodySchema(shownCallerFields);

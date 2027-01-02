@@ -1,6 +1,8 @@
 import type { AnyRoute } from '@tanstack/react-router';
 import { createRoute } from '@tanstack/react-router';
 import type { WebModule } from '../../system/modules/types.ts';
+import { AccountControls } from './account-controls.tsx';
+import { AccountPicker } from './account-picker.tsx';
 import { ModelsPage } from './models-page.tsx';
 import { readModelInspection } from './read-model-inspection.ts';
 import { RequestCopy } from './request-copy.tsx';
@@ -30,6 +32,12 @@ export const modelsModule: WebModule<'models'> = {
     // a plan's sign-in ends in the vault
     { eventKindPrefix: 'secrets.', operations: ['models.read'] },
   ],
+  AccountControls,
+  AccountPicker,
+  accountRead: {
+    operation: 'models.read',
+    events: ['models.account-', 'models.use-', 'models.catalogue', 'secrets.'],
+  },
   ModelRequest: RequestCopy,
   ThreadModelPicker,
   readModelInspection,

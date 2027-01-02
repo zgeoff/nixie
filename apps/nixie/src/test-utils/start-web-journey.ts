@@ -141,6 +141,7 @@ export async function startWebJourney(plan: WebJourneyPlan) {
         | 'Agents'
         | 'Memory'
         | 'Call settings'
+        | 'Recordings'
         | 'Notebook',
     ): Promise<void> => {
       const area = {
@@ -148,6 +149,7 @@ export async function startWebJourney(plan: WebJourneyPlan) {
         Triggers: 'Yap',
         Rules: 'Tinker',
         'Call settings': 'Tinker',
+        Recordings: 'Tinker',
         Approvals: 'Gossip',
         Activity: 'Gossip',
         Agents: 'Friends',

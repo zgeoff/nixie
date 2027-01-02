@@ -2,6 +2,7 @@ import type { AnyRoute } from '@tanstack/react-router';
 import { createRoute, useNavigate, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import type { WebModule } from '../../system/modules/types.ts';
+import { buildUnpricedProfiles } from './build-unpriced-profiles.ts';
 import { IMAGE_SUBJECT_TYPE } from './constants.ts';
 import { DrawingSettingsPage } from './drawing-settings-page.tsx';
 import { ImagesPage } from './images-page.tsx';
@@ -13,6 +14,31 @@ import type { ImagesSearch } from './types.ts';
 // file it came from is forgotten.
 export const imagesModule: WebModule<'images'> = {
   name: 'images',
+  accountUse: {
+    event: 'images.settings-changed',
+    purpose: 'pictures',
+    read: 'images.read-settings',
+    change: 'images.change-settings',
+    needsName: true,
+    choose: async (choice, read) => {
+      const current = await read('images.read-settings', {});
+
+      if (Object.hasOwn(current.profiles, choice.name)) {
+        throw new Error('Choose a different profile name in Drawing settings.');
+      }
+
+      const profile = {
+        provider: choice.provider,
+        model: choice.model,
+        connectionID: choice.connectionID,
+      };
+
+      return {
+        operation: 'images.change-settings',
+        input: { profiles: { ...buildUnpricedProfiles(current.profiles), [choice.name]: profile } },
+      };
+    },
+  },
   nav: [{ label: 'Images', to: '/images' }],
   settings: { label: 'Drawing settings', to: '/drawing-settings' },
   needs: ['images.list', 'images.read'],

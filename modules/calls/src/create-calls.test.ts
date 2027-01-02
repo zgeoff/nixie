@@ -978,6 +978,8 @@ test('it ends a retired agent’s ring and lets another agent take a new call', 
         endedBy: 'nixie',
         isHere: false,
         wasLive: false,
+        connectionID: 'studio',
+        summaryReason: null,
       },
     }),
     openedAnother: true,
@@ -1157,7 +1159,7 @@ test('it ends a live call as the key is erased, and offers no ring without one',
 
   await ctx.startLive();
 
-  const erased = await ctx.act('calls.disconnect', {});
+  const erased = await ctx.disconnect('owner');
 
   expect({
     erased,
@@ -1175,7 +1177,7 @@ test('it records the assistant as ending the call when it disconnects speech', a
 
   await ctx.startLive();
 
-  const erased = await ctx.actAsThread(GARDEN_CHAT, 'calls.disconnect', {});
+  const erased = await ctx.disconnect('assistant');
   const endedBy = await ctx.readEndedBy();
 
   expect({ erased, endedBy }).toStrictEqual({ erased: true, endedBy: 'nixie' });

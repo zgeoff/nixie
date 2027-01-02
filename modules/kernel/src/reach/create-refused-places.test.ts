@@ -73,3 +73,21 @@ test('it keeps what an ended opening was refused until the work names its places
     ],
   });
 });
+
+test('it ignores a late request from stopped work without losing a current refusal', () => {
+  const ctx = setupTest();
+  const place = { origin: 'https://mail.example', within: null };
+  const by = { feature: 'mail', work: 'mail.step' } as const;
+  const subjects = [{ type: 'mail.box', id: 'garden' }];
+  const current = ctx.open(by, [place], { subjects, stopped: new AbortController().signal });
+
+  current.add(place, 'still denied');
+  current.end();
+
+  const late = ctx.open(by, [place], { subjects, stopped: AbortSignal.abort() });
+
+  late.add(place, 'stopped');
+  late.end();
+
+  expect(ctx.list()).toMatchObject([{ reason: 'still denied' }]);
+});

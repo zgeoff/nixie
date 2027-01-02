@@ -92,8 +92,18 @@ async function setupTest() {
 
   const desk = nixie.youOn(signedIn.sessionID);
 
-  await desk.act('calls.connect', { key: 'plum-plum-plum-plum' });
-  await desk.act('calls.change', { dollarsPerMinute: 0.08 });
+  const connected = await desk.act('models.connect', {
+    provider: 'xai',
+    label: 'Studio',
+    key: 'plum-plum-plum-plum',
+  });
+
+  invariant(connected.kind === 'done', 'the speech account was created');
+
+  const connectionID = connected.value.connectionID;
+
+  await desk.act('calls.allow', { connectionID });
+  await desk.act('calls.change', { connectionID, dollarsPerMinute: 0.08 });
 
   const readSession = (index: number) => {
     const session = speech.sessions[index];
@@ -106,6 +116,7 @@ async function setupTest() {
   return {
     nixie,
     desk,
+    connectionID,
     speech,
 
     // A second thread with an agent of its own, which a call can be made from.
@@ -187,6 +198,203 @@ async function setupTest() {
     },
   };
 }
+
+test('it closes a pending price change when the selected account rotates, even without an account in the edit', async () => {
+  const ctx = await setupTest();
+
+  const listening = await ctx.desk.act('models.connect', {
+    provider: 'gemini',
+    label: 'Canopy',
+    key: 'pine-cedar-spruce',
+  });
+
+  invariant(listening.kind === 'done');
+
+  const connectionID = listening.value.connectionID;
+
+  await ctx.desk.act('models.allow', { connectionID, purpose: 'recordings' });
+  await ctx.desk.act('recordings.change', { connectionID });
+
+  const rule = await ctx.desk.act('rules.change', {
+    kind: 'write',
+    body: { name: 'Review rates', ruling: 'ask', effects: ['calls.change', 'recordings.change'] },
+  });
+
+  invariant(rule.kind === 'done');
+
+  const assistant = ctx.nixie.host.capability(
+    getTestAgent(ctx.nixie),
+    ['calls.change', 'recordings.change'],
+    {
+      cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+    },
+  );
+
+  const speech = await assistant.act('calls.change', { dollarsPerMinute: 0.15 });
+  const audio = await assistant.act('recordings.change', { dollarsPerQuestion: 0.17 });
+
+  expect([speech.kind, audio.kind]).toStrictEqual(['asked', 'asked']);
+
+  const rotate = (id: string) =>
+    ctx.desk.act('models.replace', {
+      connectionID: id,
+      expectedRevision: 1,
+      sameAccount: true,
+      key: 'garden-orchard-leaves',
+    });
+
+  await rotate(connectionID);
+
+  const one = await ctx.desk.act('kernel.questions', { state: 'open' });
+
+  await rotate(ctx.connectionID);
+
+  const none = await ctx.desk.act('kernel.questions', { state: 'open' });
+
+  invariant(one.kind === 'done' && none.kind === 'done');
+
+  expect([one.value.map((card) => card.operation), none.value]).toStrictEqual([
+    ['calls.change'],
+    [],
+  ]);
+});
+
+test('it names the missing speech permission on both the call settings and a refused call', async () => {
+  const ctx = await setupTest();
+
+  await ctx.desk.act('models.revoke', { connectionID: ctx.connectionID, purpose: 'live-speech' });
+
+  const read = await ctx.desk.act('calls.read', {});
+
+  const started = await ctx.desk.act('calls.start', {
+    tabID: 'tab-speech',
+    threadID: CONVERSATION_THREAD_ID,
+  });
+
+  expect(read).toMatchObject({
+    value: { isConnected: false, unavailable: { kind: 'disallowed' } },
+  });
+
+  expect(started).toMatchObject({
+    kind: 'refused',
+    refusal: { unavailable: { kind: 'disallowed' } },
+    sentence: expect.stringContaining('Allow live speech'),
+  });
+
+  expect(ctx.speech.sessions).toHaveLength(0);
+});
+
+test('it reconnects a live call with its original account and stops only for that permission', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startCall();
+
+  const second = await ctx.desk.act('models.connect', {
+    provider: 'xai',
+    label: 'Field',
+    key: 'different-test-key',
+  });
+
+  invariant(second.kind === 'done', 'a second speech account was created');
+
+  const connectionID = second.value.connectionID;
+
+  const denied = await ctx.desk.act('models.allow', { connectionID, purpose: 'live-speech' });
+  const allowed = await ctx.desk.act('calls.allow', { connectionID });
+  const changed = await ctx.desk.act('calls.change', { connectionID });
+
+  expect([denied.kind, allowed.kind, changed]).toMatchObject([
+    'refused',
+    'done',
+    { kind: 'done', value: { connectionID, dollarsPerMinute: null } },
+  ]);
+
+  ctx.speech.setDown(true);
+  ctx.speech.setDown(false);
+
+  await waitFor(() => {
+    expect(ctx.speech.sessions).toHaveLength(2);
+  });
+
+  await ctx.desk.act('models.revoke', { connectionID, purpose: 'live-speech' });
+
+  const running = await ctx.desk.act('calls.read', { callID: live.callID });
+
+  expect(running).toMatchObject({
+    kind: 'done',
+    value: { isConnected: false, asked: { state: 'live', connectionID: ctx.connectionID } },
+  });
+
+  await ctx.desk.act('models.revoke', { connectionID: ctx.connectionID, purpose: 'live-speech' });
+
+  const stopped = await ctx.desk.act('calls.read', { callID: live.callID });
+
+  expect(stopped).toMatchObject({ kind: 'done', value: { call: null, asked: { endedBy: 'you' } } });
+});
+
+test('it completes a report and explains why it sent no transcript without summary permission', async () => {
+  const ctx = await setupTest();
+
+  const connected = await ctx.desk.act('models.connect', {
+    provider: 'openai-key',
+    label: 'Writing',
+    key: 'daisy-fern-stone',
+  });
+
+  invariant(connected.kind === 'done', connected.kind);
+
+  const connectionID = connected.value.connectionID;
+
+  await ctx.desk.act('models.allow', { connectionID, purpose: 'conversation' });
+
+  const settings = await ctx.desk.act('models.read', {});
+
+  invariant(settings.kind === 'done', settings.kind);
+
+  const model = settings.value.providers.find((provider) => provider.id === 'openai-key')?.models[0]
+    ?.id;
+
+  invariant(model !== undefined, 'the account offers text');
+
+  const chosen = await ctx.desk.act('models.choose', {
+    conversation: { provider: 'openai-key', model, connectionID },
+  });
+
+  invariant(chosen.kind === 'done', chosen.kind);
+
+  ctx.speech.script({ say: 'The lamps are in the hall.' });
+
+  const live = await ctx.startCall();
+
+  ctx.speech.hear('Where are the lamps?');
+
+  await waitFor(async () => {
+    const lines = await ctx.readLines(live.threadID);
+
+    expect(lines).toHaveLength(2);
+  });
+
+  await ctx.desk.act('calls.hang-up', { callID: live.callID });
+
+  await waitFor(async () => {
+    const details = await ctx.desk.act('calls.read', { callID: live.callID });
+
+    expect(details).toMatchObject({
+      kind: 'done',
+      value: {
+        asked: { state: 'ended', summaryReason: expect.stringContaining('summary permission') },
+      },
+    });
+  });
+
+  const thread = await ctx.desk.act('conversation.read-thread', {
+    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+  });
+
+  invariant(thread.kind === 'done', thread.kind);
+
+  expect(JSON.stringify(thread.value.messages)).toContain('ended with no summary');
+  expect(ctx.summaries.requests).toHaveLength(0);
+});
 
 test('it tells the speech model how to talk on a call, and gives it the tools that a call starts with', async () => {
   const ctx = await setupTest();
@@ -1559,15 +1767,16 @@ test('it ends a retired agent’s live call and keeps its transcript when anothe
     prompt,
     hasPreviousPersona: prompt.includes('Give directions by compass points.'),
   }).toStrictEqual({
-    previous: {
+    previous: expect.objectContaining({
       threadID: live.threadID,
+      connectionID: ctx.connectionID,
       parentThreadID: CONVERSATION_THREAD_ID,
       agentID: listed.value.defaultAgentID,
       state: 'ended',
       endedBy: 'nixie',
       isHere: true,
       wasLive: true,
-    },
+    }),
     transcript: expect.arrayContaining([['user', 'Meet by the fountain.']]),
     running: fresh.callID,
     prompt: expect.stringContaining('You are Sorrel.'),

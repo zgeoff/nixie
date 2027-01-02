@@ -21,7 +21,7 @@ interface DoneAction {
 // The feature's own action that ended as done and that nobody has forgotten, or null for any other.
 export async function readDoneAction(
   ktx: KernelReadTx,
-  context: Pick<KernelContext, 'log' | 'operations'>,
+  context: Pick<KernelContext, 'log' | 'operations' | 'formerOperations'>,
   asked: AskedAction,
   origin?: ActionOrigin,
 ): Promise<DoneAction | null> {
@@ -31,7 +31,11 @@ export async function readDoneAction(
     .where('action_id', '=', asked.actionID)
     .executeTakeFirst();
 
-  if (row?.state !== 'done' || context.operations.get(row.operation)?.feature !== asked.feature) {
+  if (
+    row?.state !== 'done' ||
+    (context.operations.get(row.operation)?.feature ??
+      context.formerOperations?.get(row.operation)) !== asked.feature
+  ) {
     return null;
   }
 

@@ -43,7 +43,24 @@ export type KeptSignIn = Omit<DefaultSignIn, 'clientSecret'> & {
   readonly account?: SignInAccount;
 };
 
+export interface ScopedSites {
+  readonly bindings: Readonly<Record<string, Sites>>;
+  readonly readGrant: WiredReadPort<[ref: string, grantID: string, binding: string], Sites | null>;
+}
+
+export interface ScopedHandle extends Pick<SecretHandle, 'put' | 'list' | 'remove'> {
+  readonly prepareUpload: (
+    ref: string,
+    binding: string,
+    grantID: string,
+  ) => { readonly secret: SealedSecret; readonly sealRemoval: (url: string) => SealedSecret };
+  readonly sealFor: (ref: string, binding: string, grantID: string) => SealedSecret;
+  readonly cutGrant: (ref: string, grantID: string) => void;
+}
+
 export interface SecretOptions {
+  readonly scoped?: ScopedSites;
+
   // What this secret is to the feature, such as token. Each type of one feature is its own.
   readonly type: string;
 
@@ -227,7 +244,8 @@ export interface SealableHandle extends Omit<SecretHandle, 'put'> {
 // Starts a sign-in in the browser of whoever acts. It throws for one that nixie can't keep safe.
 type BeginFor = (tx: BeginTx, asked: BeginSignIn) => Promise<BegunSignIn>;
 
-export interface AttachedHandle extends SealableHandle {
+export interface AttachedHandle
+  extends SealableHandle, Pick<ScopedHandle, 'sealFor' | 'cutGrant' | 'prepareUpload'> {
   readonly begin: BeginFor;
 }
 

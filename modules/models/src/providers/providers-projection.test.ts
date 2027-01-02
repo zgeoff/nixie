@@ -49,7 +49,7 @@ async function setupTest(provider: string) {
     readProvider: () =>
       host.read(built.feature, (tx) =>
         tx.db
-          .selectFrom('models_providers')
+          .selectFrom('models_connections')
           .select(['action_id', 'fingerprint'])
           .where('provider', '=', provider)
           .executeTakeFirstOrThrow(),
@@ -92,17 +92,26 @@ test('it rebuilds a connected provider and sends its credential only to its allo
   const url = 'https://orchard-model.test/v1';
 
   const ctx = await setupTest(provider);
-  const connected = await ctx.act('models.connect', { provider, key: 'orchard-provider-key' });
+
+  const connected = await ctx.host
+    .capability()
+    .act('models.connect', { provider, label: 'Cherries', key: 'orchard-provider-key' });
+
+  invariant(connected.kind === 'done');
+
+  const connectionID = connected.value.connectionID;
+
+  await ctx.act('models.allow', { connectionID, purpose: 'conversation' });
 
   await ctx.act('models.choose', {
-    conversation: { provider, model: 'pear-1' },
+    conversation: { provider, connectionID, model: 'pear-1' },
   });
 
   invariant(connected.kind === 'done', 'the provider connected');
 
   const beforeRebuild = await ctx.readProvider();
 
-  await seedStaleProjections(ctx.host.store, { owner: 'models', name: 'providers' });
+  await seedStaleProjections(ctx.host.store, { owner: 'models', name: 'connections' });
 
   await ctx.restart();
 

@@ -5,6 +5,7 @@ import { PressWait } from '../../system/act/press-wait.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
+import { AccountPicker } from '../../system/modules/account-picker.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { buildSettingsChange, toSettingsDraft } from './build-settings-change.ts';
 import type { SettingsDraft } from './build-settings-change.ts';
@@ -25,18 +26,15 @@ export function SettingsForm(props: SettingsFormProps): ReactNode {
   const [draft, setDraft] = useState(() => toSettingsDraft(props.settings));
   const model = draft.model.trim();
 
-  const baseline =
-    model === props.settings.model ? props.settings : { ...props.settings, dollarsPerMinute: null };
-
-  const next = buildSettingsChange(baseline, {
+  const next = buildSettingsChange(props.settings, {
     ...draft,
     model,
     reconnectLine: draft.reconnectLine.trim(),
   });
 
   const priceError =
-    draft.dollarsPerMinute !== '' && Number(draft.dollarsPerMinute) <= 0
-      ? 'Enter a price above zero or leave it blank.'
+    draft.dollarsPerMinute !== '' && Number(draft.dollarsPerMinute) < 0
+      ? 'Enter a price of 0 or more, or leave it blank.'
       : undefined;
 
   const unavailable = !props.voices.includes(draft.voice);
@@ -49,6 +47,27 @@ export function SettingsForm(props: SettingsFormProps): ReactNode {
 
   const edit = (patch: Partial<SettingsDraft>): void => {
     setDraft({ ...draft, ...patch });
+  };
+
+  // A price belongs to one account and model, so another choice clears it and the saved one restores it.
+  const editChoice = (patch: Partial<Pick<SettingsDraft, 'connectionID' | 'model'>>): void => {
+    const chosen = { ...draft, ...patch };
+    const chosenModel = chosen.model.trim();
+
+    if (chosenModel === model && chosen.connectionID === draft.connectionID) {
+      setDraft(chosen);
+
+      return;
+    }
+
+    const saved = toSettingsDraft(props.settings);
+    const isSaved = chosenModel === saved.model && chosen.connectionID === saved.connectionID;
+
+    setDraft({
+      ...chosen,
+      dollarsPerMinute: isSaved ? saved.dollarsPerMinute : '',
+      isPriceEdited: false,
+    });
   };
 
   return (
@@ -64,6 +83,13 @@ export function SettingsForm(props: SettingsFormProps): ReactNode {
       }}
     >
       <h2 className={pageStyles.subheading}>Settings</h2>
+      <AccountPicker
+        purpose="live-speech"
+        connectionID={draft.connectionID}
+        onPick={(connectionID) => {
+          editChoice({ connectionID });
+        }}
+      />
       <div
         className={css({
           display: 'grid',
@@ -111,17 +137,7 @@ export function SettingsForm(props: SettingsFormProps): ReactNode {
           autoCapitalize="none"
           spellCheck={false}
           onChange={(event) => {
-            const value = event.target.value;
-
-            const savedPrice =
-              value.trim() === props.settings.model
-                ? toSettingsDraft(props.settings).dollarsPerMinute
-                : '';
-
-            edit({
-              model: value,
-              dollarsPerMinute: value.trim() === model ? draft.dollarsPerMinute : savedPrice,
-            });
+            editChoice({ model: event.target.value });
           }}
           value={draft.model}
         />
@@ -131,14 +147,14 @@ export function SettingsForm(props: SettingsFormProps): ReactNode {
           hint={
             draft.dollarsPerMinute === ''
               ? 'Without a price, you’ll see an unknown cost in Spending.'
-              : 'Enter a new price if you switch models.'
+              : 'Enter a new price if you switch accounts or models.'
           }
           max="1000"
           min="0"
           inputMode="decimal"
           {...(priceError ? { error: priceError } : {})}
           onChange={(event) => {
-            edit({ dollarsPerMinute: event.target.value });
+            edit({ dollarsPerMinute: event.target.value, isPriceEdited: true });
           }}
           step="any"
           type="number"

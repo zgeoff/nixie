@@ -28,7 +28,10 @@ export function buildProfilePorts<Profile>(needs: ProfileNeeds<Profile>) {
 
   const model = needs.modelChoice.buildAgentModel({
     ...needs.modelOptions,
-    askRoles: { [SUMMARY_ROLE]: 'conversation' },
+    askRoles: [
+      { feature: 'calls', role: SUMMARY_ROLE, choice: 'conversation', purpose: 'call-summary' },
+      { feature: 'workingline', role: 'small', choice: 'small', purpose: 'activity' },
+    ],
     alsoWakesOn: ['rules.rule', AGENT_SUBJECT_TYPE, 'conversation.membership'],
     readAgentModels: async (wired, inboxID) => {
       const member = await needs.readParticipation(wired, inboxID);

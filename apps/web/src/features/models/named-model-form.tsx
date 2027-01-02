@@ -60,6 +60,7 @@ export function NamedModelForm(props: NamedModelFormProps): ReactNode {
           })}
         >
           <ChoiceFields
+            purpose="conversation"
             current={saved?.choice ?? null}
             none={null}
             onPick={(next) => {

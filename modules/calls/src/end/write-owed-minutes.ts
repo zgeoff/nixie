@@ -7,7 +7,7 @@ import { countOwedMinutes } from './count-owed-minutes.ts';
 export async function writeOwedMinutes(
   tx: WriteTx<CallsScope>,
   parts: Pick<CallParts, 'options'>,
-  call: Pick<CallRow, 'call_id' | 'live_at_ms' | 'minutes' | 'dollars_per_minute'>,
+  call: CallRow,
 ): Promise<void> {
   const owed = countOwedMinutes(call, tx.nowMs);
 
@@ -15,6 +15,17 @@ export async function writeOwedMinutes(
     await parts.options.paid.charge(tx.wired, {
       key: `${call.call_id}/${String(minute)}`,
       dollars: call.dollars_per_minute,
+      ...(call.connection_id === null || call.provider === null
+        ? {}
+        : {
+            inference: {
+              connectionID: call.connection_id,
+              provider: call.provider,
+              purpose: 'live-speech',
+              model: call.model,
+              priceBasis: JSON.stringify({ dollarsPerMinute: call.dollars_per_minute }),
+            },
+          }),
     });
 
     await tx.append({
