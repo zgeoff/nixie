@@ -11,7 +11,6 @@ function setupTest() {
     'conversation.create-thread',
     'conversation.read-thread',
     'conversation.send',
-    'conversation.read',
   ];
 
   const passing: RecipeObservations = {

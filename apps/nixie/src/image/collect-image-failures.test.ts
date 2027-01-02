@@ -72,7 +72,6 @@ function setupTest() {
         'conversation.create-thread',
         'conversation.read-thread',
         'conversation.send',
-        'conversation.read',
       ],
       refusedStatus: 401,
     },
@@ -214,7 +213,6 @@ test.each<[string, Partial<ServedObservations>, string]>([
         'conversation.create-thread',
         'conversation.read-thread',
         'conversation.send',
-        'conversation.read',
       ],
     },
     'a signed-in device did not list rules.list',
@@ -222,7 +220,7 @@ test.each<[string, Partial<ServedObservations>, string]>([
   [
     'omits conversation access',
     { operations: ['devices.list', 'kernel.activity', 'rules.list'] },
-    'a signed-in device did not list conversation.list, conversation.create-thread, conversation.read-thread, conversation.send, conversation.read',
+    'a signed-in device did not list conversation.list, conversation.create-thread, conversation.read-thread, conversation.send',
   ],
   ['lets a wrong token in', { refusedStatus: 200 }, 'a wrong session token got 200, not 401'],
   [

@@ -19,7 +19,6 @@ test('it lists operations with the browser cookie and keeps it on the next page'
         'conversation.create-thread',
         'conversation.read-thread',
         'conversation.send',
-        'conversation.read',
       ];
 
       return Response.json({
@@ -75,7 +74,6 @@ test('it lists operations with the browser cookie and keeps it on the next page'
         'conversation.create-thread',
         'conversation.read-thread',
         'conversation.send',
-        'conversation.read',
       ],
     },
     visits: [false, true],
