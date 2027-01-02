@@ -509,6 +509,65 @@ test('it keeps the form and says why when nixie refuses the end', async () => {
   expect(rendered.getByLabelText('Title')).toHaveProperty('value', 'Handle my invites');
 });
 
+test('it drops the problem of a rule once you remove the rule, and keeps the focus', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.renderPage();
+
+  const opener = await rendered.findByRole('button', { name: 'Start a mandate' });
+
+  await ctx.user.click(opener);
+
+  const title = await rendered.findByLabelText('Title');
+
+  await ctx.user.type(title, 'Handle my invites');
+  await ctx.user.type(rendered.getByLabelText(/^Actions/u), 'calendar.answer');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add a rule' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Start the mandate' }));
+
+  expect(rendered.getByRole('alert')).toHaveTextContent(/^Rule 2:/u);
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Remove rule 2' }));
+
+  expect(rendered.queryByRole('alert')).toBeNull();
+  expect(rendered.getByRole('button', { name: 'Add a rule' })).toHaveFocus();
+});
+
+test('it drops the refusal of an end once you clear the end', async () => {
+  const ctx = setupTest();
+
+  ctx.updateResult('rules.propose-mandate', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: {
+      code: 'expires_past',
+      message: 'Propose the mandate again with a later until.',
+      nowMs: Date.parse('2031-03-04T00:00:00Z'),
+    },
+    sentence: 'Propose the mandate again with a later until.',
+  });
+
+  const rendered = ctx.renderPage();
+
+  const opener = await rendered.findByRole('button', { name: 'Start a mandate' });
+
+  await ctx.user.click(opener);
+
+  const title = await rendered.findByLabelText('Title');
+
+  const ends = rendered.getByLabelText(/^Ends/u);
+
+  await ctx.user.type(title, 'Handle my invites');
+  await ctx.user.type(ends, '2026-01-01T09:00');
+  await ctx.user.type(rendered.getByLabelText(/^Actions/u), 'calendar.answer');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Start the mandate' }));
+  await rendered.findByText(/The end must be later than now/u);
+  await ctx.user.clear(ends);
+
+  await waitFor(() => {
+    expect(rendered.queryByText(/The end must be later than now/u)).toBeNull();
+  });
+});
+
 test('it says that no rule is in force, and lists the retired ones once you ask', async () => {
   const ctx = setupTest();
 
