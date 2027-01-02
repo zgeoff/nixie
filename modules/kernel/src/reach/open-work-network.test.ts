@@ -27,6 +27,7 @@ async function setupTest(formerOperations: ReadonlyMap<string, string> = new Map
     readonly places: Map<string, Ruling['kind'] | 'fault'>;
     ofCalls: Ruling['kind'];
     blockedActor?: string;
+    onReach?: () => void;
   } = { places: new Map(), ofCalls: 'allow' };
 
   const asked: unknown[] = [];
@@ -63,6 +64,7 @@ async function setupTest(formerOperations: ReadonlyMap<string, string> = new Map
       const isReach = input.check.kind === 'reach';
 
       if (isReach) {
+        rules.onReach?.();
         asked.push(input);
       }
 
@@ -102,7 +104,7 @@ async function setupTest(formerOperations: ReadonlyMap<string, string> = new Map
     open: (
       reaches: readonly Reach[],
       changes: Partial<
-        Pick<WorkNetworkOptions, 'feature' | 'work' | 'runsWhileHeld' | 'origin'>
+        Pick<WorkNetworkOptions, 'feature' | 'work' | 'runsWhileHeld' | 'origin' | 'signal'>
       > = {},
     ) => {
       invariant(held.context !== null, 'the service has started');
@@ -115,6 +117,7 @@ async function setupTest(formerOperations: ReadonlyMap<string, string> = new Map
         ...changes,
       });
     },
+    restartRadio: () => testHost.restart([buildTestFerry(harbour)], [createRadio().service]),
     retireWatch: () => {
       const kit = defineFeature<object>()({ name: 'ferry', subjects: {}, migrations: [] });
 
@@ -1066,3 +1069,74 @@ test('it clears a refusal when another trip on the same ticket succeeds for the 
 
   expect(after).toBeEmpty();
 });
+
+test.each(['stopped', 'aborted', 'restarted'])(
+  'it shows no false refusal for a late opening when the job has %s',
+  async (state) => {
+    const ctx = await setupTest();
+    const member = await ctx.host.writePorts((wired) => ctx.ports.createActor(wired, 'Passenger'));
+
+    const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: {} };
+    const reaches = [{ origin: 'https://north.example', scope }];
+
+    await ctx.host.writePorts((wired) => ctx.ports.retireActor(wired, member.id));
+
+    const host = state === 'restarted' ? await ctx.restartRadio() : ctx;
+    const you = host.capability();
+    const origin = { ...you.origin, cause: [{ type: 'kernel.actor', id: member.id }] };
+    const signal = state === 'aborted' ? AbortSignal.abort() : ctx.over.signal;
+
+    const late = await ctx.open(reaches, { origin, signal });
+
+    late.close();
+
+    const status = await you.act('kernel.status', {});
+
+    expect(late.refused).toHaveLength(1);
+    expect(status).toMatchObject({ kind: 'done', value: { refusedPlaces: [] } });
+  },
+);
+
+test.each(['before', 'during'])(
+  'it keeps a genuine refusal when the next job stops %s the policy check and clears it after success',
+  async (when) => {
+    const ctx = await setupTest();
+
+    const place = 'https://north.example';
+    const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: {} };
+    const reaches = [{ origin: place, scope }];
+    const origin = ctx.you.origin;
+
+    ctx.rules.places.set(place, 'deny');
+
+    const first = await ctx.open(reaches, { origin });
+
+    first.close();
+    ctx.rules.places.set(place, 'allow');
+
+    const stop = new AbortController();
+
+    if (when === 'before') {
+      stop.abort();
+    } else {
+      ctx.rules.onReach = () => stop.abort();
+    }
+
+    const late = await ctx.open(reaches, { origin, signal: stop.signal });
+
+    late.close();
+
+    const during = await ctx.readRefused();
+
+    expect(during).toMatchObject([{ sinceMs: 0, reason: 'the test says so' }]);
+    delete ctx.rules.onReach;
+
+    const current = await ctx.open(reaches, { origin });
+
+    current.close();
+
+    const after = await ctx.readRefused();
+
+    expect(after).toBeEmpty();
+  },
+);

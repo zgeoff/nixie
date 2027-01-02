@@ -22,6 +22,9 @@ export interface NamedPlace {
 export interface JudgedPlace {
   readonly isAllowed: boolean;
 
+  // A stopped job cannot report the current state of an account.
+  readonly isStopped?: true;
+
   // Why the work stays away, or what let it go.
   readonly reason: string;
 
@@ -59,15 +62,25 @@ export async function judgePlace(
     return judgeInput(deps, ktx, target, caller);
   }
 
+  const stopped = await readStoppedCause(ktx, withActorLifetime(origin.actor.id, origin.cause));
+
+  if (stopped !== null) {
+    return {
+      isAllowed: false,
+      isStopped: true,
+      reason: 'The caller cannot use this account.',
+      ruling: 'deny',
+      credits: [],
+    };
+  }
+
   const worker = await judgeInput(deps, ktx, target, input);
 
   if (!worker.isAllowed) {
     return worker;
   }
 
-  const stopped = await readStoppedCause(ktx, withActorLifetime(origin.actor.id, origin.cause));
-
-  if (stopped !== null || named.scope.uses.some((used) => !isUseAllowed(origin.onlyUses, used))) {
+  if (named.scope.uses.some((used) => !isUseAllowed(origin.onlyUses, used))) {
     return {
       isAllowed: false,
       reason: 'The caller cannot use this account.',

@@ -100,16 +100,27 @@ export async function openWorkNetwork(
   const scope =
     subjects.length === 0 ? undefined : { subjects, stopped: context.grants.signalFor(subjects) };
 
-  const refusals = context.refusedPlaces.open(
-    by,
-    [...named.map((entry) => entry.place), ...malformed.map(() => MALFORMED_PLACE)],
-    scope,
-  );
+  // A stopped job can no longer change the status. Its end does not retire
+  // the permission or erase the last ruling for another job.
+  const interrupted =
+    caller === undefined || caller.cause.length === 0
+      ? ended
+      : AbortSignal.any([ended, context.grants.signalFor(caller.cause)]);
 
-  ended.addEventListener('abort', refusals.end, { once: true });
+  const refusals = interrupted.aborted
+    ? null
+    : context.refusedPlaces.open(
+        by,
+        [...named.map((entry) => entry.place), ...malformed.map(() => MALFORMED_PLACE)],
+        scope,
+      );
 
-  for (const reason of malformed) {
-    refusals.add(MALFORMED_PLACE, reason);
+  if (refusals !== null) {
+    interrupted.addEventListener('abort', refusals.end, { once: true });
+
+    for (const reason of malformed) {
+      refusals.add(MALFORMED_PLACE, reason);
+    }
   }
 
   // Starts the time that an answer stands. It sleeps for that time, because the clock can be set back.
@@ -156,6 +167,10 @@ export async function openWorkNetwork(
         pair.entry.judged = pair.judged;
         pair.entry.age = pair.age;
         pair.entry.order = pair.order;
+      }
+
+      if (refusals === null || interrupted.aborted || pair.judged.isStopped === true) {
+        continue;
       }
 
       if (pair.judged.isAllowed) {
