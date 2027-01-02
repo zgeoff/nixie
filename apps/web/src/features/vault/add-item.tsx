@@ -1,6 +1,6 @@
 import { FormDialog, Notice, Pressable, SegmentedControl, Stack } from '@heynixie/design-system';
-import type { ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import type { ReactNode, RefObject } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { AccountFields, readAccount } from './account-fields.tsx';
@@ -18,6 +18,7 @@ type Item = 'account' | 'card';
 
 export function AddItem(props: AddItemProps): ReactNode {
   const [item, setItem] = useState<Item | null>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const openLinkedForm = () => {
@@ -59,18 +60,27 @@ export function AddItem(props: AddItemProps): ReactNode {
         kind="sky"
         size="medium"
         aria-haspopup="dialog"
+        ref={addButton}
         onClick={() => {
           setItem('account');
         }}
       />
       {item === null ? null : (
-        <AddItemDialog {...props} item={item} onClose={close} onItem={setItem} />
+        <AddItemDialog
+          {...props}
+          addButton={addButton}
+          item={item}
+          onClose={close}
+          onItem={setItem}
+        />
       )}
     </>
   );
 }
 
 interface AddItemDialogProps extends AddItemProps {
+  // takes the focus back when a link opened the dialog, which leaves no button to return to
+  readonly addButton: RefObject<HTMLButtonElement | null>;
   readonly item: Item;
   readonly onItem: (item: Item) => void;
   readonly onClose: () => void;
@@ -97,6 +107,7 @@ function AddItemDialog(props: AddItemDialogProps): ReactNode {
       heading="Add an item"
       isPending={add.isPending && shown.press.openSheet === null}
       onClose={props.onClose}
+      returnFocusTo={props.addButton}
       onSubmit={() => {
         add.mutate();
       }}

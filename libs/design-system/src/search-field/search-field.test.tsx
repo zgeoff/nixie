@@ -91,3 +91,21 @@ test('it leaves Escape to the dialog when there is no search to clear', () => {
   expect(escape.defaultPrevented).toBe(false);
   expect(ctx.handlers.onSearch).not.toHaveBeenCalled();
 });
+
+test.each(['Search', 'Clear the search'])(
+  'it keeps the focus on the %s button when the field turns off',
+  async (name) => {
+    const user = userEvent.setup();
+    const field = { label: 'Search the beds', onSearch: () => {}, submitLabel: 'Search' };
+    const page = render(<SearchField {...field} words="fern" />);
+    const button = page.getByRole('button', { name });
+
+    button.focus();
+    page.rerender(<SearchField {...field} disabled words="fern" />);
+
+    await user.keyboard('{Enter}');
+
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+  },
+);

@@ -1669,3 +1669,87 @@ test.each([
 
   expect(rendered.queryAllByText('The roses need shade')).toHaveLength(row.shown);
 });
+
+test('it shows a kept message of a feature in the words that the feature has for you', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'moments.read',
+    buildMockMomentRead({
+      entries: [
+        {
+          messageID: 'message-1',
+          who: 'others',
+          sentBy: { feature: 'beehive' },
+          atMs: 1,
+          text: 'hive hve_1 is full',
+          isCut: false,
+        },
+      ],
+    }),
+  );
+
+  const rendered = ctx.open([
+    ctx.moments,
+    { name: 'memory' },
+    { name: 'beehive', describeMessage: () => 'The hive is full.' },
+  ]);
+
+  const words = await rendered.findByText('The hive is full.');
+
+  expect(words).toBeVisible();
+  expect(rendered.queryByText('hive hve_1 is full')).toBeNull();
+});
+
+test('it names each agent, and words what a feature sent, in the messages to pick from', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('threads.read', {
+    entries: [
+      {
+        messageID: 'message-1',
+        who: 'assistant',
+        sentBy: { agentID: 'agent-moss' },
+        atMs: 1,
+        text: 'I watered the ferns.',
+        isCut: false,
+      },
+      {
+        messageID: 'message-2',
+        who: 'others',
+        sentBy: { feature: 'beehive' },
+        atMs: 2,
+        text: 'hive hve_1 is full',
+        isCut: false,
+      },
+    ],
+    next: null,
+  });
+
+  const rendered = ctx.open([
+    ctx.moments,
+    { name: 'memory' },
+    { name: 'beehive', describeMessage: () => 'The hive is full.' },
+    {
+      name: 'agents',
+      useThreadAgents: () => ({
+        agents: [
+          { agentID: 'agent-fern', name: 'Fern', state: 'active' },
+          { agentID: 'agent-moss', name: 'Moss', state: 'active' },
+        ],
+        isError: false,
+        refetch: () => {},
+      }),
+    },
+  ]);
+
+  const edit = await rendered.findByRole('button', { name: 'Edit message range' });
+
+  await ctx.user.click(edit);
+
+  const picker = await rendered.findByRole('list', { name: 'Messages to pick from' });
+
+  expect(within(picker).getByText('Moss')).toBeVisible();
+  expect(within(picker).getByText('The hive is full.')).toBeVisible();
+  expect(within(picker).queryByText('hive hve_1 is full')).toBeNull();
+});
