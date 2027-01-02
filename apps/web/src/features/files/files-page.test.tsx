@@ -13,6 +13,7 @@ import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts'
 import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
+import { reconnectBrowser } from '../../system/test-utils/reconnect-browser.ts';
 import { registerStubIntersectionObserver } from '../../system/test-utils/register-stub-intersection-observer.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { filesModule } from './files-module.tsx';
@@ -1455,4 +1456,32 @@ test('it waits to see the end of the unfiltered list after you clear a search', 
 
   expect(ctx.countLists()).toBe(1);
   expect(ctx.listTiles(rendered)).toStrictEqual(['field.csv']);
+});
+
+test('it keeps where a file came from when asking again fails, and asks again on a press', async () => {
+  const ctx = setupTest();
+
+  const describe = mock<() => Promise<{ label: string; to: string }>>()
+    .mockResolvedValueOnce({ label: 'From “Greenhouse”', to: '/threads/garden' })
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockResolvedValue({ label: 'From “Orchard”', to: '/threads/garden' });
+
+  ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: null });
+
+  const page = ctx.renderPage(undefined, [{ name: 'desk', describeFile: describe }]);
+
+  await page.findByText('From “Greenhouse”');
+
+  reconnectBrowser();
+
+  const again = await page.findByRole('button', { name: 'Try again' });
+
+  expect(page.getByText('From “Greenhouse”')).toBeVisible();
+  expect(page.getByRole('link', { name: 'View source' })).toBeVisible();
+
+  await userEvent.setup().click(again);
+
+  await expect(page.findByText('From “Orchard”')).resolves.toBeVisible();
+
+  expect(page.queryByRole('button', { name: 'Try again' })).toBeNull();
 });

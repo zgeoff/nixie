@@ -22,6 +22,7 @@ export function useAgentSource<Value>(source: AgentSource<Value> | undefined) {
     queryFn: () => source?.read(read) ?? null,
     enabled: installed,
     retry: false,
+    meta: { hidesOldOnFailure: true },
   });
 
   return { installed, query };

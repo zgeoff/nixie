@@ -4,6 +4,7 @@ import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { buildStubPage } from '../../system/test-utils/build-stub-page.ts';
 import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
+import { reconnectBrowser } from '../../system/test-utils/reconnect-browser.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { ScreensPage } from './screens-page.tsx';
 import {
@@ -972,4 +973,39 @@ test('it reads no files of a widget until you open it', async () => {
   expect(shown.stub.calls.filter((call) => call.operation === 'screens.read-widget')).toStrictEqual(
     [],
   );
+});
+
+test('it keeps the files of a widget and an open text when reading them again fails', async () => {
+  const ctx = setupTest('widgets');
+  const shown = ctx.show([], [buildMockListedWidget()]);
+
+  const title = await shown.rendered.findByRole('button', { name: 'Tides' });
+
+  await ctx.user.click(title);
+
+  const file = await shown.rendered.findByRole('button', { name: 'index.html' });
+
+  shown.stub.updateValue('screens.read-widget', {
+    kind: 'file',
+    path: 'index.html',
+    revision: 1,
+    text: '<h1>High at noon</h1>',
+    copiedText: null,
+  });
+
+  await ctx.user.click(file);
+  await shown.rendered.findByLabelText('Text of index.html');
+
+  shown.stub.updateResult('screens.read-widget', {
+    kind: 'unreachable',
+    operation: 'screens.read-widget',
+  });
+
+  reconnectBrowser();
+
+  await shown.rendered.findByText(/^The files did not load\./u);
+  await shown.rendered.findByText(/^The text did not load\./u);
+
+  expect(shown.rendered.getByLabelText('Text of index.html')).toHaveTextContent('High at noon');
+  expect(shown.rendered.getByText('moon.png')).toBeVisible();
 });

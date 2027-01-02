@@ -22,28 +22,33 @@ interface CallPreferenceProps {
 function CallPreference(props: CallPreferenceProps): ReactNode {
   const nixie = useNixieClient();
   const calls = useQuery(buildOperationQuery(nixie, 'calls.read', {}));
-
-  if (calls.isError) {
-    return <ReadProblem read={calls}>The calls setting did not load.</ReadProblem>;
-  }
+  const problem = <ReadProblem read={calls}>The calls setting did not load.</ReadProblem>;
 
   if (calls.data?.isConnected === true) {
-    return <DoNotDisturbSwitch settings={calls.data.settings} />;
+    return (
+      <>
+        {problem}
+        <DoNotDisturbSwitch settings={calls.data.settings} />
+      </>
+    );
   }
 
-  if (props.compact === true) {
-    return null;
+  if (props.compact === true || (calls.isError && calls.data === undefined)) {
+    return problem;
   }
 
   return calls.isPending ? (
     <Loading>Checking incoming calls…</Loading>
   ) : (
-    <SettingRow
-      control={() => (
-        <PressLink kind="plain" label="Call settings" size="medium" to="/call-settings" />
-      )}
-      hint="No voice service connected."
-      label="Incoming calls"
-    />
+    <>
+      {problem}
+      <SettingRow
+        control={() => (
+          <PressLink kind="plain" label="Call settings" size="medium" to="/call-settings" />
+        )}
+        hint="No voice service connected."
+        label="Incoming calls"
+      />
+    </>
   );
 }

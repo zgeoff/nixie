@@ -1,6 +1,7 @@
 import { expect, mock, onTestFinished, spyOn, test } from 'bun:test';
 import type { OpenedFile } from '@heynixie/contract';
-import { waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
@@ -221,4 +222,31 @@ test('it focuses the picture for keyboard scrolling when you ask for actual size
 
   expect(rendered.getByRole('region', { name: 'Image at actual size' })).toHaveFocus();
   expect(rendered.getByRole('button', { name: 'Fit image' })).toBeVisible();
+});
+
+test('it keeps an image on screen when reading it again fails, and offers another try', async () => {
+  const ctx = setupTest();
+
+  const client = new QueryClient();
+
+  ctx.updateValue('files.open', { name: 'beds.png', mediaType: 'image/png', bytes: 48_213 });
+
+  ctx.openFile
+    .mockResolvedValueOnce({ kind: 'opened', file: new File(['x'], 'beds.png') })
+    .mockRejectedValue(new TypeError('Failed to fetch'));
+
+  const rendered = render(
+    <QueryClientProvider client={client}>
+      <SentFile file="file-1" />
+    </QueryClientProvider>,
+    ctx,
+  );
+
+  await rendered.findByRole('img', { name: 'beds.png' });
+
+  await act(() => client.refetchQueries({ queryKey: ['file', 'file-1'] }));
+
+  await rendered.findByRole('button', { name: 'Retry image' });
+
+  expect(rendered.getByRole('img', { name: 'beds.png' })).toBeVisible();
 });

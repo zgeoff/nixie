@@ -144,9 +144,9 @@ function Choices(props: ChoicesProps): ReactNode {
       <ReadProblem read={query}>The choices did not load.</ReadProblem>
       <AccessChecklist
         label={`Find ${field.label.toLowerCase()}`}
-        choices={query.isSuccess ? (query.data ?? []) : []}
+        choices={query.data ?? []}
         selected={selected}
-        hasList={query.isSuccess}
+        hasList={query.data !== undefined}
         onChange={props.onChange}
       />
       {props.name === 'places' ? (

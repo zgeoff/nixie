@@ -31,6 +31,7 @@ export function TranscriptCall(props: TranscriptCallProps): ReactNode {
     staleTime: 0,
     gcTime: 0,
     refetchOnWindowFocus: false,
+    meta: { hidesOldOnFailure: true },
   });
 
   const records = read.isFetchedAfterMount ? read.data : undefined;
@@ -46,12 +47,10 @@ export function TranscriptCall(props: TranscriptCallProps): ReactNode {
     }
   }, [isShort, limit, read.isError]);
 
-  if (read.isError) {
-    return <ReadProblem read={read}>The call did not load.</ReadProblem>;
-  }
+  const problem = <ReadProblem read={read}>The call did not load.</ReadProblem>;
 
   if (records === undefined || isShort) {
-    return <Loading>Loading…</Loading>;
+    return read.isError ? problem : <Loading>Loading…</Loading>;
   }
 
   const call = findTranscriptCall(records, props.turn, props.index);
@@ -59,15 +58,18 @@ export function TranscriptCall(props: TranscriptCallProps): ReactNode {
   const result = parsePart(call?.result?.text, 'text');
 
   if (call === null || input === undefined || typeof result !== 'string') {
-    return <Note>The full call isn’t available.</Note>;
+    return read.isError ? problem : <Note>The full call isn’t available.</Note>;
   }
 
   return (
-    <RecordedTool
-      name={call.name}
-      input={formatToolInput(input)}
-      result={formatToolResult(result)}
-    />
+    <>
+      {problem}
+      <RecordedTool
+        name={call.name}
+        input={formatToolInput(input)}
+        result={formatToolResult(result)}
+      />
+    </>
   );
 }
 

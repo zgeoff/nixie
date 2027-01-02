@@ -237,3 +237,21 @@ test('it keeps the words of a forgotten purchase away when an answer from before
 
   expect(rendered.queryByText('Replacement kettle')).toBeNull();
 });
+
+test('it takes the words of a purchase away when the first read after a forget elsewhere fails', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.render();
+
+  await rendered.findByText('Replacement kettle');
+
+  ctx.stub.updateResult('wallet.read', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
+  await ctx.readAgainAfterErase();
+  await rendered.findByText(/^The purchases did not load\./u);
+
+  expect(rendered.queryByText('Replacement kettle')).toBeNull();
+});

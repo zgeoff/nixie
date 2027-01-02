@@ -34,14 +34,13 @@ export function WalletSpending(props: WalletSpendingProps): ReactNode {
   const read = useQuery({
     ...buildOperationQuery(nixie, 'wallet.read', { month: props.month, limit: 1 }),
     placeholderData: keepPreviousData,
+    meta: { hidesOldOnFailure: true },
   });
 
-  if (read.isError) {
-    return <ReadProblem read={read}>The spending did not load.</ReadProblem>;
-  }
+  const problem = <ReadProblem read={read}>The spending did not load.</ReadProblem>;
 
   if (read.data === undefined || isCatchingUp) {
-    return <Loading>Loading the spending…</Loading>;
+    return read.isError ? problem : <Loading>Loading the spending…</Loading>;
   }
 
   const page = read.data.page;
@@ -80,6 +79,7 @@ export function WalletSpending(props: WalletSpendingProps): ReactNode {
 
   return (
     <>
+      {problem}
       <Inline gap="loose">
         <SegmentedControl<'card' | 'shop'>
           label="Compare spending"

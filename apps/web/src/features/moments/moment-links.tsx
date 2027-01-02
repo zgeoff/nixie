@@ -155,19 +155,21 @@ function MemoryPicker(props: MemoryPickerProps): ReactNode {
   useMomentSearch(text, query, setQuery);
 
   const isCurrent = query !== '' && text.trim() === query;
+  const search = buildSearchOptions(props.moment.momentID);
 
   const found = useQuery({
     ...buildOperationQuery(nixie, 'moments.find-items', { query }),
     queryFn: (context) =>
       runRead(nixie, 'moments.find-items', { query }, { signal: context.signal }),
     enabled: isCurrent,
-    ...buildSearchOptions(props.moment.momentID),
+    ...search,
+    meta: { ...search.meta, hidesOldOnFailure: true },
   });
 
   const matches =
-    text.trim() !== '' && !found.isError
-      ? found.data?.items.filter((item) => !props.linkedIDs.includes(item.subject.id))
-      : undefined;
+    text.trim() === ''
+      ? undefined
+      : found.data?.items.filter((item) => !props.linkedIDs.includes(item.subject.id));
 
   return (
     <Dialog

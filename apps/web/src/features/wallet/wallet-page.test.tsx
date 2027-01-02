@@ -4,6 +4,7 @@ import { userEvent } from '@testing-library/user-event';
 import invariant from 'tiny-invariant';
 import { buildMockActionRecord } from '../../system/test-utils/build-mock-action-record.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { reconnectBrowser } from '../../system/test-utils/reconnect-browser.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { buildMockWallet } from './test-utils/build-mock-wallet.ts';
 import type { PurchaseDetail, ShownPurchase } from './types.ts';
@@ -521,4 +522,26 @@ test('it keeps the spending on screen while it reads the month that you pick', a
   await waitFor(() => {
     expect(rendered.queryByText('Loading the month…')).toBeNull();
   });
+});
+
+test('it keeps the spending and the purchases on screen when reading them again fails', async () => {
+  const ctx = setupTest();
+
+  ctx.setPurchases([{}]);
+
+  const rendered = ctx.render();
+
+  await rendered.findByText('Replacement kettle');
+  await rendered.findByText('Travel card');
+
+  ctx.stub.updateResult('wallet.read', { kind: 'unreachable', operation: 'wallet.read' });
+
+  reconnectBrowser();
+
+  await rendered.findByText(/^The spending did not load\./u);
+  await rendered.findByText(/^The purchases did not load\./u);
+
+  expect(rendered.getByText('Travel card')).toBeVisible();
+  expect(rendered.getByText('Replacement kettle')).toBeVisible();
+  expect(rendered.getAllByRole('button', { name: 'Try again' })).toHaveLength(2);
 });

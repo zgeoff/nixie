@@ -35,7 +35,7 @@ export function AgentsPage(props: AgentsPageProps): ReactNode {
   const sources = props.sources ?? {};
   const modules = useWebModules();
   const model = useAgentSource(sources.model);
-  const offered = model.installed && model.query.isSuccess ? model.query.data : null;
+  const offered = model.installed ? model.query.data : null;
 
   const defaultModel =
     offered === null || offered === undefined ? 'Default' : `Default (${offered})`;

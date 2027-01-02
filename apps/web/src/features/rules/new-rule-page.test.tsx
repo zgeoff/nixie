@@ -410,7 +410,7 @@ test('it keeps manual entry available when the installation has no effect list',
   expect(ctx.rendered.getByRole('button', { name: 'Save' })).toBeEnabled();
 });
 
-test('it hides old effects during a refresh and after a failed refresh', async () => {
+test('it keeps the effects it has during a refresh and after the refresh fails', async () => {
   const ctx = setupTest([{ effect: 'garden.pick', operations: ['garden.collect'] }]);
 
   const open = await ctx.rendered.findByRole('button', { name: 'Find an action' });
@@ -425,7 +425,7 @@ test('it hides old effects during a refresh and after a failed refresh', async (
 
   await ctx.user.click(open);
 
-  const during = ctx.rendered.queryByRole('checkbox', { name: 'garden.pick' });
+  const during = ctx.rendered.queryAllByRole('checkbox', { name: 'garden.pick' }).length;
 
   ctx.release('rules.list-effects');
   refresh.resolve();
@@ -434,8 +434,8 @@ test('it hides old effects during a refresh and after a failed refresh', async (
 
   expect({
     during,
-    after: ctx.rendered.queryByRole('checkbox', { name: 'garden.pick' }),
-  }).toStrictEqual({ during: null, after: null });
+    after: ctx.rendered.queryAllByRole('checkbox', { name: 'garden.pick' }).length,
+  }).toStrictEqual({ during: 1, after: 1 });
 });
 
 test('it explains a manual sample while the effect list loads and after it fails', async () => {

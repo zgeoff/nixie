@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { buildMockPasskey } from '../../system/test-utils/build-mock-passkey.ts';
 import { buildStubLock } from '../../system/test-utils/build-stub-lock.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { reconnectBrowser } from '../../system/test-utils/reconnect-browser.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { render } from '../../system/test-utils/render.tsx';
 import { AutoLock } from './auto-lock.tsx';
@@ -248,4 +249,41 @@ test('it explains how to enable auto-lock on Passkeys without linking back to th
   await page.findByText('Add a passkey to turn on auto-lock.');
 
   expect(page.queryByRole('link', { name: 'Passkeys' })).toBeNull();
+});
+
+test('it still warns that you have no passkey when it cannot check again, and offers another check', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('devices.list-passkeys', []);
+
+  ctx.stub.updateValue('devices.read-lock', {
+    isLocked: false,
+    lockNumber: 1,
+    afterMinutes: 5,
+    locksAtMs: null,
+    nowMs: 0,
+  });
+
+  const rendered = ctx.show();
+
+  await rendered.findByText(/^Add a passkey before this browser locks\./u);
+
+  ctx.stub.updateResult('devices.list-passkeys', {
+    kind: 'unreachable',
+    operation: 'devices.list-passkeys',
+  });
+
+  reconnectBrowser();
+
+  await rendered.findByText(/^Couldn’t check passkeys\./u);
+
+  expect(rendered.getByText(/^Add a passkey before this browser locks\./u)).toBeVisible();
+
+  ctx.stub.updateValue('devices.list-passkeys', [buildMockPasskey()]);
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Try again' }));
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('alert')).toBeNull();
+  });
 });

@@ -4,6 +4,7 @@ import { userEvent } from '@testing-library/user-event';
 import invariant from 'tiny-invariant';
 import { buildMockActionRecord } from '../../../system/test-utils/build-mock-action-record.ts';
 import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
+import { reconnectBrowser } from '../../../system/test-utils/reconnect-browser.ts';
 import { render } from '../../../system/test-utils/render.tsx';
 import { buildMockTranscriptRecord } from '../test-utils/build-mock-transcript-record.ts';
 import { buildMockTurn } from '../test-utils/build-mock-turn.ts';
@@ -380,4 +381,55 @@ test('it follows the selected reply as a live update grows below it without scro
   await waitFor(() => {
     expect(dialog.style.getPropertyValue('--dialog-cutout')).toContain('144px');
   });
+});
+
+test('it keeps a call without an action on screen when reading the transcript again fails', async () => {
+  const ctx = setupTest();
+
+  const turn = buildMockTurn({
+    tools: [{ name: 'tool_search', actionID: null, outcome: 'done' }],
+  });
+
+  ctx.stub.updateValue('agent.transcript', [
+    buildMockTranscriptRecord(),
+    buildMockTranscriptRecord({
+      eventID: 'use',
+      kind: 'message',
+      detail: { toolUses: [{ id: 'only', name: 'tool_search' }] },
+    }),
+    buildMockTranscriptRecord({
+      eventID: 'input',
+      kind: 'tool-use-input',
+      detail: { toolUseID: 'only' },
+      text: JSON.stringify({ input: { query: 'trowel' } }),
+    }),
+    buildMockTranscriptRecord({
+      eventID: 'result',
+      kind: 'tool-use-ended',
+      detail: { toolUseID: 'only', outcome: 'done' },
+      text: JSON.stringify({ text: 'Found the trowel tool' }),
+    }),
+    buildMockTranscriptRecord({ eventID: 'end', kind: 'turn-ended' }),
+  ]);
+
+  ctx.showReply({
+    messageID: 'msg-2',
+    name: 'Oriole',
+    inboxID: 'east',
+    turn,
+    shown: [],
+    tools: collectPlacedTools(turn, new Map()),
+  });
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: '1 tool call' }));
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Searched for a tool' }));
+  await ctx.rendered.findByText('Found the trowel tool');
+
+  ctx.stub.updateResult('agent.transcript', { kind: 'unreachable', operation: 'agent.transcript' });
+
+  reconnectBrowser();
+
+  await ctx.rendered.findByText(/^The call did not load\./u);
+
+  expect(ctx.rendered.getByText('Found the trowel tool')).toBeVisible();
 });

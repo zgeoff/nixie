@@ -1,5 +1,13 @@
 import type { OutputOf } from '@heynixie/contract';
-import { ActionMenu, Badge, Inline, ListHeading, Pressable, Row } from '@heynixie/design-system';
+import {
+  ActionMenu,
+  Badge,
+  Inline,
+  ListHeading,
+  Pressable,
+  ReadFailure,
+  Row,
+} from '@heynixie/design-system';
 import { css, cva } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -82,7 +90,7 @@ export function FileTile(props: FileTileProps): ReactNode {
   const file = props.file;
   const name = formatFileName(file.name);
   const named = { id: file.file, name };
-  const origins = useFileOrigins(file);
+  const found = useFileOrigins(file);
   const download = useFileDownload(named);
   const isCatchingUp = useCatchingUp('files.list');
   const [isForgetting, setForgetting] = useState(false);
@@ -120,7 +128,18 @@ export function FileTile(props: FileTileProps): ReactNode {
         {describeMediaType(file.mediaType)} · {formatFileSize(file.bytes)} · Saved{' '}
         <ShownTime atMs={file.savedAtMs} />
       </p>
-      <FileOrigins origins={origins} />
+      <FileOrigins origins={found.origins} />
+      {found.read.isError ? (
+        <ReadFailure
+          isRetrying={found.read.isFetching}
+          onRetry={() => {
+            found.read.refetch();
+          }}
+          size="inline"
+        >
+          Its source did not load.
+        </ReadFailure>
+      ) : null}
     </>
   );
 
