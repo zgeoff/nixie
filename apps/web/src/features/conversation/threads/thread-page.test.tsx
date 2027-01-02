@@ -3730,6 +3730,34 @@ test('it keeps drafts for the public thread but closes the inspector when you fo
   expect(rendered.getByRole('checkbox', { name: 'Model input' })).not.toBeChecked();
 });
 
+test('it shows nobody working on a message that a paused thread keeps waiting', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.status', {
+    holds: [
+      {
+        subject: { type: 'conversation.thread', id: 'orchard' },
+        reason: 'kernel.paused',
+        sinceMs: 1000,
+      },
+    ],
+    failing: [],
+    leftOut: [],
+    refusedPlaces: [],
+  });
+
+  await ctx.rendered.findByText('This conversation is paused. Open Options to resume it.');
+
+  await ctx.user.type(
+    ctx.rendered.getByRole('textbox', { name: 'Message' }),
+    'Check the gate.{Enter}',
+  );
+
+  await ctx.rendered.findByText('Sent');
+
+  expect(ctx.rendered.queryByRole('progressbar')).toBeNull();
+});
+
 test('it keeps the focus in Options through a pause, so Escape closes them', async () => {
   const ctx = setupTest();
 

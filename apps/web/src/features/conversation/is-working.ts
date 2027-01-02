@@ -8,12 +8,23 @@ export interface WorkingState {
   // the newest message this tab sent since the stream opened, which nixie may not have answered yet
   readonly sentMessageID: string | null;
   readonly youID: string;
+
+  // a pause holds the thread, so what you send waits
+  readonly isPaused: boolean;
 }
 
 // nixie works while a turn runs, while a send is on its way, and while a message this tab sent waits
-// for its reply.
+// for its reply. Under a pause it works only on the turn that the pause lets finish.
 export function isWorking(state: WorkingState): boolean {
-  if (state.turn !== null || state.hasPendingSend) {
+  if (state.turn !== null) {
+    return true;
+  }
+
+  if (state.isPaused) {
+    return false;
+  }
+
+  if (state.hasPendingSend) {
     return true;
   }
 

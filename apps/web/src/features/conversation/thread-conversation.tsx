@@ -22,6 +22,7 @@ import type { Draft } from './composer/types.ts';
 import { ConversationControls } from './controls/conversation-controls.tsx';
 import { HeldLine } from './controls/held-line.tsx';
 import { InspectionOptions } from './controls/inspection-options.tsx';
+import { useHoldState } from './controls/use-hold-state.ts';
 import { useInterrupt } from './controls/use-interrupt.ts';
 import { ConversationList } from './conversation-list.tsx';
 import { ConversationScroller } from './conversation-scroller.tsx';
@@ -150,6 +151,7 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
   const members = props.members;
   const departedMembers = props.departedMembers;
   const isGroup = (members?.length ?? 0) > 1;
+  const hold = useHoldState(threadID);
   const page = useRef<HTMLElement>(null);
 
   useKeptFocus(page);
@@ -313,6 +315,7 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
     hasPendingSend: outbox.entries.some((entry) => entry.state === 'sending'),
     sentMessageID: pending.sentMessageID,
     youID: actors.youID,
+    isPaused: hold === 'paused' || hold === 'paused-by-nixie',
   });
 
   // The page reads what a press changed itself, because the live updates may be away.
