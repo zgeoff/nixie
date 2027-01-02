@@ -19,7 +19,7 @@ export interface ThumbnailProps {
 const frame = css({
   alignItems: 'center',
   backgroundColor: 'canvas',
-  color: 'textMuted',
+  color: 'text.muted',
   display: 'flex',
   fontSize: 'sm',
   height: '32',

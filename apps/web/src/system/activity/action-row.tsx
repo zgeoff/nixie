@@ -1,4 +1,4 @@
-import { Disclosure } from '@heynixie/design-system';
+import { Disclosure, Dot, RowToggle } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -9,6 +9,7 @@ import { ActionContents } from './action-contents.tsx';
 import { collectUnnamedCredits } from './collect-unnamed-credits.ts';
 import type { RulingLine } from './format-action-record.ts';
 import { formatActionRecord } from './format-action-record.ts';
+import { pickActionTone } from './pick-action-tone.ts';
 import type { ActionRecord } from './types.ts';
 
 export interface ActionRowProps {
@@ -21,7 +22,7 @@ export interface ActionRowProps {
 const dayHeading = css({
   gridColumn: '1 / -1',
   textStyle: 'menuGroup',
-  color: 'textMuted',
+  color: 'text.muted',
   paddingBlock: '2',
   'li:not(:first-child) > &': {
     marginTop: '4',
@@ -37,11 +38,11 @@ const row = css({
   overflowWrap: 'anywhere',
 });
 
-const muted = css({ color: 'textMuted', fontSize: 'sm' });
+const facts = css({ color: 'text.muted', textStyle: 'note' });
 
 const time = css({
-  color: 'textMuted',
-  fontSize: { base: 'xs', md: 'sm' },
+  color: 'text.muted',
+  textStyle: 'note',
   textAlign: 'end',
   paddingTop: '4',
   fontVariantNumeric: 'tabular-nums',
@@ -65,40 +66,12 @@ const marker = css({
 });
 
 const body = css({ minWidth: '0', paddingBottom: '4', paddingTop: '1' });
-
-const opener = css({
-  cursor: 'pointer',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  width: 'full',
-  minHeight: '44px',
-  gap: '2',
-  paddingBlock: '1',
-  fontFamily: 'name',
-  fontSize: { base: 'md', md: 'lg' },
-  fontWeight: 'semibold',
-  marginBottom: '1',
-  textAlign: 'start',
-  _after: {
-    content: '""',
-    flexShrink: '0',
-    width: '8px',
-    height: '8px',
-    marginRight: '2',
-    borderRightWidth: '2px',
-    borderBottomWidth: '2px',
-    transform: 'rotate(45deg)',
-    color: 'textMuted',
-  },
-  _expanded: { _after: { transform: 'rotate(225deg)' } },
-  _hover: { textDecoration: 'underline', textUnderlineOffset: '3px' },
-});
+const title = css({ fontSize: { base: '16px', md: '18px' }, textStyle: 'panelTitle' });
 
 const opened = css({
-  backgroundColor: 'surface',
-  borderRadius: '2xl',
-  fontSize: 'sm',
+  backgroundColor: 'bg.slip',
+  borderRadius: 'panel',
+  textStyle: 'reason',
   marginTop: '3',
   marginInlineStart: { base: '-6.5rem', md: '0' },
   display: 'grid',
@@ -106,7 +79,7 @@ const opened = css({
   gap: '3',
   '& a': { justifySelf: 'start' },
   padding: '4',
-  '& pre': { backgroundColor: 'canvas', borderRadius: 'lg', padding: '3' },
+  '& pre': { backgroundColor: 'canvas' },
 });
 
 // One action in the activity list, with each ruling and the items it credits by name. Its words are
@@ -130,16 +103,6 @@ export function ActionRow(props: ActionRowProps): ReactNode {
     props.previousAtMs === undefined ||
     new Date(props.previousAtMs).toDateString() !== date.toDateString();
 
-  const problem = [
-    'failed',
-    'denied',
-    'expired',
-    'rejected',
-    'invalid',
-    'unreachable',
-    'diverged',
-  ].includes(props.record.result);
-
   return (
     <li className={row}>
       {startsDay ? (
@@ -156,46 +119,23 @@ export function ActionRow(props: ActionRowProps): ReactNode {
         {date.toLocaleTimeString(undefined, { timeStyle: 'short' })}
       </time>
       <span className={marker} aria-hidden="true">
-        <span
-          data-asked={props.record.result === 'asked' || undefined}
-          data-problem={problem || undefined}
-          className={css({
-            backgroundColor: 'bright.sky',
-            '&[data-asked]': { backgroundColor: 'bright.pink' },
-            '&[data-problem]': { backgroundColor: 'bright.yellow' },
-            borderWidth: '1.5px',
-            borderStyle: 'solid',
-            borderColor: 'border.block',
-            borderRadius: '5px',
-            width: '4',
-            height: '3',
-            flexShrink: '0',
-          })}
-        />
+        <Dot tone={pickActionTone(props.record)} />
       </span>
       <div className={body}>
-        <button
-          aria-expanded={isOpen}
-          className={opener}
-          onClick={() => {
-            setOpen(!isOpen);
-          }}
-          type="button"
-        >
-          <span>{line.what}</span>
-        </button>
-        <span className={css({ textStyle: 'noteStrong' })}>{line.who}</span>
-        {causeNames.length === 0 ? null : (
-          <span className={muted}> · for {causeNames.join(', then ')}</span>
-        )}
-        {isOpen
-          ? line.rulings.map((ruling, index) => <RulingText key={index} ruling={ruling} />)
-          : [...new Set(line.rulings.map((ruling) => ruling.verdict))].map((verdict) => (
-              <span className={muted} key={verdict}>
-                {' '}
-                · {verdict}
-              </span>
-            ))}
+        <div className={title}>
+          <RowToggle isOpen={isOpen} onToggle={setOpen}>
+            {line.what}
+          </RowToggle>
+        </div>
+        <div className={facts}>
+          <span className={css({ color: 'text', textStyle: 'noteStrong' })}>{line.who}</span>
+          {causeNames.length === 0 ? null : <span> · for {causeNames.join(', then ')}</span>}
+          {isOpen
+            ? line.rulings.map((ruling, index) => <RulingText key={index} ruling={ruling} />)
+            : [...new Set(line.rulings.map((ruling) => ruling.verdict))].map((verdict) => (
+                <span key={verdict}> · {verdict}</span>
+              ))}
+        </div>
         {isOpen ? (
           <div className={opened}>
             {props.record.cause.length === 0 ? null : (
@@ -229,7 +169,7 @@ function RulingText(props: RulingTextProps): ReactNode {
   const credits = collectUnnamedCredits(props.ruling.text, names);
 
   return (
-    <span className={muted}>
+    <span>
       {' '}
       · {props.ruling.verdict}
       {props.ruling.text === '' ? '' : `: ${props.ruling.text}`}

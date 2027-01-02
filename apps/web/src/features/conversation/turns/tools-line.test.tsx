@@ -145,7 +145,7 @@ test('it forgets what a tool was given and what came back, and says what stays',
 
   await ctx.user.click(forget);
 
-  const question = await rendered.findByRole('group', { name: 'Forget this action' });
+  const question = await rendered.findByRole('dialog', { name: 'Forget this action?' });
 
   expect(question).toHaveTextContent('withdraws any pending questions and abandons pending sends');
   expect(question).toHaveTextContent('Other records and past conversations stay.');
@@ -203,7 +203,7 @@ test('it reads the contents of a tool again on a press when they did not load', 
 
   await ctx.user.click(tool);
 
-  const retry = await rendered.findByRole('button', { name: 'Load it again' });
+  const retry = await rendered.findByRole('button', { name: 'Try again' });
 
   ctx.stub.updateValue('kernel.result', {
     result: { kind: 'done', actionID: 'action-1', value: 'dry', sources: [] },

@@ -1,47 +1,48 @@
-import { Pressable, SearchForm, SearchToolbar, SegmentedControl } from '@heynixie/design-system';
-import { css, cx } from '@heynixie/design-system/css';
+import {
+  Empty,
+  LoadMore,
+  Loading,
+  Page,
+  PageHeader,
+  SearchForm,
+  SearchToolbar,
+  SegmentedControl,
+  Select,
+  Stack,
+  TextField,
+} from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationKey, buildOperationQuery } from '../act/build-operation-query.ts';
 import { buildSearchOptions } from '../act/build-search-options.ts';
+import { ReadProblem } from '../act/read-problem.tsx';
 import { runRead } from '../act/run-read.ts';
 import { useListSearch } from '../act/use-list-search.ts';
 import { formatActor } from '../actors/format-actor.ts';
 import { useActors } from '../actors/use-actors.ts';
 import { describeRequestError } from '../errors/describe-request-error.ts';
+import { PressLink } from '../links/press-link.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
-import { pageStyles } from '../shell/page-styles.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { ActionRow } from './action-row.tsx';
 import { collectLatestRecords } from './collect-latest-records.ts';
 
 const pageSize = 200;
-const muted = css({ color: 'textMuted', fontSize: 'sm' });
-const list = css({ display: 'flex', flexDirection: 'column' });
 
+// The date and the person share a line on a phone.
 const filters = css({
   alignItems: 'center',
   display: 'flex',
   flexWrap: 'wrap',
   gap: '2',
   maxWidth: 'min(100%, 31rem)',
-  '& input, & select': { minHeight: '44px', fontSize: 'sm' },
-  '& input[type=date]': { maxWidth: '100%', minWidth: '0', flex: '1 1 9rem' },
-  '& select': {
-    flex: '1 1 8rem',
-    minWidth: '0',
-    maxWidth: 'full',
-    textOverflow: 'ellipsis',
-  },
-});
+  minWidth: '0',
+  '& > [data-field]': { flex: '1 1 8rem' },
 
-const tools = css({
-  flexShrink: '0',
-  borderBottomWidth: '1px',
-  borderColor: 'border',
-  paddingBottom: '3',
+  // the whole of a date, with its calendar button
+  '& > [data-field]:has(input)': { flexBasis: '9.4rem' },
 });
 
 const states = [
@@ -125,150 +126,112 @@ export function ActivityPage(props: ActivityPageProps): ReactNode {
   }));
 
   const emptyMessage = hasFilters ? 'No matching activity.' : 'Nothing has happened yet.';
+  const isLinkedMissing = actionID !== undefined && linked.isSuccess && anchor === undefined;
+
+  const isEmpty =
+    actionID === undefined &&
+    activity.isSuccess &&
+    !activity.isPlaceholderData &&
+    filtered.length === 0;
+
+  const clearFilters = (): void => {
+    search.field.onSearch('');
+
+    setActorID('');
+    setOpenOnly(false);
+    setDay('');
+  };
 
   return (
-    <main
-      className={cx(
-        pageStyles.page,
-        css({ height: 'full', '@media (max-height: 35rem)': { height: 'auto' } }),
-      )}
-    >
-      <div className={pageStyles.rowHeader}>
-        <h1 className={pageStyles.heading}>Activity</h1>
-        <div className={css({ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '2' })}>
-          {hasFilters ? (
-            <Pressable
-              type="button"
-              kind="plain"
-              size="small"
-              icon="close"
-              label="Clear filters"
-              onClick={() => {
-                search.field.onSearch('');
-
-                setActorID('');
-                setOpenOnly(false);
-                setDay('');
-              }}
-            />
-          ) : null}
-          {props.actionID === undefined ? null : (
-            <Link className={pageStyles.sectionLink} to="/activity" search={{}}>
-              Latest
-            </Link>
-          )}
-          {grouped ? null : (
-            <Link className={pageStyles.sectionLink} to="/failures">
-              What keeps failing
-            </Link>
-          )}
+    <Page>
+      <PageHeader
+        title="Activity"
+        actions={
+          <>
+            {props.actionID === undefined ? null : (
+              <PressLink kind="plain" label="Latest" search={{}} size="small" to="/activity" />
+            )}
+            {grouped ? null : (
+              <PressLink
+                arrow
+                kind="plain"
+                label="What keeps failing"
+                size="small"
+                to="/failures"
+              />
+            )}
+          </>
+        }
+      />
+      <SearchToolbar
+        isSticky
+        onClear={hasFilters ? clearFilters : undefined}
+        search={
+          <SearchForm
+            label="Search activity"
+            placeholder="Search summaries and results"
+            submitLabel="Search"
+            {...search.field}
+          />
+        }
+      >
+        <div className={filters}>
+          <SegmentedControl
+            label="Activity status"
+            options={states}
+            value={isOpenOnly}
+            onChange={setOpenOnly}
+          />
+          <TextField
+            label="Date"
+            labelPlacement="hidden"
+            type="date"
+            value={day}
+            onChange={(event) => {
+              setDay(event.currentTarget.value);
+            }}
+          />
+          <Select
+            label="Who"
+            labelPlacement="hidden"
+            value={actorID}
+            onChange={(event) => {
+              setActorID(event.currentTarget.value);
+            }}
+          >
+            <option value="">Everyone</option>
+            {choices.map((choice) => (
+              <option key={choice.id} value={choice.id}>
+                {choice.label}
+                {choices.some((other) => other.id !== choice.id && other.label === choice.label)
+                  ? ` · ${choice.id}`
+                  : ''}
+              </option>
+            ))}
+          </Select>
         </div>
-      </div>
-      <div className={tools}>
-        <SearchToolbar
-          search={
-            <SearchForm
-              label="Search activity"
-              placeholder="Search summaries and results"
-              submitLabel="Search"
-              {...search.field}
-            />
-          }
-        >
-          <div className={filters}>
-            <SegmentedControl
-              label="Activity status"
-              options={states}
-              value={isOpenOnly}
-              onChange={setOpenOnly}
-            />
-            <input
-              type="date"
-              aria-label="Date"
-              value={day}
-              onChange={(event) => {
-                setDay(event.currentTarget.value);
-              }}
-            />
-            <select
-              aria-label="Who"
-              value={actorID}
-              onChange={(event) => {
-                setActorID(event.currentTarget.value);
-              }}
-            >
-              <option value="">Everyone</option>
-              {choices.map((choice) => (
-                <option key={choice.id} value={choice.id}>
-                  {choice.label}
-                  {choices.some((other) => other.id !== choice.id && other.label === choice.label)
-                    ? ` · ${choice.id}`
-                    : ''}
-                </option>
-              ))}
-            </select>
-          </div>
-        </SearchToolbar>
-      </div>
-      <div
+      </SearchToolbar>
+      <Stack
         key={JSON.stringify([actorID, isOpenOnly, day, anchor?.id])}
         aria-busy={waiting || activity.isPlaceholderData}
-        className={css({
-          minHeight: '9rem',
-          overflowY: 'auto',
-          scrollbarWidth: 'thin',
-          paddingInline: '1',
-          paddingBottom: '4',
-        })}
       >
-        {waiting ? (
-          <p className={muted} role="status">
-            Loading the action…
-          </p>
-        ) : null}
-        {actionID !== undefined && linked.isError ? (
-          <p role="alert">
-            The action did not load. {describeRequestError(linked.error)}{' '}
-            <button
-              className={pageStyles.button}
-              onClick={() => {
-                void linked.refetch();
-              }}
-              type="button"
-            >
-              Retry action
-            </button>
-          </p>
-        ) : null}
-        {actionID !== undefined && linked.isSuccess && anchor === undefined ? (
-          <p role="status">nixie has no record of this action.</p>
-        ) : null}
+        {waiting ? <Loading>Loading the action…</Loading> : null}
+        {actionID === undefined ? null : (
+          <ReadProblem read={linked}>The action did not load.</ReadProblem>
+        )}
+        {isLinkedMissing ? <Empty isSearch>nixie has no record of this action.</Empty> : null}
         {!waiting && activity.isPending && anchor === undefined ? (
-          <p className={muted}>Loading the activity…</p>
+          <Loading>Loading the activity…</Loading>
         ) : null}
-        {!waiting && activity.isError ? (
-          <p role="alert">
-            The activity did not load. {describeRequestError(activity.error)}{' '}
-            <button
-              className={pageStyles.button}
-              onClick={() => {
-                void activity.refetch();
-              }}
-              type="button"
-            >
-              Load it again
-            </button>
-          </p>
-        ) : null}
-        {actionID === undefined &&
-        activity.isSuccess &&
-        !activity.isPlaceholderData &&
-        filtered.length === 0 ? (
-          <p className={muted} role="status">
+        {waiting || activity.isFetchNextPageError ? null : (
+          <ReadProblem read={activity}>The activity did not load.</ReadProblem>
+        )}
+        {isEmpty ? (
+          <Empty isSearch>
             {activity.hasNextPage ? 'No matches in the activity loaded so far.' : emptyMessage}
-          </p>
+          </Empty>
         ) : null}
-        <ol aria-label="Activity" className={list}>
+        <ol aria-label="Activity">
           {waiting
             ? null
             : filtered.map((record, index) => (
@@ -282,19 +245,21 @@ export function ActivityPage(props: ActivityPageProps): ReactNode {
               ))}
         </ol>
         {!waiting && activity.hasNextPage ? (
-          <button
-            className={pageStyles.button}
-            disabled={activity.isFetchingNextPage || activity.isPlaceholderData}
-            onClick={() => {
+          <LoadMore
+            failure={
+              activity.isFetchNextPageError
+                ? `The next part did not load. ${describeRequestError(activity.error)}`
+                : undefined
+            }
+            isLoading={activity.isFetchingNextPage || activity.isPlaceholderData}
+            label="Load more"
+            onLoad={() => {
               void activity.fetchNextPage();
             }}
-            type="button"
-          >
-            {activity.isFetchingNextPage ? 'Loading…' : 'Load more'}
-          </button>
+          />
         ) : null}
-      </div>
-    </main>
+      </Stack>
+    </Page>
   );
 }
 

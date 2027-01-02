@@ -177,7 +177,7 @@ test('it shows what an action was given once you load a failed read again', asyn
     input: { kind: 'present', value: { program: 'a = 9' } },
   });
 
-  await ctx.user.click(rendered.getByRole('button', { name: 'Load it again' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Try again' }));
 
   const input = await rendered.findByRole('region', { name: 'Input' });
 

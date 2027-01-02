@@ -23,7 +23,7 @@ interface DiffRunProps {
 function DiffRun(props: DiffRunProps): ReactNode {
   return match(props.kind)
     .with('same', () => props.text)
-    .with('added', () => <ins className={css({ backgroundColor: 'surface' })}>{props.text}</ins>)
-    .with('removed', () => <del className={css({ color: 'textMuted' })}>{props.text}</del>)
+    .with('added', () => <ins className={css({ backgroundColor: 'bg.slip' })}>{props.text}</ins>)
+    .with('removed', () => <del className={css({ color: 'text.muted' })}>{props.text}</del>)
     .exhaustive();
 }
