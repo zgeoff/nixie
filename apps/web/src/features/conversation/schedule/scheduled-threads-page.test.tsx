@@ -10,12 +10,12 @@ import { renderWithRouter } from '../../../system/test-utils/render-with-router.
 import { render } from '../../../system/test-utils/render.tsx';
 import { scheduledThreadsModule } from './scheduled-threads-module.ts';
 import { ScheduledThreadsPage } from './scheduled-threads-page.tsx';
-import type { EditableRepeat, ScheduleEdit, ScheduleItem } from './types.ts';
+import type { ScheduleEdit, ScheduleItem } from './types.ts';
 
-function setupTest(items: readonly ScheduleItem<EditableRepeat>[]) {
+function setupTest(items: readonly ScheduleItem[]) {
   let shown = items;
   const cancelled: string[] = [];
-  const edits: ScheduleEdit<EditableRepeat>[] = [];
+  const edits: ScheduleEdit[] = [];
   const user = userEvent.setup();
   const stub = buildStubNixie({});
   const clients: QueryClient[] = [];
@@ -69,7 +69,7 @@ function setupTest(items: readonly ScheduleItem<EditableRepeat>[]) {
     edits,
 
     // Another tab's change, as the page reads it.
-    updateItems: async (next: readonly ScheduleItem<EditableRepeat>[]) => {
+    updateItems: async (next: readonly ScheduleItem[]) => {
       shown = next;
 
       await act(() => clients[0]?.invalidateQueries());
@@ -117,6 +117,11 @@ test('it shows a held reason, author, setter and origin and cancels the held sch
   await ctx.user.click(ctx.rendered.getByRole('menuitem', { name: 'Cancel schedule' }));
   await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Cancel schedule' }));
   await ctx.rendered.findByText('Nothing scheduled.');
+
+  await waitFor(() => {
+    expect(ctx.rendered.getByRole('heading', { name: 'Scheduled threads' })).toHaveFocus();
+  });
+
   await ctx.user.click(ctx.rendered.getByRole('checkbox', { name: 'Show all' }));
   await ctx.rendered.findByText('Cancelled');
 
@@ -175,7 +180,8 @@ test('it keeps the message and the start date that another tab saved when you ch
   const schedule = {
     repeat: { frequency: 'hourly', interval: 3, starts: '2032-04-20' },
     zone: 'America/Lima',
-  };
+    catchUp: 'once',
+  } as const;
 
   const item = {
     scheduleID: 'sch_1357',
@@ -205,7 +211,7 @@ test('it keeps the message and the start date that another tab saved when you ch
     },
   ]);
 
-  await ctx.rendered.findByText('Check the returns desk.', { selector: 'p' });
+  await ctx.rendered.findByText('Check the returns desk.', { selector: 'li span' });
 
   fireEvent.change(ctx.rendered.getByRole('spinbutton', { name: 'Hours between openings' }), {
     target: { value: '2' },
@@ -253,7 +259,7 @@ test('it keeps the message that another tab saved after you typed in yours and p
   await ctx.user.type(message, '!');
   await ctx.user.type(message, '{Backspace}');
   await ctx.updateItems([{ ...item, message: 'Check the returns desk.' }]);
-  await ctx.rendered.findByText('Check the returns desk.', { selector: 'p' });
+  await ctx.rendered.findByText('Check the returns desk.', { selector: 'li span' });
 
   fireEvent.change(ctx.rendered.getByLabelText('Date and time (UTC)'), {
     target: { value: '2032-04-21T10:00' },
@@ -274,7 +280,7 @@ test('it sends the start date for an hourly interval and keeps the saved recurre
     zone: 'America/Lima',
     catchUp: 'skip',
     hours: { from: '09:00', until: '16:00' },
-  };
+  } as const;
 
   const ctx = setupTest([
     {
@@ -331,7 +337,13 @@ test('it shows the next opening in the fixed repeat zone even on a browser in an
       originThreadID: null,
       message: 'Inspect the rain gauges.',
       timing: 'every day at 23:00 (always America/Lima)',
-      when: { schedule: { repeat: { frequency: 'daily', at: ['23:00'] }, zone: 'America/Lima' } },
+      when: {
+        schedule: {
+          repeat: { frequency: 'daily', at: ['23:00'] },
+          zone: 'America/Lima',
+          catchUp: 'once',
+        },
+      },
       state: 'scheduled',
       reason: null,
       nextAtMs: Date.parse('2032-04-21T04:00:00Z'),
@@ -353,7 +365,13 @@ test('it explains when a single opening will replace a repeat and keeps the draf
       originThreadID: null,
       message: 'Check the logbook.',
       timing: 'every weekday at 11:00 (UTC)',
-      when: { schedule: { repeat: { frequency: 'weekly', at: ['11:00'] }, zone: 'owner' } },
+      when: {
+        schedule: {
+          repeat: { frequency: 'weekly', byDay: ['mon', 'tue'], at: ['11:00'] },
+          zone: 'owner',
+          catchUp: 'once',
+        },
+      },
       state: 'scheduled',
       reason: null,
       nextAtMs: null,
@@ -403,7 +421,7 @@ test('it keeps the exact next opening when turning a repeat into a single date',
       originThreadID: null,
       message: 'Read the gauge.',
       timing: 'Every minute',
-      when: { schedule: { repeat: { frequency: 'minutely' }, zone: 'owner' } },
+      when: { schedule: { repeat: { frequency: 'minutely' }, zone: 'owner', catchUp: 'once' } },
       state: 'scheduled',
       reason: null,
       nextAtMs,
@@ -434,7 +452,9 @@ test('it looks past pages of completed schedules to find the first active one', 
     setBy: { kind: 'user' },
     originThreadID: null,
     timing: 'Every evening at 20:00',
-    when: { schedule: { repeat: { frequency: 'daily', at: ['20:00'] }, zone: 'owner' } },
+    when: {
+      schedule: { repeat: { frequency: 'daily', at: ['20:00'] }, zone: 'owner', catchUp: 'once' },
+    },
     reason: null,
     nextAtMs: null,
   } as const;
@@ -488,7 +508,9 @@ test('it retries the older page and focuses the linked schedule without dropping
     originThreadID: null,
     message: 'Review today’s rainfall.',
     timing: 'Every morning at 07:00',
-    when: { schedule: { repeat: { frequency: 'daily', at: ['07:00'] }, zone: 'owner' } },
+    when: {
+      schedule: { repeat: { frequency: 'daily', at: ['07:00'] }, zone: 'owner', catchUp: 'once' },
+    },
     state: 'scheduled',
     reason: null,
     nextAtMs: null,
@@ -528,7 +550,12 @@ test('it retries the older page and focuses the linked schedule without dropping
     { nixie: stub.nixie },
   );
 
-  const retry = await rendered.findByRole('button', { name: 'Try again' });
+  const failure = await rendered.findByRole('alert');
+
+  expect(failure).toHaveTextContent('The older schedules did not load.');
+  expect(rendered.queryByRole('button', { name: 'Try again' })).toBeNull();
+
+  const retry = rendered.getByRole('button', { name: 'Load more schedules' });
 
   fails = false;
 
@@ -558,7 +585,7 @@ test('it drops a hidden start date after restoring the original hourly interval'
       originThreadID: null,
       message: 'Open the gates.',
       timing: 'Every hour',
-      when: { schedule: { repeat: { frequency: 'hourly' }, zone: 'owner' } },
+      when: { schedule: { repeat: { frequency: 'hourly' }, zone: 'owner', catchUp: 'once' } },
       state: 'scheduled',
       reason: null,
       nextAtMs: Date.parse('2032-04-21T11:00:00Z'),
@@ -587,6 +614,193 @@ test('it drops a hidden start date after restoring the original hourly interval'
   });
 
   expect(ctx.edits).toStrictEqual([{ message: 'Open the gates. Lock up afterwards.' }]);
+});
+
+test('it changes the weekdays of a weekly repeat and keeps the fields the form leaves out', async () => {
+  const schedule = {
+    repeat: { frequency: 'weekly', byDay: ['fri', 'mon'], byMonth: [4, 5], at: ['07:15'] },
+    zone: 'America/Lima',
+    catchUp: 'skip',
+    hours: { from: '06:00', until: '20:00' },
+  } as const;
+
+  const ctx = setupTest([
+    {
+      scheduleID: 'sch_7301',
+      agentID: 'cataloguer',
+      author: { kind: 'user' },
+      setBy: { kind: 'user' },
+      originThreadID: null,
+      message: 'Water the seedlings.',
+      state: 'scheduled',
+      reason: null,
+      nextAtMs: null,
+      timing: 'every Monday and Friday at 07:15',
+      when: { schedule },
+    },
+  ]);
+
+  await ctx.openEdit();
+
+  const days = within(ctx.rendered.getByRole('group', { name: 'Days' }));
+
+  expect(ctx.rendered.getByRole('combobox', { name: 'Repeats' })).toHaveValue('weekly');
+
+  expect(
+    days
+      .getAllByRole('checkbox', { checked: true })
+      .map((day) => day.closest('label')?.textContent),
+  ).toStrictEqual(['Monday', 'Friday']);
+
+  await ctx.user.click(days.getByRole('checkbox', { name: 'Monday' }));
+  await ctx.user.click(days.getByRole('checkbox', { name: 'Wednesday' }));
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Save changes' }));
+
+  await waitFor(() => {
+    expect(ctx.rendered.queryByRole('dialog')).toBeNull();
+  });
+
+  expect(ctx.edits).toStrictEqual([
+    { when: { schedule: { ...schedule, repeat: { ...schedule.repeat, byDay: ['wed', 'fri'] } } } },
+  ]);
+});
+
+test('it asks for a day when a weekly repeat has none and sends nothing', async () => {
+  const ctx = setupTest([
+    {
+      scheduleID: 'sch_7301',
+      agentID: 'cataloguer',
+      author: { kind: 'user' },
+      setBy: { kind: 'user' },
+      originThreadID: null,
+      message: 'Water the seedlings.',
+      state: 'scheduled',
+      reason: null,
+      nextAtMs: null,
+      timing: 'every Monday at 07:15',
+      when: {
+        schedule: {
+          repeat: { frequency: 'weekly', byDay: ['mon'], at: ['07:15'] },
+          zone: 'owner',
+          catchUp: 'once',
+        },
+      },
+    },
+  ]);
+
+  await ctx.openEdit();
+  await ctx.user.click(ctx.rendered.getByRole('checkbox', { name: 'Monday' }));
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Save changes' }));
+
+  expect({ issue: ctx.rendered.getByRole('alert').textContent, edits: ctx.edits }).toStrictEqual({
+    issue: 'Choose at least one day.',
+    edits: [],
+  });
+});
+
+test('it turns an hourly repeat into a weekly one with the days and times you choose', async () => {
+  const ctx = setupTest([
+    {
+      scheduleID: 'sch_7301',
+      agentID: 'cataloguer',
+      author: { kind: 'user' },
+      setBy: { kind: 'user' },
+      originThreadID: null,
+      message: 'Water the seedlings.',
+      state: 'scheduled',
+      reason: null,
+      nextAtMs: null,
+      timing: 'every 3 hours',
+      when: {
+        schedule: {
+          repeat: { frequency: 'hourly', interval: 3, starts: '2032-04-20' },
+          zone: 'owner',
+          catchUp: 'skip',
+        },
+      },
+    },
+  ]);
+
+  await ctx.openEdit();
+  await ctx.user.selectOptions(ctx.rendered.getByRole('combobox', { name: 'Repeats' }), 'Weekly');
+
+  expect(ctx.rendered.getByRole('spinbutton', { name: 'Weeks between openings' })).toHaveValue(1);
+
+  await ctx.user.click(ctx.rendered.getByRole('checkbox', { name: 'Sunday' }));
+  await ctx.user.type(ctx.rendered.getByRole('textbox', { name: 'Times in UTC' }), '08:30, 16:00');
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Save changes' }));
+
+  await waitFor(() => {
+    expect(ctx.rendered.queryByRole('dialog')).toBeNull();
+  });
+
+  expect(ctx.edits).toStrictEqual([
+    {
+      when: {
+        schedule: {
+          repeat: {
+            frequency: 'weekly',
+            starts: '2032-04-20',
+            byDay: ['sun'],
+            at: ['08:30', '16:00'],
+          },
+          zone: 'owner',
+          catchUp: 'skip',
+        },
+      },
+    },
+  ]);
+});
+
+test('it asks for a start date when a weekly repeat becomes monthly', async () => {
+  const ctx = setupTest([
+    {
+      scheduleID: 'sch_7301',
+      agentID: 'cataloguer',
+      author: { kind: 'user' },
+      setBy: { kind: 'user' },
+      originThreadID: null,
+      message: 'Water the seedlings.',
+      state: 'scheduled',
+      reason: null,
+      nextAtMs: null,
+      timing: 'every Monday at 07:15',
+      when: {
+        schedule: {
+          repeat: { frequency: 'weekly', byDay: ['mon'], at: ['07:15'] },
+          zone: 'owner',
+          catchUp: 'once',
+        },
+      },
+    },
+  ]);
+
+  await ctx.openEdit();
+  await ctx.user.selectOptions(ctx.rendered.getByRole('combobox', { name: 'Repeats' }), 'Monthly');
+
+  expect(ctx.rendered.queryByRole('group', { name: 'Days' })).toBeNull();
+
+  fireEvent.change(ctx.rendered.getByLabelText('Start date (UTC)'), {
+    target: { value: '2032-05-14' },
+  });
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Save changes' }));
+
+  await waitFor(() => {
+    expect(ctx.rendered.queryByRole('dialog')).toBeNull();
+  });
+
+  expect(ctx.edits).toStrictEqual([
+    {
+      when: {
+        schedule: {
+          repeat: { frequency: 'monthly', at: ['07:15'], starts: '2032-05-14' },
+          zone: 'owner',
+          catchUp: 'once',
+        },
+      },
+    },
+  ]);
 });
 
 test('it shows one opening time and names a self-scheduling agent once', async () => {
@@ -649,7 +863,7 @@ test.each([
     named: 'beech',
     label: 'Wicker',
     value: 'changed',
-    target: 'changed',
+    target: 'An agent that no longer exists',
   },
   {
     choice: 'Schedule',
@@ -657,7 +871,7 @@ test.each([
     named: 'beech',
     label: 'Wicker',
     value: 'recorded-target',
-    target: 'recorded-target',
+    target: 'An agent that no longer exists',
   },
   {
     choice: 'Reject',
@@ -665,7 +879,7 @@ test.each([
     named: 'beech',
     label: 'Wicker',
     value: 'recorded-target',
-    target: 'recorded-target',
+    target: 'An agent that no longer exists',
   },
 ])('it keeps the schedule message and target for $by with $value after $choice', async (row) => {
   const user = userEvent.setup();
@@ -783,7 +997,7 @@ test.each([
   const reopened = rendered.getByLabelText('Request fields');
 
   expect(reopened).toHaveTextContent(shown);
-  expect(reopened).toHaveTextContent('recorded-target');
+  expect(reopened).toHaveTextContent(row.target);
   expect(reopened).not.toHaveTextContent('Beech');
   expect(stub.calls.filter((call) => call.operation === 'kernel.answer')).toHaveLength(1);
 });

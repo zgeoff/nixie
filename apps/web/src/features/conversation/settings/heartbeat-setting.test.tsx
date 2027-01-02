@@ -72,7 +72,7 @@ test('it explains the interval before editing and keeps the hint when focus leav
 
   const field = rendered.getByRole('textbox', { name: 'Minutes between heartbeats' });
 
-  expect(field).toHaveAccessibleDescription('Wake idle agents. Clear to turn off.');
+  expect(field).toHaveAccessibleDescription('Wake idle agents. Clear to turn off. min');
 
   await ctx.user.click(field);
   await ctx.user.tab();

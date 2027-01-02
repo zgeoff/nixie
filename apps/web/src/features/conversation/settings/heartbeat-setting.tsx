@@ -1,9 +1,8 @@
-import { Pressable } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { ErrorNote, Inline, Note, Pressable, SettingRow, TextField } from '@heynixie/design-system';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useId, useState } from 'react';
-import { describePressError } from '../../../system/errors/describe-press-error.ts';
+import { useState } from 'react';
+import { PressError } from '../../../system/act/press-error.tsx';
 
 interface HeartbeatSettingProps {
   readonly minutes: number | null;
@@ -18,8 +17,6 @@ interface Draft {
 }
 
 export function HeartbeatSetting(props: HeartbeatSettingProps): ReactNode {
-  const hintID = useId();
-  const fieldID = useId();
   const [draft, setDraft] = useState<Draft | null>(null);
   const write = useMutation({ mutationFn: props.writeHeartbeat });
 
@@ -40,66 +37,64 @@ export function HeartbeatSetting(props: HeartbeatSettingProps): ReactNode {
     heartbeat !== null && draft !== null && !saved && !props.isCatchingUp && !write.isPending;
 
   return (
-    <div className={css({ textStyle: 'note' })}>
-      <form
-        aria-label="Heartbeat"
-        className={css({
-          display: 'grid',
-          gridTemplateColumns: 'minmax(max-content, 1fr) minmax(0, 5rem) auto auto',
-          alignItems: 'center',
-          gap: 'clamp(5px, 1.8vw, 10px)',
-        })}
-        onSubmit={(event) => {
-          event.preventDefault();
+    <form
+      aria-label="Heartbeat"
+      onSubmit={(event) => {
+        event.preventDefault();
 
-          if (canWrite) {
-            write.mutate(heartbeat.minutes);
-          }
-        }}
+        if (canWrite) {
+          write.mutate(heartbeat.minutes);
+        }
+      }}
+    >
+      <SettingRow
+        control={(ids) => (
+          <Inline>
+            <TextField
+              aria-describedby={ids.describedBy}
+              aria-invalid={heartbeat === null}
+              aria-label="Minutes between heartbeats"
+              disabled={write.isPending}
+              inputMode="numeric"
+              label="Heartbeat"
+              labelPlacement="hidden"
+              onChange={(event) => {
+                setDraft({ text: event.target.value, over: props.minutes });
+
+                write.reset();
+              }}
+              placeholder="Off"
+              size={4}
+              suffix="min"
+              value={text}
+            />
+            <Pressable
+              disabled={!canWrite}
+              kind="sky"
+              label={write.isPending ? 'Saving…' : 'Save'}
+              size="small"
+              type="submit"
+            />
+          </Inline>
+        )}
+        hint={
+          heartbeat === null ? (
+            <ErrorNote>
+              Write a whole number of minutes from 1, or leave it blank for off.
+            </ErrorNote>
+          ) : (
+            'Wake idle agents. Clear to turn off.'
+          )
+        }
+        label="Heartbeat"
       >
-        <label htmlFor={fieldID} className={css({ textStyle: 'menuGroup' })}>
-          Heartbeat
-        </label>
-        <input
-          className={css({ width: 'full', minWidth: '0', paddingInline: '1', textAlign: 'center' })}
-          aria-label="Minutes between heartbeats"
-          id={fieldID}
-          aria-invalid={heartbeat === null}
-          placeholder="Off"
-          aria-describedby={hintID}
-          disabled={write.isPending}
-          inputMode="numeric"
-          onChange={(event) => {
-            setDraft({ text: event.target.value, over: props.minutes });
-
-            write.reset();
-          }}
-          value={text}
-        />
-        <span className={css({ color: 'text.muted' })}>min</span>
-        <Pressable
-          kind="sky"
-          size="small"
-          type="submit"
-          label={write.isPending ? 'Saving…' : 'Save'}
-          disabled={!canWrite}
-        />
-      </form>
-      {heartbeat === null ? (
-        <p id={hintID} role="status" className={css({ textStyle: 'noteStrong' })}>
-          Write a whole number of minutes from 1, or leave it blank for off.
-        </p>
-      ) : (
-        <p id={hintID} className={css({ color: 'text.muted', marginTop: '1' })}>
-          Wake idle agents. Clear to turn off.
-        </p>
-      )}
-      {props.waitingForPress}
-      {saved ? <p role="status">Saved.</p> : null}
-      {draft !== null && write.isError ? (
-        <p role="alert">{describePressError('The heartbeat did not change.', write.error)}</p>
-      ) : null}
-    </div>
+        {props.waitingForPress}
+        {saved ? <Note role="status">Saved.</Note> : null}
+        {draft === null ? null : (
+          <PressError error={write.error}>The heartbeat did not change.</PressError>
+        )}
+      </SettingRow>
+    </form>
   );
 }
 

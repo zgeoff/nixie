@@ -1,11 +1,17 @@
-import { Pressable, SearchField } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import {
+  Empty,
+  List,
+  Loading,
+  Page,
+  PageHeader,
+  SearchField,
+  SearchToolbar,
+} from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { TriggerRow } from './trigger-row.tsx';
 import { useAgentNames } from './use-agent-names.ts';
@@ -14,7 +20,7 @@ import { useAgentNames } from './use-agent-names.ts';
 export function TriggersPage(): ReactNode {
   const nixie = useNixieClient();
   const listed = useQuery(buildOperationQuery(nixie, 'threads.list-waits', {}));
-  const agentNames = useAgentNames();
+  const agents = useAgentNames();
   const triggers = listed.data ?? [];
   const [search, setSearch] = useState('');
   const query = search.trim().toLowerCase();
@@ -25,7 +31,8 @@ export function TriggersPage(): ReactNode {
     const wakes =
       trigger.agentID === null
         ? 'all agents'
-        : (agentNames.get(trigger.agentID) ?? trigger.agentID);
+        : (agents.names.get(trigger.agentID) ??
+          (agents.isLoaded ? 'an agent that no longer exists' : 'an agent'));
 
     return {
       trigger,
@@ -40,73 +47,47 @@ export function TriggersPage(): ReactNode {
   );
 
   return (
-    <main className={pageStyles.page}>
-      <h1 className={pageStyles.heading}>Triggers</h1>
-
-      {triggers.length === 0 ? null : (
-        <p className={pageStyles.muted}>
-          Times in {new Intl.DateTimeFormat().resolvedOptions().timeZone} unless marked otherwise.
-        </p>
-      )}
+    <Page>
+      <PageHeader
+        facts={
+          triggers.length === 0
+            ? null
+            : `Times in ${new Intl.DateTimeFormat().resolvedOptions().timeZone} unless marked otherwise.`
+        }
+        title="Triggers"
+      />
       {triggers.length > 1 || search !== '' ? (
-        <div
-          className={css({
-            backgroundColor: 'canvas',
-            position: 'sticky',
-            top: '0',
-            zIndex: '1',
-            paddingBlock: '2',
-          })}
-        >
-          <SearchField
-            label="Find a trigger"
-            placeholder="Search notes, names or conditions"
-            words={search}
-            onSearch={setSearch}
-          />
-        </div>
+        <SearchToolbar
+          isSticky
+          search={
+            <SearchField
+              label="Find a trigger"
+              onSearch={setSearch}
+              placeholder="Search notes, names or conditions"
+              words={search}
+            />
+          }
+        />
       ) : null}
-      {listed.isPending ? (
-        <p role="status" className={pageStyles.muted}>
-          Loading the triggers…
-        </p>
+      {listed.isPending ? <Loading>Loading the triggers…</Loading> : null}
+      <ReadProblem read={listed}>The triggers did not load.</ReadProblem>
+      {listed.data?.length === 0 ? (
+        <Empty title="No trigger is set.">Ask an agent in a thread to set one there.</Empty>
       ) : null}
-      {listed.isError ? (
-        <div role="alert" className={pageStyles.actions}>
-          <p>The triggers did not load. {describeRequestError(listed.error)}</p>
-          <Pressable
-            kind="plain"
-            size="small"
-            label="Try again"
-            onClick={() => {
-              void listed.refetch();
-            }}
-            type="button"
-          />
-        </div>
+      {triggers.length > 0 && matches.size === 0 ? (
+        <Empty isSearch>No triggers match your search.</Empty>
       ) : null}
-      {listed.isSuccess && triggers.length === 0 ? (
-        <div>
-          <p>No trigger is set.</p>
-          <p className={pageStyles.muted}>
-            Ask nixie in a conversation to set a trigger for that thread.
-          </p>
-        </div>
-      ) : null}
-      {listed.isSuccess && triggers.length > 0 && matches.size === 0 ? (
-        <p role="status">No triggers match your search.</p>
-      ) : null}
-      <ul aria-label="Triggers" className={pageStyles.list}>
+      <List aria-label="Triggers">
         {rows.map((row) => (
           <TriggerRow
+            key={row.trigger.triggerID}
             matches={matches.has(row)}
             name={row.name}
-            wakes={row.wakes}
-            key={row.trigger.triggerID}
             trigger={row.trigger}
+            wakes={row.wakes}
           />
         ))}
-      </ul>
-    </main>
+      </List>
+    </Page>
   );
 }

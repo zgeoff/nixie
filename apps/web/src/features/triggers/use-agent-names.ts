@@ -1,21 +1,28 @@
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 
+interface AgentNames {
+  readonly names: ReadonlyMap<string, string>;
+
+  // whether the agents are here, so one with no entry is truly gone
+  readonly isLoaded: boolean;
+}
+
 // The name of each agent by its ID, from whichever module knows the agents.
-export function useAgentNames(): ReadonlyMap<string, string> {
+export function useAgentNames(): AgentNames {
   const names = new Map<string, string>();
+
+  let isLoaded = false;
 
   // The installed modules stay in the same order while the app runs.
   for (const module of useWebModules()) {
-    if (module.useThreadAgents === undefined) {
-      continue;
-    }
+    const agents = module.useThreadAgents?.().agents;
 
-    for (const agent of module.useThreadAgents().agents ?? []) {
-      if (agent.name !== null) {
-        names.set(agent.agentID, agent.name);
-      }
+    isLoaded ||= agents !== undefined;
+
+    for (const agent of agents ?? []) {
+      names.set(agent.agentID, agent.name ?? 'an agent with no name');
     }
   }
 
-  return names;
+  return { names, isLoaded };
 }
