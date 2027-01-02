@@ -396,6 +396,10 @@ export interface WebModule<Feature extends string> {
   // subject links to.
   readonly linkSubject?: (subjectID: string) => SubjectLink;
 
+  // What a message that this module's feature sent says to you, when its words are for an agent. null
+  // for words that the module doesn't know, which show as they came.
+  readonly describeMessage?: (text: string) => string | null;
+
   // Whether the cards of a thread that this module's feature runs pop up above every page. Left out,
   // they pop up only over the page that shows the thread.
   readonly popsUpAnywhere?: (threadID: string) => boolean;

@@ -9,6 +9,7 @@ import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { MessageForgetControl } from '../../system/forget/message-forget-control.tsx';
 import { InlineLink } from '../../system/links/inline-link.ts';
 import { MessageActions } from '../../system/messages/message-actions.tsx';
+import type { WebModule } from '../../system/modules/types.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
@@ -152,7 +153,10 @@ export function MessageItem(props: MessageItemProps): ReactNode {
           // the words of a file that nixie sent are its caption, which goes under it
           const isCaption = !isYours && (present.files ?? []).length > 0;
           const isModels = isModelMessage(present);
-          const text = isYours ? present.text : formatOutsideText(present.text);
+
+          const text = isYours
+            ? present.text
+            : formatOutsideText(describeMessage(present, modules) ?? present.text);
 
           // Outside messages stay literal so a code keeps its stars and a link shows its address.
           const words =
@@ -227,4 +231,20 @@ function formatSpeaker(message: Message, actors: Actors): string {
     .with({ kind: 'actor' }, (author) => formatActor(author.actorID, actors.youID, actors.labels))
     .with({ kind: 'sender' }, (author) => `nixie · ${author.sender}`)
     .exhaustive();
+}
+
+// The words that the feature which sent a message has for you, or null when it has none.
+function describeMessage(
+  message: Extract<Message, { state: 'present' }>,
+  modules: readonly WebModule<string>[],
+): string | null {
+  const author = message.author;
+
+  if (author.kind !== 'sender') {
+    return null;
+  }
+
+  return (
+    modules.find((module) => module.name === author.sender)?.describeMessage?.(message.text) ?? null
+  );
 }
