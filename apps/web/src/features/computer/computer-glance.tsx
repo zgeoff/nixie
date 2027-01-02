@@ -36,6 +36,7 @@ const controls = css({
 
 const descriptions = {
   idle: null,
+  unavailable: 'No computer configured.',
   connecting: 'Connecting…',
   waking: 'Waking the computer…',
   watching: 'View only',
@@ -107,7 +108,12 @@ export function ComputerGlance(props: ComputerGlanceProps): ReactNode {
           startViewer: start,
           mode,
           onChange: (next) => {
-            if (next.status === 'refused' || next.status === 'failed' || next.status === 'ended') {
+            if (
+              next.status === 'unavailable' ||
+              next.status === 'refused' ||
+              next.status === 'failed' ||
+              next.status === 'ended'
+            ) {
               finished = true;
 
               if (mode === 'watch') {
@@ -140,7 +146,7 @@ export function ComputerGlance(props: ComputerGlanceProps): ReactNode {
   const label = match({ failed, watching, isShowing, isPreview, status: desktop?.status })
     .with({ failed: true }, () => 'Try again')
     .with({ watching: true }, () => 'Stop watching')
-    .with({ status: 'refused' }, { isShowing: true }, () => null)
+    .with({ status: 'refused' }, { status: 'unavailable' }, { isShowing: true }, () => null)
     .with(
       { isPreview: false, status: 'failed' },
       { isPreview: false, status: 'ended' },

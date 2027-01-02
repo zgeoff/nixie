@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { ActionMenu } from '../../system/design/action-menu/action-menu.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { NoteForgetConfirmation } from './note-forget-confirmation.tsx';
 import type { ReadNote } from './types.ts';
@@ -18,30 +18,31 @@ export function NoteForgetControl(props: NoteForgetControlProps): ReactNode {
   const [asked, setAsked] = useState<{ readonly note: ReadNote | null } | null>(null);
   const isCatchingUp = useCatchingUp('notebook.read');
 
-  if (asked === null) {
-    return (
-      <Pressable
-        label="Forget this note"
-        kind="plain"
-        size="medium"
-        disabled={isCatchingUp}
-        onClick={() => {
-          setAsked({ note: props.note });
-        }}
-        type="button"
-      />
-    );
-  }
-
   return (
-    <NoteForgetConfirmation
-      asked={asked.note}
-      newestVersion={props.note?.newestVersion ?? null}
-      noteID={props.noteID}
-      onClosed={() => {
-        setAsked(null);
-      }}
-      onForgotten={props.onForgotten}
-    />
+    <>
+      <ActionMenu
+        label="Note actions"
+        items={[
+          {
+            label: 'Forget this note',
+            disabled: isCatchingUp,
+            onSelect: () => {
+              setAsked({ note: props.note });
+            },
+          },
+        ]}
+      />
+      {asked === null ? null : (
+        <NoteForgetConfirmation
+          asked={asked.note}
+          newestVersion={props.note?.newestVersion ?? null}
+          noteID={props.noteID}
+          onClosed={() => {
+            setAsked(null);
+          }}
+          onForgotten={props.onForgotten}
+        />
+      )}
+    </>
   );
 }

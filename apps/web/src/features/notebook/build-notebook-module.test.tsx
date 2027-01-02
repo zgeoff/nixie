@@ -192,12 +192,12 @@ test('it clears a pending search and all filters from the address', async () => 
 
   await user.type(words, 'ash');
   await user.click(rendered.getByRole('button', { name: 'Reset filters' }));
-  await rendered.findByText('The assistant has no notes of its own.');
+  await rendered.findByText('No notes to show.');
 
   expect(ctx.router.state.location.search).toStrictEqual({});
   expect(words).toHaveValue('');
   expect(words).toHaveFocus();
-  expect(rendered.getByRole('textbox', { name: 'Tags' })).toHaveValue('');
+  expect(rendered.getByRole('combobox', { name: 'Tags' })).toHaveValue('');
 
   expect(rendered.getByRole('link', { name: 'Broken links' })).toHaveAttribute(
     'href',
@@ -269,5 +269,5 @@ test('it returns to the original filters when you go back after a live search', 
   });
 
   expect(words).toHaveValue('');
-  expect(rendered.getByRole('textbox', { name: 'Tags' })).toHaveValue('fern');
+  expect(rendered.getByRole('button', { name: 'Remove fern' })).toBeVisible();
 });

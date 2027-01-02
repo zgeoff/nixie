@@ -31,6 +31,7 @@ test.each([
       item={buildMockMemoryItem()}
       onClosed={() => {}}
       onForgotten={() => {}}
+      state="active"
       version={row.version}
     />,
     { nixie: stub.nixie },
@@ -55,6 +56,7 @@ test('it does not let you forget an item while the page catches up', () => {
         item={buildMockMemoryItem()}
         onClosed={() => {}}
         onForgotten={() => {}}
+        state="active"
         version={1}
       />
     </CatchUpContext>,
@@ -78,6 +80,7 @@ test('it focuses the safe answer and cancels a forget on Escape', async () => {
       item={buildMockMemoryItem()}
       onClosed={onClosed}
       onForgotten={() => {}}
+      state="active"
       version={1}
     />,
     { nixie: stub.nixie },

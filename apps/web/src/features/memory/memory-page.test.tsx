@@ -75,15 +75,17 @@ test('it keeps Close when a bulk forget removes the open item', async () => {
     { nixie: stub.nixie },
   );
 
-  await rendered.findByText('Waters the ferns on Mondays', { selector: 'p' });
+  await rendered.findByDisplayValue('Waters the ferns on Mondays');
+  await user.click(rendered.getByRole('button', { name: 'All of memory' }));
   await user.click(rendered.getByRole('button', { name: 'Forget everything' }));
   await rendered.findByText(/^Forget everything in memory\?/u);
   await user.click(rendered.getByRole('button', { name: 'Forget everything for good' }));
   await rendered.findByText('nixie forgot 1 item.');
+  await user.click(rendered.getByRole('button', { name: 'Close memory actions' }));
   await user.click(rendered.getByRole('button', { name: 'Close' }));
 
   expect({
-    words: rendered.queryByText('Waters the ferns on Mondays', { selector: 'p' }),
+    words: rendered.queryByDisplayValue('Waters the ferns on Mondays'),
     searches: onSearch.mock.calls,
   }).toStrictEqual({ words: null, searches: [[{ view: 'retired' }]] });
 });
@@ -112,11 +114,13 @@ test('it opens with what is new this week, and the topics', async () => {
 
   expect({
     topic: topic.closest('li')?.textContent,
-    fresh: within(fresh).getByRole('link').textContent,
+    fresh: within(fresh).getByRole('link').getAttribute('aria-label'),
+    words: within(fresh).getByText('Waters the ferns on Mondays').textContent,
     sections: rendered.getAllByRole('region').map((region) => region.getAttribute('aria-label')),
   }).toStrictEqual({
     topic: 'Garden 4',
     fresh: 'fern watering',
+    words: 'Waters the ferns on Mondays',
     sections: ['New this week', 'Topics'],
   });
 });
@@ -250,6 +254,10 @@ test('it forgets everything only on a second press, which says how many items go
     nixie: stub.nixie,
   });
 
+  const all = await rendered.findByRole('button', { name: 'All of memory' });
+
+  await user.click(all);
+
   const ask = await rendered.findByRole('button', { name: 'Forget everything' });
 
   await user.click(ask);
@@ -313,6 +321,10 @@ test('it says how many items went and how many are left when a forget of everyth
     nixie: stub.nixie,
   });
 
+  const all = await rendered.findByRole('button', { name: 'All of memory' });
+
+  await user.click(all);
+
   const ask = await rendered.findByRole('button', { name: 'Forget everything' });
 
   await user.click(ask);
@@ -360,6 +372,10 @@ test('it says how far a forget of everything got while it goes on', async () => 
     nixie: stub.nixie,
   });
 
+  const all = await rendered.findByRole('button', { name: 'All of memory' });
+
+  await user.click(all);
+
   const ask = await rendered.findByRole('button', { name: 'Forget everything' });
 
   await user.click(ask);
@@ -403,6 +419,10 @@ test('it stops a forget of everything when you leave the page', async () => {
     </QueryClientProvider>,
     { nixie: stub.nixie },
   );
+
+  const all = await rendered.findByRole('button', { name: 'All of memory' });
+
+  await user.click(all);
 
   const ask = await rendered.findByRole('button', { name: 'Forget everything' });
 
@@ -464,13 +484,8 @@ test('it holds the ticks still while it forgets the items you ticked', async () 
   const tick = await rendered.findByRole('checkbox', { name: 'Pick m-1' });
 
   await user.click(tick);
-
-  await user.click(
-    within(rendered.getByRole('group', { name: 'Change the picked items' })).getByRole('button', {
-      name: 'Forget',
-    }),
-  );
-
+  await user.click(rendered.getByRole('button', { name: 'Selection actions' }));
+  await user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
   await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
 
   expect(tick).toBeDisabled();
@@ -529,6 +544,10 @@ test('it reads each list again once, only after a forget of everything ends', as
     ctx.stub.calls
       .filter((call) => call.operation !== 'memory.forget')
       .map((call) => ({ operation: call.operation, input: call.input }));
+
+  const all = await rendered.findByRole('button', { name: 'All of memory' });
+
+  await user.click(all);
 
   const ask = await rendered.findByRole('button', { name: 'Forget everything' });
 
@@ -676,13 +695,8 @@ test('it forgets the items you ticked one by one, and names those a stop left', 
   await user.click(first);
   await user.click(rendered.getByRole('checkbox', { name: 'Pick m-2' }));
   await user.click(rendered.getByRole('checkbox', { name: 'Pick m-3' }));
-
-  await user.click(
-    within(rendered.getByRole('group', { name: 'Change the picked items' })).getByRole('button', {
-      name: 'Forget',
-    }),
-  );
-
+  await user.click(rendered.getByRole('button', { name: 'Selection actions' }));
+  await user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
   await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
 
   const alert = await rendered.findByRole('alert');
@@ -744,13 +758,8 @@ test('it goes on to the next item you ticked when one changed since', async () =
 
   await user.click(first);
   await user.click(rendered.getByRole('checkbox', { name: 'Pick m-2' }));
-
-  await user.click(
-    within(rendered.getByRole('group', { name: 'Change the picked items' })).getByRole('button', {
-      name: 'Forget',
-    }),
-  );
-
+  await user.click(rendered.getByRole('button', { name: 'Selection actions' }));
+  await user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
   await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
 
   const alert = await rendered.findByRole('alert');
@@ -811,12 +820,8 @@ test('it still names the item a forget left once that item is off the list', asy
   const tick = await rendered.findByRole('checkbox', { name: 'Pick m-1' });
 
   await user.click(tick);
-
-  await user.click(
-    within(rendered.getByRole('group', { name: 'Change the picked items' })).getByRole('button', {
-      name: 'Forget',
-    }),
-  );
+  await user.click(rendered.getByRole('button', { name: 'Selection actions' }));
+  await user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
 
   stub.updateValue('memory.recall', { kind: 'topic', lines: [], total: 0, after: null });
 
@@ -852,6 +857,10 @@ test('it warns of older backups after you forget everything, and not before', as
   const rendered = renderWithRouter(<MemoryPage onSearch={() => {}} search={{}} />, {
     nixie: stub.nixie,
   });
+
+  const all = await rendered.findByRole('button', { name: 'All of memory' });
+
+  await user.click(all);
 
   const ask = await rendered.findByRole('button', { name: 'Forget everything' });
 
@@ -904,12 +913,8 @@ test('it warns of older backups after you forget the items you ticked, and not b
   const box = await rendered.findByRole('checkbox', { name: 'Pick m-1' });
 
   await user.click(box);
-
-  await user.click(
-    within(rendered.getByRole('group', { name: 'Change the picked items' })).getByRole('button', {
-      name: 'Forget',
-    }),
-  );
+  await user.click(rendered.getByRole('button', { name: 'Selection actions' }));
+  await user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
 
   const early = rendered.queryByText(
     'Restoring an older backup can bring it back. Delete older backups to prevent that.',
@@ -1030,12 +1035,8 @@ test('it forgets the versions that the list showed when you opened the confirmat
   const box = await rendered.findByRole('checkbox', { name: 'Pick m-1' });
 
   await user.click(box);
-
-  await user.click(
-    within(rendered.getByRole('group', { name: 'Change the picked items' })).getByRole('button', {
-      name: 'Forget',
-    }),
-  );
+  await user.click(rendered.getByRole('button', { name: 'Selection actions' }));
+  await user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
 
   focusManager.setFocused(false);
 
@@ -1117,6 +1118,10 @@ test('it saves no export once this browser is locked', async () => {
     lock: lock.lock,
   });
 
+  const all = await rendered.findByRole('button', { name: 'All of memory' });
+
+  await user.click(all);
+
   const save = await rendered.findByRole('button', { name: 'Export' });
 
   lock.update({ kind: 'covered' });
@@ -1155,6 +1160,10 @@ test('it saves the export under the day, with what nixie remembers in it', async
   const rendered = renderWithRouter(<MemoryPage onSearch={() => {}} search={{}} />, {
     nixie: stub.nixie,
   });
+
+  const all = await rendered.findByRole('button', { name: 'All of memory' });
+
+  await user.click(all);
 
   const save = await rendered.findByRole('button', { name: 'Export' });
 
@@ -1195,6 +1204,10 @@ test('it saves nothing and says so when the export fails', async () => {
   const rendered = renderWithRouter(<MemoryPage onSearch={() => {}} search={{}} />, {
     nixie: stub.nixie,
   });
+
+  const all = await rendered.findByRole('button', { name: 'All of memory' });
+
+  await user.click(all);
 
   const save = await rendered.findByRole('button', { name: 'Export' });
 
@@ -1362,7 +1375,7 @@ test('it shows a forgotten item as a gap with its date, with nothing to open or 
   }).toStrictEqual({ text: `Forgottenm-1 · first saved ${day}`, controls: 0 });
 });
 
-test('it shows the item that a link opens above the lists, and closes it onto the same list', async () => {
+test('it opens a linked item on its own page and closes it onto the same list', async () => {
   const user = userEvent.setup();
   const onSearch = mock<(search: MemorySearch) => void>();
 
@@ -1386,18 +1399,15 @@ test('it shows the item that a link opens above the lists, and closes it onto th
     { nixie: stub.nixie },
   );
 
-  await rendered.findByText('Waters the ferns on Mondays', { selector: 'p' });
+  await rendered.findByDisplayValue('Waters the ferns on Mondays');
 
-  const regions = rendered
-    .getAllByRole('region')
-    .map((region) => region.getAttribute('aria-label'));
+  expect(rendered.queryByRole('searchbox', { name: 'Words' })).toBeNull();
+  expect(rendered.queryByRole('region', { name: 'Retired' })).toBeNull();
+  expect(rendered.getByRole('region', { name: 'Opened item' })).toBeVisible();
 
   await user.click(rendered.getByRole('button', { name: 'Close' }));
 
-  expect({ regions, searches: onSearch.mock.calls }).toStrictEqual({
-    regions: ['Opened item', 'Retired'],
-    searches: [[{ view: 'retired' }]],
-  });
+  expect(onSearch.mock.calls).toStrictEqual([[{ view: 'retired' }]]);
 });
 
 test('it says so when the item that a link opens is gone', async () => {
@@ -1444,12 +1454,10 @@ test('it closes an open confirmation when you untick an item, so the item stays'
     { nixie: stub.nixie },
   );
 
-  const pressForget = () =>
-    user.click(
-      within(rendered.getByRole('group', { name: 'Change the picked items' })).getByRole('button', {
-        name: 'Forget',
-      }),
-    );
+  const pressForget = async () => {
+    await user.click(rendered.getByRole('button', { name: 'Selection actions' }));
+    await user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
+  };
 
   const first = await rendered.findByRole('checkbox', { name: 'Pick m-1' });
 
@@ -1717,6 +1725,10 @@ test('it lets you cancel forgetting everything with Escape before any change', a
     { nixie: ctx.nixie },
   );
 
+  const all = await rendered.findByRole('button', { name: 'All of memory' });
+
+  await user.click(all);
+
   const open = await rendered.findByRole('button', { name: 'Forget everything' });
 
   await user.click(open);
@@ -1747,9 +1759,12 @@ test('it returns focus to the matching row after closing a linked memory', async
   });
 
   const close = await rendered.findByRole('button', { name: 'Close' });
-  const row = await rendered.findByRole('link', { name: 'fern watering' });
+
+  expect(rendered.queryByRole('link', { name: 'fern watering' })).toBeNull();
 
   await user.click(close);
+
+  const row = await rendered.findByRole('link', { name: 'fern watering' });
 
   await waitFor(() => {
     expect(row).toHaveFocus();
@@ -1781,7 +1796,7 @@ test('it scopes a linked item to the chosen agent and explains a miss', async ()
   expect({
     input: ctx.stub.calls.find((call) => call.operation === 'memory.recall')?.input,
     reason: alert.textContent,
-    edit: rendered.queryByRole('form', { name: 'Correct this item' }),
+    edit: rendered.queryByRole('form', { name: 'Edit memory' }),
   }).toStrictEqual({
     input: {
       whose: { agentID: 'agent-4' },
@@ -1905,6 +1920,10 @@ test('it holds the final forget button while a saved count refreshes', async () 
     { nixie: ctx.nixie },
   );
 
+  const all = await rendered.findByRole('button', { name: 'All of memory' });
+
+  await user.click(all);
+
   const open = await rendered.findByRole('button', { name: 'Forget everything' });
 
   await user.click(open);
@@ -1938,6 +1957,10 @@ test('it requires a recount after a replacement with the same count', async () =
     <MemoryPage onSearch={() => {}} search={{ view: 'active' }} />,
     { nixie: ctx.nixie },
   );
+
+  const all = await rendered.findByRole('button', { name: 'All of memory' });
+
+  await user.click(all);
 
   const ask = await rendered.findByRole('button', { name: 'Forget everything' });
 
@@ -1985,6 +2008,10 @@ test('it checks both lists again after the server refuses a stale first write', 
     <MemoryPage onSearch={() => {}} search={{ view: 'active' }} />,
     { nixie: ctx.nixie },
   );
+
+  const all = await rendered.findByRole('button', { name: 'All of memory' });
+
+  await user.click(all);
 
   const ask = await rendered.findByRole('button', { name: 'Forget everything' });
 
@@ -2050,6 +2077,10 @@ test('it asks for a recount without guessing how many remain after a concurrent 
       nixie: ctx.nixie,
     },
   );
+
+  const all = await rendered.findByRole('button', { name: 'All of memory' });
+
+  await user.click(all);
 
   const ask = await rendered.findByRole('button', { name: 'Forget everything' });
 
@@ -2142,4 +2173,96 @@ test('it keeps the recent list visible while the first search loads', async () =
   await rendered.findByText('No active item matches.');
 
   expect(link).not.toBeInTheDocument();
+});
+
+test('it returns to the checked row and search after opening a memory with the keyboard', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.stub.updateValue('memory.recall', {
+    kind: 'recalled',
+    items: [buildMockMemoryItem()],
+    missing: [],
+    after: null,
+  });
+
+  const rendered = renderLivePages({
+    module: memoryModule,
+    path: '/memory?query=fern',
+    stub: ctx.stub,
+  });
+
+  const link = await rendered.findByRole('link', { name: 'fern watering' });
+
+  await user.click(rendered.getByRole('checkbox'));
+
+  link.focus();
+
+  await user.keyboard('{Enter}');
+  await rendered.findByRole('textbox', { name: 'Topic' });
+
+  expect(rendered.queryByRole('searchbox')).toBeNull();
+
+  await user.click(rendered.getByRole('button', { name: 'Close' }));
+
+  await waitFor(() => {
+    expect(link).toHaveFocus();
+  });
+
+  expect(rendered.getByRole('checkbox')).toBeChecked();
+  expect(rendered.getByRole('searchbox')).toHaveValue('fern');
+});
+
+test('it hides a forgotten fact on return to the list while its replacement read waits', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+  const item = buildMockMemoryItem();
+  const other = buildMockMemoryItem({ itemID: 'item-2', shortID: 'm-9', gist: 'fern pruning' });
+
+  ctx.stub.updateValue('memory.list', {
+    items: [
+      { kind: 'item', item },
+      { kind: 'item', item: other },
+    ],
+    total: 2,
+    after: null,
+  });
+
+  ctx.stub.updateValue('memory.recall', {
+    kind: 'recalled',
+    items: [item],
+    missing: [],
+    after: null,
+  });
+
+  ctx.stub.updateValue('memory.forget', { kind: 'forgotten', itemIDs: [item.itemID] });
+
+  const page = renderLivePages({
+    module: memoryModule,
+    path: '/memory?view=active',
+    stub: ctx.stub,
+  });
+
+  const link = await page.findByRole('link', { name: item.gist });
+
+  await user.click(link);
+
+  const actions = await page.findByRole('button', { name: 'Memory actions' });
+
+  await user.click(actions);
+  await user.click(page.getByRole('menuitem', { name: 'Forget' }));
+
+  const refresh = ctx.stub.hold('memory.list');
+
+  try {
+    await user.click(page.getByRole('button', { name: 'Forget for good' }));
+    await page.findByText('The item is forgotten.');
+    await user.click(page.getByRole('button', { name: 'Close' }));
+    await page.findByRole('link', { name: other.gist });
+
+    expect(page.queryByText(item.gist)).toBeNull();
+    expect(page.getByRole('searchbox', { name: 'Words' })).toHaveFocus();
+  } finally {
+    refresh.resolve();
+  }
 });

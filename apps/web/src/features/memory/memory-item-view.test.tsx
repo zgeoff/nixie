@@ -21,19 +21,23 @@ test('it lets you open no change of an item while the page catches up', async ()
 
   const rendered = renderWithRouter(
     <CatchUpContext value={{ late: ['memory.recall'], addWait: () => () => {}, isWaiting: true }}>
-      <MemoryItemView itemID="item-1" onClosed={() => {}} />
+      <MemoryItemView itemID="item-1" />
     </CatchUpContext>,
     { nixie: stub.nixie },
   );
 
-  await rendered.findByRole('button', { name: 'Retire' });
+  const user = userEvent.setup();
+
+  const actions = await rendered.findByRole('button', { name: 'Memory actions' });
+
+  await user.click(actions);
 
   const off = rendered
-    .getAllByRole('button')
+    .getAllByRole('menuitem')
     .filter((button) => button.hasAttribute('disabled'))
     .map((button) => button.textContent);
 
-  expect(off).toStrictEqual(['Retire', 'Forget', 'Save']);
+  expect(off).toStrictEqual(['Retire', 'Forget']);
 });
 
 test('it confirms the selected item was forgotten', async () => {
@@ -50,11 +54,15 @@ test('it confirms the selected item was forgotten', async () => {
     'memory.forget': { kind: 'forgotten', itemIDs: ['item-1'] },
   });
 
-  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" onClosed={() => {}} />, {
+  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" />, {
     nixie: stub.nixie,
   });
 
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
+  const actions = await rendered.findByRole('button', { name: 'Memory actions' });
+
+  await user.click(actions);
+
+  const forget = rendered.getByRole('menuitem', { name: 'Forget' });
 
   await user.click(forget);
 
@@ -85,11 +93,15 @@ test('it warns of older backups once an item is forgotten, and not before', asyn
     'memory.forget': { kind: 'forgotten', itemIDs: ['item-1'] },
   });
 
-  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" onClosed={() => {}} />, {
+  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" />, {
     nixie: stub.nixie,
   });
 
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
+  const actions = await rendered.findByRole('button', { name: 'Memory actions' });
+
+  await user.click(actions);
+
+  const forget = rendered.getByRole('menuitem', { name: 'Forget' });
 
   await user.click(forget);
 
@@ -132,17 +144,18 @@ test('it retires an item under a new ID once the page showed it retired, and you
     },
   );
 
-  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" onClosed={() => {}} />, {
+  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" />, {
     nixie: stub.nixie,
   });
 
-  const press = async (name: string): Promise<void> => {
-    const button = await rendered.findByRole('button', { name });
+  const press = async (name: string, role = 'button'): Promise<void> => {
+    const button = await rendered.findByRole(role, { name });
 
     await user.click(button);
   };
 
-  await press('Retire');
+  await press('Memory actions');
+  await press('Retire', 'menuitem');
 
   // the read after the press finds the item retired, though the press got no answer
   stub.updateValue('memory.recall', {
@@ -154,7 +167,8 @@ test('it retires an item under a new ID once the page showed it retired, and you
 
   await press('Retire this item');
   await press('Keep it as it is');
-  await press('Restore');
+  await press('Memory actions');
+  await press('Restore', 'menuitem');
 
   stub.updateValue('memory.recall', {
     kind: 'recalled',
@@ -164,7 +178,8 @@ test('it retires an item under a new ID once the page showed it retired, and you
   });
 
   await press('Restore this item');
-  await press('Retire');
+  await press('Memory actions');
+  await press('Retire', 'menuitem');
   await press('Retire this item');
 
   const ids = stub.calls
@@ -194,7 +209,7 @@ test('it sends a correction with the changed fields alone, at the version you ty
     },
   });
 
-  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" onClosed={() => {}} />, {
+  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" />, {
     nixie: stub.nixie,
   });
 
@@ -231,7 +246,7 @@ test('it keeps what you typed, and saves nothing, when the item changes under yo
     },
   });
 
-  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" onClosed={() => {}} />, {
+  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" />, {
     nixie: stub.nixie,
   });
 
@@ -247,7 +262,8 @@ test('it keeps what you typed, and saves nothing, when the item changes under yo
     after: null,
   });
 
-  await user.click(rendered.getByRole('button', { name: 'Retire' }));
+  await user.click(rendered.getByRole('button', { name: 'Memory actions' }));
+  await user.click(rendered.getByRole('menuitem', { name: 'Retire' }));
   await user.click(rendered.getByRole('button', { name: 'Retire this item' }));
   await rendered.findByText(/This item changed since you began/u);
 
@@ -285,18 +301,23 @@ test.each<[string, Partial<MemoryItem>, string, object]>([
     },
   });
 
-  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" onClosed={() => {}} />, {
+  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" />, {
     nixie: stub.nixie,
   });
 
   const listSent = () =>
     stub.calls.filter((call) => call.operation === operation).map((call) => call.input);
 
-  const press = await rendered.findByRole('button', { name: label });
+  const actions = await rendered.findByRole('button', { name: 'Memory actions' });
+
+  await user.click(actions);
+
+  const press = rendered.getByRole('menuitem', { name: label });
 
   await user.click(press);
   await user.click(rendered.getByRole('button', { name: 'Keep it as it is' }));
-  await user.click(rendered.getByRole('button', { name: label }));
+  await user.click(actions);
+  await user.click(rendered.getByRole('menuitem', { name: label }));
 
   const early = listSent();
   const confirm = rendered.getByRole('button', { name: /^\w+ (?:this item|for good)$/u });
@@ -335,11 +356,15 @@ test('it says why nothing changed when the item changed after you opened a chang
     },
   );
 
-  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" onClosed={() => {}} />, {
+  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" />, {
     nixie: stub.nixie,
   });
 
-  const retire = await rendered.findByRole('button', { name: 'Retire' });
+  const actions = await rendered.findByRole('button', { name: 'Memory actions' });
+
+  await user.click(actions);
+
+  const retire = rendered.getByRole('menuitem', { name: 'Retire' });
 
   await user.click(retire);
 
@@ -352,7 +377,7 @@ test('it says why nothing changed when the item changed after you opened a chang
 
   await user.click(rendered.getByRole('button', { name: 'Retire this item' }));
 
-  const words = await rendered.findByText('Waters the ferns on Fridays', { selector: 'p' });
+  const words = await rendered.findByDisplayValue('Waters the ferns on Fridays');
 
   expect(words).toBeInTheDocument();
 
@@ -385,6 +410,7 @@ test('it lists each version with its writer, its source and the words it changed
       items: [
         buildMockMemoryItem({
           version: 3,
+          text: 'Waters the ferns on Fridays',
           history: [
             { version: 1, isRemoved: true },
             {
@@ -412,7 +438,7 @@ test('it lists each version with its writer, its source and the words it changed
     },
   });
 
-  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" onClosed={() => {}} />, {
+  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" />, {
     nixie: stub.nixie,
     modules: [
       {
@@ -422,27 +448,43 @@ test('it lists each version with its writer, its source and the words it changed
     ],
   });
 
-  const summary = await rendered.findByText('History');
+  const draft = await rendered.findByRole('textbox', { name: 'Topic' });
 
-  await user.click(summary);
+  await user.type(draft, '/deck');
 
-  const list = summary.closest('details[open]')?.querySelector('ol');
+  const changes = rendered.getByText('Changes since version 2');
 
-  expect({
-    rows: [...(list?.children ?? [])].map((row) => row.textContent),
-    removed: list?.querySelector('del')?.textContent,
-    added: list?.querySelector('ins')?.textContent,
-  }).toStrictEqual({
-    rows: [
-      expect.stringMatching(/^Version 3 by .*Written by youWaters the ferns on MondaysFridays$/u),
-      expect.stringMatching(
-        /^Version 2 by .*Written by nixie in Fern care with stub-model-1Waters the ferns on Mondays.*“Mondays are fern days\.”$/u,
-      ),
-      'Version 1 was removed.',
-    ],
-    removed: 'Mondays',
-    added: 'Fridays',
-  });
+  await user.click(changes);
+
+  expect(changes.closest('details')?.querySelector('del')?.textContent).toBe('Mondays');
+  expect(changes.closest('details')?.querySelector('ins')?.textContent).toBe('Fridays');
+  expect(rendered.getByText(/Written by you/u)).toBeInTheDocument();
+
+  const picker = rendered.getByRole('region', { name: 'History' });
+
+  expect(within(picker).getByText('Version 1 was removed.')).toBeVisible();
+
+  await user.click(within(picker).getByRole('button', { name: 'Version 2' }));
+  await rendered.findByText(/Written by nixie in Fern care/u);
+
+  expect(rendered.queryByRole('textbox')).toBeNull();
+  expect(rendered.queryByRole('button', { name: 'Memory actions' })).toBeNull();
+  expect(rendered.getByText('Waters the ferns on Mondays')).toBeVisible();
+  expect(rendered.getByText(/stub-model-1/u)).toBeVisible();
+  expect(rendered.getByText(/Mondays are fern days/u)).toBeVisible();
+  expect(rendered.queryByRole('button', { name: 'Older' })).toBeNull();
+
+  await user.click(rendered.getByRole('button', { name: 'Newer' }));
+
+  expect(rendered.getByRole('textbox', { name: 'Topic' })).toHaveValue('home/garden/deck');
+
+  await user.click(rendered.getByRole('button', { name: 'Older' }));
+
+  expect(rendered.getByText('Version 2 of 3')).toBeVisible();
+
+  await user.click(rendered.getByRole('button', { name: 'Latest version' }));
+
+  expect(rendered.getByRole('textbox', { name: 'Topic' })).toHaveValue('home/garden/deck');
 });
 
 test('it shows the photo that an item came from', async () => {
@@ -462,7 +504,7 @@ test('it shows the photo that an item came from', async () => {
     },
   });
 
-  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" onClosed={() => {}} />, {
+  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" />, {
     nixie: stub.nixie,
     modules: [{ name: 'shed', FileView: (props) => <img alt={`photo ${props.file}`} /> }],
   });
@@ -498,7 +540,7 @@ test('it opens each source to its words, and a forgotten one to none', async () 
     },
   });
 
-  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" onClosed={() => {}} />, {
+  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" />, {
     nixie: stub.nixie,
   });
 
@@ -534,7 +576,7 @@ test('it shows the item as nixie saved it when nixie files your topic under anot
     },
   });
 
-  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" onClosed={() => {}} />, {
+  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" />, {
     nixie: stub.nixie,
   });
 
@@ -551,7 +593,7 @@ test('it shows the item as nixie saved it when nixie files your topic under anot
   });
 
   await user.click(rendered.getByRole('button', { name: 'Save' }));
-  await rendered.findByText(/^Topic Balcony/u);
+  await rendered.findByText('Version 3 of 3');
 
   expect({
     topic: rendered.queryByDisplayValue('Balcony'),
@@ -579,7 +621,7 @@ test('it keeps what you typed during your own save, and lets you save it next', 
     },
   });
 
-  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" onClosed={() => {}} />, {
+  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" />, {
     nixie: stub.nixie,
   });
 
@@ -602,7 +644,7 @@ test('it keeps what you typed during your own save, and lets you save it next', 
 
   gate.resolve();
 
-  await rendered.findByText(/^Topic Balcony/u);
+  await rendered.findByText('Version 3 of 3');
 
   await waitFor(() => {
     expect(rendered.getByRole('button', { name: 'Save' })).toBeEnabled();
@@ -640,7 +682,7 @@ test('it keeps the old words when you type them back during your own save', asyn
     },
   });
 
-  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" onClosed={() => {}} />, {
+  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" />, {
     nixie: stub.nixie,
   });
 
@@ -663,7 +705,7 @@ test('it keeps the old words when you type them back during your own save', asyn
 
   gate.resolve();
 
-  await rendered.findByText(/^Topic Balcony/u);
+  await rendered.findByText('Version 3 of 3');
 
   await waitFor(() => {
     expect(rendered.getByRole('button', { name: 'Save' })).toBeEnabled();
@@ -685,7 +727,7 @@ test('it shows no warning when the item reads as saved before your save is answe
     },
   });
 
-  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" onClosed={() => {}} />, {
+  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" />, {
     nixie: stub.nixie,
   });
 
@@ -710,7 +752,7 @@ test('it shows no warning when the item reads as saved before your save is answe
 
   globalThis.dispatchEvent(new Event('visibilitychange'));
 
-  await rendered.findByText(/^Topic Balcony/u);
+  await rendered.findByText('Version 3 of 3');
 
   expect(rendered.queryByText(/This item changed since you began/u)).toBeNull();
 });

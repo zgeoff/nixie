@@ -79,7 +79,7 @@ function setupTest() {
           nixie: {
             ...stub.nixie,
             startTimer: timer.startTimer,
-            client: { ...stub.nixie.client, follow: streams.clientFollow },
+            client: { ...stub.nixie.client, follow: streams.clientFollow, openFile },
           },
           modules: [filesModule],
         },
@@ -160,6 +160,42 @@ function setupTest() {
   };
 }
 
+test('it switches between list and grid without losing a search, reading bytes or exposing run actions', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('files.list', {
+    files: [ctx.buildFile('plan'), ctx.buildFile('seed')],
+    next: null,
+  });
+
+  const page = ctx.renderPage(undefined, [
+    {
+      name: 'garden',
+      subjects: { types: ['code.run'], name: () => Promise.resolve(null) },
+      SourceControl: () => <button type="button">Forget run</button>,
+    },
+  ]);
+
+  await page.findByRole('listitem', { name: 'plan.csv' });
+
+  expect(page.queryByRole('button', { name: 'Images' })).toBeNull();
+  expect(page.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true');
+
+  await user.type(page.getByRole('searchbox', { name: 'Find a file' }), 'plan');
+  await user.click(page.getByRole('button', { name: 'Grid' }));
+
+  expect(page.getByRole('button', { name: 'Grid' })).toHaveAttribute('aria-pressed', 'true');
+  expect(ctx.listTiles(page)).toStrictEqual(['plan.csv']);
+  expect(ctx.countLists()).toBe(1);
+  expect(ctx.openFile).not.toHaveBeenCalled();
+  expect(page.queryByText('Forget run')).toBeNull();
+
+  await user.click(page.getByRole('button', { name: 'Actions for plan.csv' }));
+
+  expect(page.getByRole('menuitem', { name: 'Forget' })).toBeVisible();
+});
+
 test('it shows the name, type, size and origin of a file', async () => {
   const ctx = setupTest();
 
@@ -169,12 +205,33 @@ test('it shows the name, type, size and origin of a file', async () => {
 
   const tile = await rendered.findByRole('listitem', { name: 'plan.csv' });
 
-  await rendered.findByRole('link', { name: 'From the garden' });
+  await rendered.findByRole('link', { name: 'View source' });
   await rendered.findByText(/A code run wrote it/u);
 
   expect(tile).toHaveTextContent('plan.csv');
   expect(tile).toHaveTextContent('csv · 2.0 KiB');
-  expect(tile).toHaveTextContent('From the garden · A code run wrote it');
+  expect(tile).toHaveTextContent('From the garden');
+  expect(tile).toHaveTextContent('A code run wrote it');
+});
+
+test('it offers the supplied source link and keeps the thread title as context', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: null });
+
+  const page = ctx.renderPage(undefined, [
+    {
+      name: 'desk',
+      area: 'Yap',
+      describeFile: () =>
+        Promise.resolve({ label: 'From “Greenhouse”', to: '/threads/garden', hash: 'planting' }),
+    },
+  ]);
+
+  const link = await page.findByRole('link', { name: 'View in Yap' });
+
+  expect(link).toHaveAttribute('href', '/threads/garden#planting');
+  expect(page.getByText('From “Greenhouse”')).toBeVisible();
 });
 
 test('it lets you forget a file while its origin is loading', async () => {
@@ -187,9 +244,13 @@ test('it lets you forget a file while its origin is loading', async () => {
     { name: 'slow', describeFile: () => answer.promise },
   ]);
 
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
+  const forget = await rendered.findByRole('button', { name: /^Actions for /u });
 
-  expect(forget).toBeEnabled();
+  const user = userEvent.setup();
+
+  await user.click(forget);
+
+  expect(rendered.getByRole('menuitem', { name: 'Forget' })).toBeEnabled();
 
   answer.resolve({ label: 'A slow run wrote it' });
 
@@ -248,21 +309,16 @@ test.each<{ kind?: FileKind; input: unknown; empty: string }>([
   expect(ctx.calls).toStrictEqual([{ operation: 'files.list', input: row.input }]);
 });
 
-test.each([
-  ['All', undefined],
-  ['Images', 'image'],
-  ['Other files', 'other'],
-] as const)('it asks for the filter behind %s', async (name, kind) => {
+test.each(['image', 'other'] as const)('it clears a bookmarked %s filter', async (kind) => {
   const user = userEvent.setup();
   const ctx = setupTest();
   const rendered = ctx.renderPage(kind);
 
-  const filter = await rendered.findByRole('button', { name });
+  const show = await rendered.findByRole('button', { name: 'Show all files' });
 
-  await user.click(filter);
+  await user.click(show);
 
-  expect(filter).toHaveAttribute('aria-pressed', 'true');
-  expect(ctx.onKind).toHaveBeenCalledExactlyOnceWith(kind);
+  expect(ctx.onKind).toHaveBeenCalledExactlyOnceWith(undefined);
 });
 
 test('it explains what stays before you forget a file', async () => {
@@ -274,7 +330,8 @@ test('it explains what stays before you forget a file', async () => {
   const rendered = ctx.renderPage();
 
   await rendered.findByText(/A code run wrote it/u);
-  await user.click(rendered.getByRole('button', { name: 'Forget' }));
+  await user.click(rendered.getByRole('button', { name: /^Actions for /u }));
+  await user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
 
   expect(rendered.getByRole('group', { name: 'Forget this file' })).toHaveTextContent(
     'Other records and past conversations stay.',
@@ -406,12 +463,8 @@ test('it opens the full size from the keyboard', async () => {
 
   const open = await ctx.showPicture(rendered);
 
-  // The search box, filters and sort order come before the first tile.
-  await user.tab();
-  await user.tab();
-  await user.tab();
-  await user.tab();
-  await user.tab();
+  rendered.getByRole('combobox', { name: 'Sort files' }).focus();
+
   await user.tab();
 
   const isFocused = document.activeElement === open;
@@ -501,6 +554,7 @@ test('it lists the files without a mark when it cannot tell which were sent to y
 test.each([
   ['an SVG', { name: 'bed.svg', mediaType: 'image/svg+xml' }],
   ['a table', { name: 'bed.csv', mediaType: 'text/csv' }],
+  ['an unknown file type', { name: 'seed.png', mediaType: 'application/octet-stream' }],
 ])('it offers %s as a download alone', async (_case, facts) => {
   const ctx = setupTest();
 
@@ -536,7 +590,7 @@ test('it says why the files did not load, and loads them on a press', async () =
   await rendered.findByRole('listitem', { name: 'plan.csv' });
 
   expect({ failed, empty, alert: rendered.queryByRole('alert') }).toStrictEqual({
-    failed: 'The files did not load. It failed when it ran: the store is full. Load them again',
+    failed: 'The files did not load. It failed when it ran: the store is full.',
     empty: null,
     alert: null,
   });
@@ -795,15 +849,19 @@ test('it takes only the selected tile away at once, and reads the list once for 
 
   const rendered = ctx.renderPage();
 
-  const [forget] = await rendered.findAllByRole('button', { name: 'Forget' });
+  const [forget] = await rendered.findAllByRole('button', { name: /^Actions for /u });
 
   invariant(forget !== undefined, 'each file has a forget button');
 
+  await user.click(forget);
+
+  const item = rendered.getByRole('menuitem', { name: 'Forget' });
+
   await waitFor(() => {
-    expect(forget).toBeEnabled();
+    expect(item).toBeEnabled();
   });
 
-  await user.click(forget);
+  await user.click(item);
 
   expect(rendered.getByRole('group', { name: 'Forget this file' })).toHaveTextContent(
     'Other records and past conversations stay.',
@@ -876,6 +934,43 @@ test('it keeps the recent files header and archive link when the read fails', as
   expect(rendered.queryByText('No files yet.')).toBeNull();
 });
 
+test('it downloads a recent file from the row and retains the picture preview', async () => {
+  const ctx = setupTest();
+  const click = spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue(undefined);
+
+  onTestFinished(() => {
+    click.mockRestore();
+  });
+
+  ctx.updateValue('files.list', {
+    files: [
+      ctx.buildFile('plan'),
+      ctx.buildFile('map', { name: 'map.png', mediaType: 'image/png' }),
+    ],
+    next: null,
+  });
+
+  ctx.openFile.mockResolvedValue({ kind: 'opened', file: new File(['pea,3'], 'plan.csv') });
+
+  const page = ctx.renderRecent();
+
+  const download = await page.findByRole('button', { name: 'Download plan.csv' });
+
+  expect(page.getByRole('button', { name: 'map.png' })).toHaveAttribute('aria-expanded', 'false');
+  expect(ctx.openFile).not.toHaveBeenCalled();
+
+  download.focus();
+
+  await userEvent.keyboard('{Enter}');
+
+  await waitFor(() => {
+    expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  expect(ctx.openFile.mock.calls).toStrictEqual([['plan']]);
+  expect(page.getAllByText('plan.csv')).toHaveLength(1);
+});
+
 test('it removes a forgotten file from the agent window before the next read returns', async () => {
   const ctx = setupTest();
 
@@ -886,7 +981,7 @@ test('it removes a forgotten file from the agent window before the next read ret
 
   const rendered = ctx.renderRecent();
 
-  await rendered.findByRole('button', { name: 'plan.csv' });
+  await rendered.findByRole('button', { name: 'Download plan.csv' });
 
   expect(rendered.getByRole('link', { name: 'All files' })).toHaveAttribute('href', '/files');
 
@@ -945,7 +1040,7 @@ test('it takes away each file forgotten elsewhere at once, and reads the list on
   await rendered.findByRole('listitem', { name: 'plan.csv' });
 
   await waitFor(() => {
-    expect(rendered.getAllByRole('button', { name: 'Forget' })[0]).toBeEnabled();
+    expect(rendered.getAllByRole('button', { name: /^Actions for /u })[0]).toBeEnabled();
   });
 
   const before = ctx.countLists();
@@ -991,15 +1086,19 @@ test('it reads the list again when a forget ends while the list is on its way', 
 
   const rendered = ctx.renderPage();
 
-  const [forget] = await rendered.findAllByRole('button', { name: 'Forget' });
+  const [forget] = await rendered.findAllByRole('button', { name: /^Actions for /u });
 
   invariant(forget !== undefined, 'each file has a forget button');
 
+  await user.click(forget);
+
+  const item = rendered.getByRole('menuitem', { name: 'Forget' });
+
   await waitFor(() => {
-    expect(forget).toBeEnabled();
+    expect(item).toBeEnabled();
   });
 
-  await user.click(forget);
+  await user.click(item);
 
   expect(rendered.getByRole('group', { name: 'Forget this file' })).toHaveTextContent(
     'Other records and past conversations stay.',
@@ -1048,15 +1147,19 @@ test('it keeps a forgotten file away when the list cannot be read again', async 
 
   const rendered = ctx.renderPage();
 
-  const [forget] = await rendered.findAllByRole('button', { name: 'Forget' });
+  const [forget] = await rendered.findAllByRole('button', { name: /^Actions for /u });
 
   invariant(forget !== undefined, 'each file has a forget button');
 
+  await user.click(forget);
+
+  const item = rendered.getByRole('menuitem', { name: 'Forget' });
+
   await waitFor(() => {
-    expect(forget).toBeEnabled();
+    expect(item).toBeEnabled();
   });
 
-  await user.click(forget);
+  await user.click(item);
 
   expect(rendered.getByRole('group', { name: 'Forget this file' })).toHaveTextContent(
     'Other records and past conversations stay.',
@@ -1101,15 +1204,19 @@ test('it takes only the forgotten file away', async () => {
 
   const rendered = ctx.renderPage(undefined, [filesModule]);
 
-  const [forget] = await rendered.findAllByRole('button', { name: 'Forget' });
+  const [forget] = await rendered.findAllByRole('button', { name: /^Actions for /u });
 
   invariant(forget !== undefined, 'each file has a forget button');
 
+  await user.click(forget);
+
+  const item = rendered.getByRole('menuitem', { name: 'Forget' });
+
   await waitFor(() => {
-    expect(forget).toBeEnabled();
+    expect(item).toBeEnabled();
   });
 
-  await user.click(forget);
+  await user.click(item);
 
   const confirm = await rendered.findByRole('button', { name: 'Forget for good' });
 

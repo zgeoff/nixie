@@ -10,6 +10,7 @@ import { useItemOwners } from '../../system/owners/use-item-owners.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { MEMORY_FORGET_KEY } from './constants.ts';
 import { ForgottenItemsContext } from './forgotten-items-context.ts';
+import { formatMemorySubject } from './format-memory-meta.ts';
 import { MemoryBulkActions } from './memory-bulk-actions.tsx';
 import type { MemoryRow, MemorySearch } from './types.ts';
 
@@ -68,7 +69,19 @@ export function MemoryRows(props: MemoryRowsProps): ReactNode {
           <MemoryListRow
             key={row.itemID}
             label={row.shortID}
-            detail={[row.meta, ...formatOwnerParts(row.owned, owners)].join(' · ')}
+            detail={
+              <span className={css({ display: 'grid', gap: '1' })}>
+                {row.topic === undefined || row.topic === '' ? null : (
+                  <span className={css({ color: 'text', fontWeight: 'medium' })}>{row.topic}</span>
+                )}
+                <span className={css({ display: 'flex', columnGap: '3', flexWrap: 'wrap' })}>
+                  {row.held?.state === 'retired' ? <strong>Retired</strong> : null}
+                  {row.subject === null ? null : <span>{formatMemorySubject(row.subject)}</span>}
+                  {row.meta === undefined ? null : <span>{row.meta}</span>}
+                  <span>{formatOwnerParts(row.owned, owners).join(' · ')}</span>
+                </span>
+              </span>
+            }
             isDisabled={isForgetting || props.isSearching === true}
             isPicked={tickedIDs.has(row.itemID)}
             onPick={
@@ -92,11 +105,17 @@ export function MemoryRows(props: MemoryRowsProps): ReactNode {
               <span>{row.title}</span>
             ) : (
               <Link
+                aria-label={row.title}
                 data-memory-item={row.itemID}
                 search={{ ...props.search, item: row.itemID }}
                 to="/memory"
               >
-                {row.title}
+                <span>{row.title}</span>
+                {row.preview === undefined ? null : (
+                  <span className={css({ textStyle: 'note', color: 'text.muted', lineClamp: '2' })}>
+                    {row.preview}
+                  </span>
+                )}
               </Link>
             )}
           </MemoryListRow>

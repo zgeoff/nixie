@@ -89,7 +89,21 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
   return (
     <form
       aria-label="Connect the coding service"
-      className={pageStyles.stack}
+      className={css({
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0,1fr)',
+        gap: '5',
+        '& section': {
+          display: 'grid',
+          alignItems: 'start',
+          gridTemplateColumns: { base: 'minmax(0,1fr)', md: 'minmax(0,1fr) minmax(0,2fr)' },
+          gap: '4',
+          borderTopWidth: '1px',
+          borderColor: 'border.hairline',
+          paddingTop: '4',
+        },
+        '& section > div': { minWidth: '0' },
+      })}
       onSubmit={(event) => {
         event.preventDefault();
 
@@ -129,93 +143,97 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
         });
       }}
     >
-      <section className={pageStyles.stack} aria-label="Connection">
+      <section aria-label="Connection">
         <h2 className={pageStyles.subheading}>
           {props.service === null ? 'Connect a service' : 'Change the connection'}
         </h2>
-        <TextField
-          label="Address"
-          placeholder="https://coding.example.org"
-          required
-          autoCapitalize="none"
-          spellCheck={false}
-          value={draft.url}
-          onChange={(event) => {
-            change('url', event.target.value);
-          }}
-        />
-        <div
-          className={css({
-            display: 'grid',
-            gap: '4',
-            gridTemplateColumns: { md: 'repeat(2,minmax(0,1fr))' },
-          })}
-        >
+        <div className={pageStyles.stack}>
           <TextField
-            label="The name nixie signs in with"
-            placeholder="nixie"
+            label="Address"
+            placeholder="https://coding.example.org"
             required
             autoCapitalize="none"
             spellCheck={false}
-            value={draft.principal}
+            value={draft.url}
             onChange={(event) => {
-              change('principal', event.target.value);
+              change('url', event.target.value);
+            }}
+          />
+          <div
+            className={css({
+              display: 'grid',
+              gap: '4',
+              gridTemplateColumns: { md: 'repeat(2,minmax(0,1fr))' },
+            })}
+          >
+            <TextField
+              label="The name nixie signs in with"
+              placeholder="nixie"
+              required
+              autoCapitalize="none"
+              spellCheck={false}
+              value={draft.principal}
+              onChange={(event) => {
+                change('principal', event.target.value);
+              }}
+            />
+            <TextField
+              label="Key"
+              required
+              hint={props.service === null ? undefined : 'Paste the key again to save any changes.'}
+              placeholder="Paste the service key"
+              autoComplete="off"
+              onChange={(event) => {
+                setSaved(false);
+                setEdits(true);
+
+                connect.setSecret(event.target.value);
+              }}
+              type="password"
+              value={connect.secret}
+            />
+          </div>
+          <TextField
+            label="Private range, if the service is in one"
+            placeholder="192.168.1.0/24"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={draft.within}
+            onChange={(event) => {
+              change('within', event.target.value);
+            }}
+          />
+        </div>
+      </section>
+      <section aria-label="Where sessions run">
+        <h2 className={pageStyles.subheading}>Where sessions run</h2>
+        <div className={pageStyles.stack}>
+          <TextField
+            label="Machines, the usual one first"
+            required
+            placeholder="studio/default, attic/default"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={draft.targets}
+            hint="Separate daemon/target pairs with commas. The first is the default."
+            {...(isHeldBack && wrongTargets !== null
+              ? { error: `The coding service was not connected. ${wrongTargets}` }
+              : {})}
+            onChange={(event) => {
+              change('targets', event.target.value);
             }}
           />
           <TextField
-            label="Key"
-            required
-            hint={props.service === null ? undefined : 'Paste the key again to save any changes.'}
-            placeholder="Paste the service key"
-            autoComplete="off"
+            label="The usual coding agent, if not the service’s own"
+            placeholder="Use the service default"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={draft.agent}
             onChange={(event) => {
-              setSaved(false);
-              setEdits(true);
-
-              connect.setSecret(event.target.value);
+              change('agent', event.target.value);
             }}
-            type="password"
-            value={connect.secret}
           />
         </div>
-        <TextField
-          label="Private range, if the service is in one"
-          placeholder="192.168.1.0/24"
-          autoCapitalize="none"
-          spellCheck={false}
-          value={draft.within}
-          onChange={(event) => {
-            change('within', event.target.value);
-          }}
-        />
-      </section>
-      <section aria-label="Where sessions run" className={pageStyles.stack}>
-        <h2 className={pageStyles.subheading}>Where sessions run</h2>
-        <TextField
-          label="Machines, the usual one first"
-          required
-          placeholder="studio/default, attic/default"
-          autoCapitalize="none"
-          spellCheck={false}
-          value={draft.targets}
-          hint="List the machines nixie may use as daemon/target, separated by commas."
-          {...(isHeldBack && wrongTargets !== null
-            ? { error: `The coding service was not connected. ${wrongTargets}` }
-            : {})}
-          onChange={(event) => {
-            change('targets', event.target.value);
-          }}
-        />
-        <TextField
-          label="The usual coding agent, if not the service’s own"
-          placeholder="Use the service default"
-          autoCapitalize="none"
-          spellCheck={false}
-          value={draft.agent}
-          onChange={(event) => {
-            change('agent', event.target.value);
-          }}
-        />
       </section>
       {hasConflict ? (
         <div className={pageStyles.stack}>

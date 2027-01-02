@@ -6,8 +6,10 @@ import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { MemoryCard } from '../../system/design/memory-card/memory-card.tsx';
+import { ActionMenu } from '../../system/design/action-menu/action-menu.tsx';
+import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { VersionLayout } from '../../system/design/version-layout/version-layout.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
@@ -17,6 +19,7 @@ import { toWhoseInput } from '../../system/owners/to-whose-input.ts';
 import { useItemOwners } from '../../system/owners/use-item-owners.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
+import { WordDiff } from '../../system/text/word-diff.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { ForgottenItemsContext } from './forgotten-items-context.ts';
 import { formatMemoryMeta } from './format-memory-meta.ts';
@@ -25,13 +28,12 @@ import { MemoryEditForm } from './memory-edit-form.tsx';
 import { MemoryHistory } from './memory-history.tsx';
 import { MemorySources } from './memory-sources.tsx';
 import { MemoryWriter } from './memory-writer.tsx';
-import type { MemoryChange, MemoryItem } from './types.ts';
+import type { MemoryChange, MemoryItem, MemoryVersion } from './types.ts';
 import { useRefreshMemory } from './use-refresh-memory.ts';
 
 export interface MemoryItemViewProps {
   readonly itemID: string;
   readonly whose?: string | undefined;
-  readonly onClosed: () => void;
 }
 
 // One item as memory holds it now, with each change the owner may make at the version shown. A
@@ -43,7 +45,6 @@ export function MemoryItemView(props: MemoryItemViewProps): ReactNode {
   const isForgotten = forgotten !== null || removed.itemIDs.has(props.itemID);
   const panel = useRef<HTMLElement>(null);
 
-  // An item opens above its list even if the link was several pages down.
   useEffect(() => {
     panel.current?.focus();
   }, [props.itemID]);
@@ -63,20 +64,7 @@ export function MemoryItemView(props: MemoryItemViewProps): ReactNode {
   );
 
   return (
-    <MemoryCard aria-label="Opened item" ref={panel} tabIndex={-1}>
-      <div
-        className={css({
-          display: 'grid',
-          gridTemplateColumns: 'minmax(0,1fr) auto',
-          gap: '3',
-          alignItems: 'start',
-        })}
-      >
-        <h2 className={pageStyles.subheading}>
-          {!isForgotten && item !== undefined && item.gist !== '' ? item.gist : 'Opened item'}
-        </h2>
-        <Pressable kind="plain" size="small" label="Close" onClick={props.onClosed} />
-      </div>
+    <section className={pageStyles.stack} aria-label="Opened item" ref={panel} tabIndex={-1}>
       {isForgotten ? <p role="status">The item is forgotten.</p> : null}
       {isForgotten ? <AfterForgetLines /> : null}
       {!isForgotten && read.isPending ? (
@@ -106,11 +94,13 @@ export function MemoryItemView(props: MemoryItemViewProps): ReactNode {
         <MemoryItemBody
           item={item}
           onForgotten={() => {
+            removed.onForgotten([props.itemID]);
+
             setForgotten(true);
           }}
         />
       )}
-    </MemoryCard>
+    </section>
   );
 }
 
@@ -122,6 +112,7 @@ interface MemoryItemBodyProps {
 interface OpenedChange {
   readonly change: MemoryChange;
   readonly version: number;
+  readonly state: MemoryItem['state'];
 }
 
 const changeLabels = {
@@ -141,73 +132,155 @@ function MemoryItemBody(props: MemoryItemBodyProps): ReactNode {
   // confirmation is open can't move the change onto a version the owner never saw
   const [openedChange, setOpenedChange] = useState<OpenedChange | null>(null);
   const changes: MemoryChange[] = [item.state === 'active' ? 'retire' : 'restore', 'forget'];
+  const [chosen, setChosen] = useState<number | null>(null);
+  const version = chosen ?? item.version;
+  const versions = (item.history ?? []).filter((entry): entry is MemoryVersion => !entry.isRemoved);
+  const shown = versions.find((entry) => entry.version === version);
+  const previous = versions.find((entry) => entry.version === version - 1);
+  const older = versions.findLast((entry) => entry.version < version);
+  const newer = versions.find((entry) => entry.version > version);
+
+  const choose = (number: number) => {
+    const next = number === item.version ? null : number;
+
+    setChosen(next);
+  };
 
   return (
-    <>
-      <p className={css({ whiteSpace: 'pre-wrap' })}>{item.text}</p>
-      <p className={pageStyles.muted}>
-        {[formatMemoryMeta(item), ...formatOwnerParts(item, owners)].join(' · ')}
-      </p>
-      <div className={pageStyles.actions}>
-        <SystemSwitch
-          change={async (isSystem) => {
-            try {
-              await runOperation(mark, {
-                items: [{ itemID: item.itemID, version: item.version }],
-                isSystem,
-              });
-            } finally {
-              await refresh();
-            }
-          }}
-          isDisabled={isCatchingUp}
-          isSystem={item.isSystem}
-        />
-        <span className={pageStyles.muted}>Every agent can use a system memory.</span>
-      </div>
-      <PressWait press={mark} />
-      <p className={pageStyles.muted}>
-        Topic {item.topic === '' ? 'none' : item.topic}
-        {item.untilMs === null ? null : (
-          <>
-            {' · true until '}
-            <ShownTime atMs={item.untilMs} />
-          </>
-        )}
-        {' · '}
-        <MemoryWriter written={item} />
-      </p>
-      {item.quote === undefined ? null : <q>{item.quote}</q>}
-      <MemorySources sources={item.sources} />
-      <MemoryHistory item={item} />
-      {openedChange === null ? (
-        <div className={pageStyles.actions}>
-          {changes.map((next) => (
-            <button
-              className={pageStyles.button}
-              disabled={isCatchingUp}
-              key={next}
-              onClick={() => {
-                setOpenedChange({ change: next, version: item.version });
+    <VersionLayout
+      latest={item.version}
+      version={version}
+      history={<MemoryHistory item={item} version={version} onVersion={choose} />}
+      older={
+        older === undefined ? null : (
+          <Pressable
+            kind="plain"
+            size="small"
+            label="Older"
+            onClick={() => {
+              choose(older.version);
+            }}
+          />
+        )
+      }
+      newer={
+        newer === undefined ? null : (
+          <Pressable
+            kind="plain"
+            size="small"
+            label="Newer"
+            onClick={() => {
+              choose(newer.version);
+            }}
+          />
+        )
+      }
+      current={
+        chosen === null ? null : (
+          <Pressable
+            kind="plain"
+            size="small"
+            label="Latest version"
+            onClick={() => {
+              setChosen(null);
+            }}
+          />
+        )
+      }
+    >
+      <div hidden={chosen !== null}>
+        <div className={pageStyles.stack}>
+          <div className={pageStyles.rowHeader}>
+            <div className={pageStyles.actions}>
+              <SystemSwitch
+                change={async (isSystem) => {
+                  try {
+                    await runOperation(mark, {
+                      items: [{ itemID: item.itemID, version: item.version }],
+                      isSystem,
+                    });
+                  } finally {
+                    await refresh();
+                  }
+                }}
+                isDisabled={isCatchingUp}
+                isSystem={item.isSystem}
+              />
+              <span className={pageStyles.muted}>
+                {item.state === 'retired' ? 'Retired' : null}{' '}
+                {formatOwnerParts(item, owners).join(' · ')}
+              </span>
+            </div>
+            <ActionMenu
+              label="Memory actions"
+              items={changes.map((next) => ({
+                label: changeLabels[next],
+                disabled: isCatchingUp,
+                onSelect: () => {
+                  setOpenedChange({ change: next, version: item.version, state: item.state });
+                },
+              }))}
+            />
+          </div>
+          <PressWait press={mark} />
+          <MemoryEditForm item={item} />
+          <p className={pageStyles.muted}>
+            <MemoryWriter written={item} /> · <ShownTime atMs={item.editedAtMs} />
+          </p>
+          <Disclosure label="Memory details">
+            <p>{formatMemoryMeta(item)}</p>
+            <p>Every agent can use a system memory.</p>
+          </Disclosure>
+          {item.quote === undefined ? null : <q>{item.quote}</q>}
+          <MemorySources sources={item.sources} />
+          {openedChange === null ? null : (
+            <MemoryChangeConfirmation
+              change={openedChange.change}
+              item={item}
+              onClosed={() => {
+                setOpenedChange(null);
               }}
-              type="button"
-            >
-              {changeLabels[next]}
-            </button>
-          ))}
+              version={openedChange.version}
+              state={openedChange.state}
+              onForgotten={props.onForgotten}
+            />
+          )}
         </div>
-      ) : (
-        <MemoryChangeConfirmation
-          change={openedChange.change}
-          item={item}
-          onClosed={() => {
-            setOpenedChange(null);
-          }}
-          version={openedChange.version}
-          onForgotten={props.onForgotten}
-        />
+      </div>
+      {chosen !== null && shown === undefined ? (
+        <p role="status">Version {version} is no longer available.</p>
+      ) : null}
+      {chosen !== null && shown !== undefined ? (
+        <div className={pageStyles.stack}>
+          <span className={pageStyles.muted}>
+            Read only · <ShownTime atMs={shown.atMs} /> · <MemoryWriter written={shown} />
+          </span>
+          <p className={css({ whiteSpace: 'pre-wrap', textStyle: 'panelField' })}>
+            {shown.text ?? 'No words kept.'}
+          </p>
+          {shown.gist !== null && shown.gist !== '' ? <p>{shown.gist}</p> : null}
+          {shown.topic !== null && shown.topic !== '' ? <p>Topic · {shown.topic}</p> : null}
+          {shown.untilMs === null ? null : (
+            <p>
+              True until <ShownTime atMs={shown.untilMs} />
+            </p>
+          )}
+          {shown.quote === undefined ? null : <q>{shown.quote}</q>}
+          <MemorySources sources={shown.sources} />
+        </div>
+      ) : null}
+      {shown === undefined || previous === undefined ? null : (
+        <Disclosure key={version} label={`Changes since version ${previous.version}`}>
+          {shown.text === null || previous.text === null ? null : (
+            <WordDiff before={previous.text} after={shown.text} />
+          )}
+          {shown.topic === previous.topic ? null : (
+            <p>
+              Moved from {previous.topic ?? 'no topic'} to {shown.topic ?? 'no topic'}
+            </p>
+          )}
+        </Disclosure>
       )}
-      <MemoryEditForm item={item} />
-    </>
+    </VersionLayout>
   );
 }

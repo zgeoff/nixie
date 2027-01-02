@@ -8,11 +8,11 @@ note to it, and a model can add a reflection.
 
 - kept-line: the turn that kept a moment ends with the line "Kept a moment", the link "Open" and an
   offer to add a note. "Skip" closes the offer in this browser for good.
-- list: `/moments` shows the textbox "Words", the button "Search", the checkbox "Show retired
-  moments", the button "Export" and the list "Moments".
-- moment-page: a moment's page shows the title, the regions "Your note", "Reflections", "Linked
-  memories" and "The conversation", and the buttons "Move the edges" and "Forget this moment". A
-  tool use opens to the words that the moment kept.
+- list: type in "Words" at `/moments`. Check the matches as you type. Try "Show retired moments" and
+  "Export".
+- moment-page: read the saved conversation and open a tool call. Check the note, reflections and
+  linked memories. Press "Edit message range" to choose the first and last messages. Check the
+  original conversation after changing the range.
 - linked-memories: "Link a memory" searches the memories by their words and links the one that the
   user picks. Each linked memory shows its short ID as a link to its page, its words and "Remove the
   link".
@@ -23,8 +23,8 @@ note to it, and a model can add a reflection.
   names nor the combobox.
 - retired: a moment that the assistant retired leaves the list. "Show retired moments" brings it
   back.
-- forget: forget a message from the page and check for a gap in the moment. Press "Forget this
-  moment" and confirm. You can still open the conversation.
+- forget: choose "Forget" in "Message actions" and check for a gap in the moment and in the original
+  conversation. Choose "Forget this moment" in "Moment actions" to remove the moment alone.
 
 ## How a user reaches it
 
@@ -41,7 +41,7 @@ below, then [send another message](feature-chat.md#how-to-drive-it). Count log e
 bun verify action script-reply --keep-moment '{"title":"How the garden gets watered","messages":4}' --text 'Kept it.'
 bun verify browser snapshot --until-text 'Kept a moment'
 bun verify browser click --role link --name 'Open'
-bun verify browser snapshot --until-text 'Forget this moment'
+bun verify browser snapshot --until-text 'Edit message range'
 ```
 
 Find both messages in the moment and open `memory_remember`. To check a forget, keep a moment with a
@@ -52,8 +52,8 @@ Link a memory you still have.
 
 ```wringer
 bun verify browser click --role button --name 'Link a memory'
-bun verify browser type --role textbox --name 'Words in the memory' --value bees
-bun verify browser click --role button --name Search
+bun verify browser type --label 'Words in the memory' --value bees
+bun verify browser snapshot --until-text 'Link this memory'
 bun verify browser click --role button --name 'Link this memory'
 bun verify browser snapshot --until-text 'Remove the link'
 ```

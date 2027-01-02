@@ -44,31 +44,69 @@ function setupTest() {
   const stub = buildStubNixie({});
 
   stub.updateValueByInput('notebook.list', (input) => ({
-    notes: notes.filter((note) => note.isPrivate === pickField(input, 'isPrivate')),
+    notes: notes.filter(
+      (note) =>
+        pickField(input, 'isPrivate') === undefined ||
+        note.isPrivate === pickField(input, 'isPrivate'),
+    ),
     next: null,
   }));
 
   return stub;
 }
 
-test('it lists the assistant’s own notes below the other notes', async () => {
-  const rendered = renderWithRouter(
-    <NotebookPage onSearch={() => {}} search={{ retired: true }} />,
-    { nixie: setupTest().nixie },
-  );
+test('it reads both kinds of note in one page and marks only notes to self', async () => {
+  const stub = setupTest();
 
-  const ownNotes = await rendered.findByRole('region', { name: "The assistant's own notes" });
+  const page = renderWithRouter(<NotebookPage onSearch={() => {}} search={{ retired: true }} />, {
+    nixie: stub.nixie,
+  });
 
-  await within(ownNotes).findByRole('link', { name: 'Garden plan' });
+  await page.findByRole('link', { name: 'Garden plan' });
 
-  const rows = rendered.getAllByRole('listitem').map((row) => row.textContent);
+  const rows = within(page.getByRole('list', { name: 'Notes' })).getAllByRole('listitem');
 
-  expect(rows).toStrictEqual([
-    expect.stringMatching(/^Shed plan0 notes link here · edited /u),
-    expect.stringMatching(
-      /^Garden planRetired · Tags: garden, beds · 1 note links here · edited /u,
-    ),
+  expect(rows.map((row) => within(row).getByRole('link').textContent)).toStrictEqual([
+    'Garden plan',
+    'Shed plan',
   ]);
+
+  expect(rows[0]).toHaveTextContent('Note to self');
+  expect(rows[0]).toHaveTextContent('Retired');
+  expect(rows[1]).not.toHaveTextContent('Note to self');
+
+  expect(
+    stub.calls.filter((call) => call.operation === 'notebook.list').map((call) => call.input),
+  ).toStrictEqual([{ include: 'all' }]);
+});
+
+test('it completes a tag from the current notes and removes it without losing the other filters', async () => {
+  const stub = setupTest();
+  const user = userEvent.setup();
+
+  const page = renderLivePages({
+    stub,
+    module: buildNotebookModule({ linkedRecords: [] }),
+    path: '/notebook?retired=true',
+  });
+
+  await page.findByRole('link', { name: 'Garden plan' });
+
+  const tags = page.getByRole('combobox', { name: 'Tags' });
+
+  await user.type(tags, 'gar{ArrowDown}{Enter}');
+
+  const remove = await page.findByRole('button', { name: 'Remove garden' });
+
+  expect(page.router.state.location.search).toStrictEqual({ tags: 'garden', retired: true });
+
+  await user.click(remove);
+
+  await waitFor(() => {
+    expect(page.router.state.location.search).toStrictEqual({ retired: true });
+  });
+
+  expect(tags).toHaveFocus();
 });
 
 test.each([
@@ -110,9 +148,68 @@ test.each([
     await expect(rendered.findByText('Sow the beans in May.')).resolves.toBeVisible();
 
     expect(rendered.getByText(row.expected)).toBeVisible();
-    expect(rendered.getByText(/The assistant's own notes/u)).toBeVisible();
+    expect(rendered.getByText(/Note to self/u)).toBeVisible();
   },
 );
+
+test('it keeps searching for notes to self when the first page has none', async () => {
+  const stub = setupTest();
+  const user = userEvent.setup();
+
+  const note = {
+    noteID: 'one',
+    shortID: 'nte1',
+    agentID: 'agent-1',
+    isSystem: false,
+    version: 1,
+    editedAtMs: 1_800_000_000_000,
+    isRetired: false,
+    linkedFromCount: 0,
+    tags: [],
+    isChecklist: false,
+    match: 'Plan the route.',
+  };
+
+  stub.updateValueByInput('notebook.find', (input) => {
+    const last = pickField(input, 'after') === 20;
+
+    return {
+      notes: [
+        {
+          ...note,
+          noteID: last ? 'two' : 'one',
+          isPrivate: last,
+          title: last ? 'A walk' : 'A trip',
+        },
+      ],
+      next: last ? null : 20,
+      searchedBy: 'words',
+      isMeaningPartial: false,
+    };
+  });
+
+  const page = renderWithRouter(
+    <NotebookPage search={{ query: 'route', self: true }} onSearch={() => {}} />,
+    { nixie: stub.nixie },
+  );
+
+  const next = await page.findByRole('button', { name: 'Load more' });
+
+  expect(page.getByText('No notes to self on these pages.')).toBeVisible();
+  expect(page.queryByText('A trip')).toBeNull();
+
+  await user.click(next);
+  await page.findByRole('link', { name: 'A walk' });
+
+  expect(page.queryByText('No notes to self on these pages.')).toBeNull();
+
+  expect(
+    stub.calls.filter((call) => call.operation === 'notebook.find').map((call) => call.input),
+  ).toStrictEqual([
+    { query: 'route', include: 'current' },
+    { query: 'route', include: 'current', after: 20 },
+  ]);
+});
 
 test('it reports a word search for the excluded owner name in the default mode', async () => {
   const stub = buildStubNixie({
@@ -200,7 +297,7 @@ test('it searches for the words and tags you type, without the spaces around the
   const words = await rendered.findByRole('searchbox', { name: 'Words' });
 
   await user.type(words, ' beans ');
-  await user.type(rendered.getByRole('textbox', { name: 'Tags' }), ' garden, beds ');
+  await user.type(rendered.getByRole('combobox', { name: 'Tags' }), ' garden, beds ');
   await user.click(rendered.getByRole('button', { name: 'Search' }));
 
   expect(searches).toStrictEqual([{ query: 'beans', tags: 'garden, beds' }]);
@@ -266,7 +363,7 @@ test('it keeps the words and tags when you include retired notes', async () => {
   const words = await rendered.findByRole('searchbox', { name: 'Words' });
 
   await user.type(words, 'beans');
-  await user.type(rendered.getByRole('textbox', { name: 'Tags' }), 'garden');
+  await user.type(rendered.getByRole('combobox', { name: 'Tags' }), 'garden');
   await user.click(rendered.getByRole('checkbox', { name: 'Show retired' }));
 
   expect(searches).toStrictEqual([{ query: 'beans', tags: 'garden', retired: true }]);
@@ -286,7 +383,7 @@ test('it refuses a search of more than 10 tags without sending it', async () => 
     { nixie: setupTest().nixie },
   );
 
-  const tags = await rendered.findByRole('textbox', { name: 'Tags' });
+  const tags = await rendered.findByRole('combobox', { name: 'Tags' });
 
   await user.type(tags, 'a, b, c, d, e, f, g, h, i, j, k{Enter}');
 
@@ -322,13 +419,13 @@ test('it waits for the last tag before sending a pending word search', async () 
 
   jest.advanceTimersByTime(120);
 
-  await user.type(rendered.getByRole('textbox', { name: 'Tags' }), 'wall');
+  await user.type(rendered.getByRole('combobox', { name: 'Tags' }), 'wall');
 
   jest.advanceTimersByTime(100);
 
   const early = [...searches];
 
-  jest.advanceTimersByTime(100);
+  await user.keyboard('{Enter}');
 
   expect({ early, searches }).toStrictEqual({
     early: [],

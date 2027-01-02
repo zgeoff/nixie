@@ -5,22 +5,30 @@ import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { buildSubjectNameKey } from '../../system/subjects/build-subject-name-key.ts';
 
 // What each module can say of the file. A module that fails to answer leaves its part out.
-export function useFileOrigins(file: ListedFile): readonly Origin[] {
+export interface FileOrigin extends Origin {
+  readonly area?: string | undefined;
+}
+
+export function useFileOrigins(file: ListedFile): readonly FileOrigin[] {
   const modules = useWebModules();
   const read = useReadAct();
+  const sources = modules.filter((module) => module.describeFile !== undefined);
 
   return useQueries({
-    queries: modules
-      .filter((module) => module.describeFile !== undefined)
-      .map((module) => ({
-        queryKey: [
-          ...buildSubjectNameKey(module.subjects?.types[0] ?? module.name),
-          'file',
-          module.name,
-          file.file,
-        ],
-        queryFn: () => module.describeFile?.(file, read) ?? Promise.resolve(null),
-      })),
-    combine: (answers) => answers.flatMap((answer) => answer.data ?? []),
+    queries: sources.map((module) => ({
+      queryKey: [
+        ...buildSubjectNameKey(module.subjects?.types[0] ?? module.name),
+        'file',
+        module.name,
+        file.file,
+      ],
+      queryFn: () => module.describeFile?.(file, read) ?? Promise.resolve(null),
+    })),
+    combine: (answers) =>
+      answers.flatMap((answer, index) =>
+        answer.data === null || answer.data === undefined || answer.isError
+          ? []
+          : [{ ...answer.data, area: sources[index]?.area }],
+      ),
   });
 }

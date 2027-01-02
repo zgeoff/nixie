@@ -52,8 +52,8 @@ export function SessionHistory(props: SessionHistoryProps): ReactNode {
   const events = (read.data?.pages ?? []).flatMap((page) => page?.history ?? []);
 
   return (
-    <section aria-label="Its history" className={pageStyles.stack}>
-      <ListHeading title="Its history" detail="Newest first" />
+    <section aria-label="History" className={pageStyles.stack}>
+      <ListHeading title="History" detail="Newest first" />
       {read.isPending ? (
         <p role="status" className={pageStyles.muted}>
           Loading its history…
@@ -78,7 +78,7 @@ export function SessionHistory(props: SessionHistoryProps): ReactNode {
             }
           }}
           sentence={
-            read.isFetchNextPageError ? 'Earlier events did not load.' : 'Its history did not load.'
+            read.isFetchNextPageError ? 'Earlier events did not load.' : 'History did not load.'
           }
         />
       ) : null}
@@ -107,7 +107,37 @@ function HistoryRow(props: HistoryRowProps): ReactNode {
   const event = props.event;
 
   return (
-    <li className={pageStyles.row}>
+    <li
+      className={css({
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0,1fr)',
+        gap: '2',
+        paddingBlock: '3',
+        paddingInlineStart: '4',
+        borderInlineStartWidth: '2px',
+        borderColor: 'border.slip',
+        position: 'relative',
+        _before: {
+          content: '""',
+          position: 'absolute',
+          top: '1.15rem',
+          left: '-6px',
+          width: '10px',
+          height: '10px',
+          borderRadius: 'round',
+          borderWidth: '1px',
+          borderColor: 'border.block',
+          backgroundColor: 'bright.sky',
+        },
+        '&[data-issue]::before': { backgroundColor: 'bright.pink' },
+      })}
+      data-issue={
+        event.what === 'blocked' ||
+        event.what === 'message-failed' ||
+        event.what === 'message-unsure' ||
+        undefined
+      }
+    >
       <span className={pageStyles.muted}>
         <strong className={css({ color: 'text', textStyle: 'noteStrong' })}>
           {formatSessionEvent(event.what)}

@@ -21,15 +21,19 @@ const panel = css({
   margin: 0,
   padding: '1',
   width: 'max-content',
-  minWidth: '9rem',
-  maxWidth: 'calc(100vw - 24px)',
+
+  // A wrapping row can set min-width to zero on every child, including its open menu.
+  '&[popover]': {
+    minWidth: 'min(9rem, 100vw - 24px)',
+    maxWidth: 'calc(100vw - 24px)',
+  },
   maxHeight: 'min(20rem, 50dvh)',
   overflowY: 'auto',
   overscrollBehavior: 'contain',
   zIndex: 10,
-  backgroundColor: 'bg.card',
+  backgroundColor: 'bg.raised',
   color: 'text',
-  borderColor: 'border.card',
+  borderColor: 'border.ground',
   borderWidth: 'block',
   borderRadius: 'panelField',
   boxShadow: '3px 3px 0 {colors.bg.slip}',

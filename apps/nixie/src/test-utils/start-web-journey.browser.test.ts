@@ -1828,10 +1828,13 @@ test('it remembers what you tell it, and shows on the Memory page which words of
   await ctx.openPage('Memory');
   await ctx.openPageLink('morning watering');
   await ctx.waitForSelector('ul[aria-label=Sources]');
+  await ctx.waitForText('The sun is too strong after nine.');
 
-  const item = await ctx.waitForText('The sun is too strong after nine.');
+  const memory = await ctx.view.evaluate(
+    'document.querySelector(\'textarea[aria-label="What nixie remembers"]\').value',
+  );
 
-  expect(item).toInclude('Waters before nine');
+  expect(memory).toBe('Waters before nine');
 
   await ctx.clickButton('Close');
   await ctx.waitForSelector('a[data-memory-item]:focus');
@@ -1859,6 +1862,31 @@ test('it remembers what you tell it, and shows on the Memory page which words of
   }))()`);
 
   expect(search).toStrictEqual({ focus: true, fits: true });
+
+  await ctx.openPageLink('morning watering');
+  await ctx.waitForSelector('form[aria-label="Edit memory"]');
+  await ctx.clickButton('History');
+  await ctx.waitForSelector('dialog[aria-label="History"] button[aria-current=true]:focus');
+  await ctx.view.press('Escape');
+  await ctx.waitForSelector('body:not(:has(dialog[open]))');
+  await ctx.writeField('textarea[aria-label="What nixie remembers"]', 'Waters before eight');
+  await ctx.clickButton('Discard changes');
+  await ctx.waitForPaint();
+
+  const unchanged = await ctx.view.evaluate(
+    `document.querySelector('textarea[aria-label="What nixie remembers"]').value`,
+  );
+
+  expect(unchanged).toBe('Waters before nine');
+
+  await ctx.clickButton('Close');
+  await ctx.waitForSelector('a[data-memory-item]:focus');
+
+  const restoredSearch = await ctx.view.evaluate(
+    `document.querySelector('main input[type=search]').value`,
+  );
+
+  expect(restoredSearch).toBe('morning');
 });
 
 test('it keeps the phone search when you open a moment and return', async () => {
@@ -1930,7 +1958,20 @@ test('it keeps the phone search when you open a moment and return', async () => 
   expect(missed).toBe(false);
 
   await ctx.openPageLink('Painted pebbles');
-  await ctx.waitForText('Move the edges');
+  await ctx.clickButton('Edit message range');
+  await ctx.waitForSelector('dialog[aria-label="Edit message range"] input[name="first"]:checked');
+  await ctx.waitForSelector('dialog input[name="last"]:checked');
+  await ctx.clickButton('Cancel');
+  await ctx.waitForSelector('body:not(:has(dialog[open]))');
+  await ctx.waitForSelector('ol[aria-label="Conversation"] button[aria-label="Message actions"]');
+  await ctx.clickButton('Message actions');
+  await ctx.waitForSelector('[role="menuitem"]');
+  await ctx.clickButton('Forget');
+  await ctx.waitForText('original conversation');
+  await ctx.clickButton('Keep');
+  await ctx.waitForSelector('body:not(:has(dialog[open]))');
+  await ctx.waitForSelector('main a[href^="/moments?"]');
+  await ctx.view.scrollTo('main a[href^="/moments?"]');
   await ctx.view.click('main a[href^="/moments?"]');
   await ctx.waitForSelector(search);
   await ctx.waitForText('Painted pebbles');

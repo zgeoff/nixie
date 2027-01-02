@@ -2,13 +2,12 @@ import type { OutputOf } from '@heynixie/contract';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
+import { ActionMenu } from '../../system/design/action-menu/action-menu.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { TextAction } from '../../system/design/text-action/text-action.tsx';
 import { formatFileSize } from '../../system/files/format-file-size.ts';
 import { Thumbnail } from '../../system/files/thumbnail.tsx';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
-import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { FILE_SUBJECT_TYPE } from '../../system/subjects/constants.ts';
@@ -31,8 +30,6 @@ export interface FileTileProps {
   readonly mark: string | null;
 
   readonly onForgotten: () => void;
-  readonly isOriginForgotten: boolean;
-  readonly onOriginForgotten: (id: string) => void;
 }
 
 const tile = css({
@@ -48,20 +45,34 @@ const tile = css({
   padding: '4',
   '&[hidden]': { display: 'none' },
   '& [data-facts]': { flex: '1' },
+  '& [data-preview]': {
+    display: 'grid',
+    placeItems: 'center',
+    borderRadius: 'panelField',
+    backgroundColor: 'bg.slip',
+    height: '9rem',
+  },
+  '& [data-preview] > span:has(img)': {
+    width: 'full',
+    height: 'full',
+    overflow: 'hidden',
+    borderRadius: 'panelField',
+  },
 });
 
 const row = css({
   display: 'grid',
   alignItems: 'center',
-  gap: { base: '3', md: '4' },
-  gridTemplateColumns: { base: '3rem minmax(0,1fr)', md: '5rem minmax(0,1fr) auto' },
+  gap: { base: '2', md: '4' },
+  gridTemplateColumns: { base: '3rem minmax(0,1fr) auto', md: '3.5rem minmax(0,1fr) auto' },
   minWidth: '0',
   borderBottomWidth: '1px',
   borderColor: 'border.hairline',
-  paddingBlock: '4',
+  paddingBlock: '3',
   '&[hidden]': { display: 'none' },
-  '& [data-actions]': { gridColumn: { base: '1 / -1', md: 'auto' } },
-  '& [data-preview] > span:first-child': { height: { base: '3rem', md: '5rem' } },
+  '& [data-actions]': { _phone: { flexDirection: 'column', gap: '1' } },
+  '& [role=alert]': { gridColumn: '1/-1' },
+  '& [data-preview] > span:first-child': { height: { base: '3rem', md: '3.5rem' } },
   '& [data-preview] > span:has(img)': { borderRadius: 'panelField', backgroundColor: 'bg.slip' },
 });
 
@@ -92,7 +103,7 @@ const stamp = css({
   },
 });
 
-const nameLine = css({ textStyle: 'panelTitle', _phone: { textStyle: 'menuPlace' } });
+const nameLine = css({ textStyle: 'listTitle', _phone: { textStyle: 'menuPlace' } });
 
 const facts = css({
   display: 'flex',
@@ -106,7 +117,7 @@ const facts = css({
 const actions = css({
   display: 'flex',
   alignItems: 'center',
-  gap: '5',
+  gap: '2',
   rowGap: '2',
   flexWrap: 'wrap',
   maxWidth: 'full',
@@ -121,12 +132,7 @@ export function FileTile(props: FileTileProps): ReactNode {
   const name = formatFileName(file.name);
   const named = { id: file.file, name };
   const origins = useFileOrigins(file);
-  const madeWith = file.madeWith;
-
-  const SourceControl = useWebModules().find(
-    (module) => madeWith !== null && module.subjects?.types.includes(madeWith.type) === true,
-  )?.SourceControl;
-
+  const download = useFileDownload(named);
   const isCatchingUp = useCatchingUp('files.list');
   const [isForgetting, setForgetting] = useState(false);
 
@@ -172,58 +178,64 @@ export function FileTile(props: FileTileProps): ReactNode {
             </span>
           )}
         </div>
-        <span className={pageStyles.muted}>
-          {describeMediaType(file.mediaType)} · {formatFileSize(file.bytes)}
-        </span>
-        <span className={pageStyles.muted}>
-          Saved <ShownTime atMs={file.savedAtMs} />
-        </span>
-        <FileOrigins origins={origins} />
-        {SourceControl === undefined ||
-        madeWith === null ||
-        props.isOriginForgotten ||
-        isForgetting ? null : (
-          <SourceControl
-            subject={madeWith}
-            shownBy="files.list"
-            onForgotten={props.onOriginForgotten}
-          />
-        )}
-      </div>
-      {isForgetting ? (
         <div
           className={css({
-            gridColumn: '1 / -1',
-            padding: '3',
-            borderRadius: 'panelField',
-            backgroundColor: 'bg.slip',
+            display: 'flex',
+            gap: '1',
+            columnGap: '3',
+            flexWrap: 'wrap',
+            textStyle: 'note',
+            color: 'text.muted',
           })}
         >
-          <ForgetConfirmation
-            label="Forget this file"
-            onClosed={() => {
-              setForgetting(false);
-            }}
-            onForgotten={props.onForgotten}
-            question="Forget this file for good? nixie erases its name and its bytes."
-            shownBy="files.list"
-            subject={{ type: FILE_SUBJECT_TYPE, id: file.file }}
-          />
+          <span>
+            {describeMediaType(file.mediaType)} · {formatFileSize(file.bytes)}
+          </span>
+          <span>
+            Saved <ShownTime atMs={file.savedAtMs} />
+          </span>
         </div>
-      ) : (
-        <div className={actions} data-actions="">
-          <Download file={named} />
-          <TextAction
-            disabled={isCatchingUp}
-            onClick={() => {
-              setForgetting(true);
-            }}
-            size="quiet"
-          >
-            Forget
-          </TextAction>
-        </div>
+        <FileOrigins origins={origins} />
+      </div>
+      <div className={actions} data-actions="">
+        <Pressable
+          aria-label={`Download ${name}`}
+          disabled={download.isPending}
+          aria-busy={download.isPending}
+          icon="download"
+          kind="plain"
+          shape="round"
+          onClick={download.start}
+          size="small"
+        />
+        <ActionMenu
+          label={`Actions for ${name}`}
+          items={[
+            {
+              label: 'Forget',
+              disabled: isCatchingUp,
+              onSelect: () => {
+                setForgetting(true);
+              },
+            },
+          ]}
+        />
+      </div>
+      {download.failure === null ? null : (
+        <FileFailure failure={download.failure} sentence="The download did not finish." />
       )}
+      {isForgetting ? (
+        <ForgetConfirmation
+          label="Forget this file"
+          onClosed={() => {
+            setForgetting(false);
+          }}
+          onForgotten={props.onForgotten}
+          question={`This erases “${name}” and its contents.`}
+          shownBy="files.list"
+          subject={{ type: FILE_SUBJECT_TYPE, id: file.file }}
+        />
+      ) : null}
     </li>
   );
 }
@@ -281,27 +293,6 @@ function ImagePreview(props: ImagePreviewProps): ReactNode {
           }}
         />
       ) : null}
-    </>
-  );
-}
-
-function Download(props: NamedFileProps): ReactNode {
-  const download = useFileDownload(props.file);
-
-  return (
-    <>
-      <Pressable
-        aria-label={`Download ${props.file.name}`}
-        disabled={download.isPending}
-        icon="download"
-        kind="plain"
-        label={download.isPending ? 'Saving…' : 'Download'}
-        onClick={download.start}
-        size="small"
-      />
-      {download.failure === null ? null : (
-        <FileFailure failure={download.failure} sentence="The download did not finish." />
-      )}
     </>
   );
 }

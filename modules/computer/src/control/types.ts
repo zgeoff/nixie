@@ -5,6 +5,7 @@ import type { DesktopFacts, GuestConnection } from '../session/types.ts';
 // says who holds the desktop: the page that hears it, another one, or nobody.
 export type PageNews =
   | { readonly kind: 'idle' }
+  | { readonly kind: 'unavailable' }
   | { readonly kind: 'preview'; readonly generation: number }
   | { readonly kind: 'moving' }
   | { readonly kind: 'failed' }

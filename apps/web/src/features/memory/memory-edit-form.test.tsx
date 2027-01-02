@@ -51,22 +51,26 @@ test('it saves over your own save when the page has not read the item again', as
 
   const rendered = render(<MemoryEditForm item={buildMockMemoryItem()} />, { nixie: stub.nixie });
   const gist = rendered.getByLabelText('In one line');
-  const save = rendered.getByRole('button', { name: 'Save' });
+
+  expect(rendered.queryByRole('button', { name: 'Save' })).toBeNull();
 
   await user.type(gist, ' plan');
+
+  const save = rendered.getByRole('button', { name: 'Save' });
+
   await user.click(save);
 
   await waitFor(() => {
-    expect(save).toBeDisabled();
+    expect(rendered.queryByRole('button', { name: 'Save' })).toBeNull();
   });
 
   await user.type(gist, 's');
 
-  await waitFor(() => {
-    expect(save).toBeEnabled();
-  });
+  const nextSave = await rendered.findByRole('button', { name: 'Save' });
 
-  await user.click(save);
+  expect(nextSave).toBeEnabled();
+
+  await user.click(nextSave);
 
   await waitFor(() => {
     expect(stub.calls.map((call) => call.input)).toStrictEqual([
@@ -113,7 +117,7 @@ test('it blocks submission of a blank correction even from the form', async () =
 
   await user.clear(rendered.getByLabelText('What nixie remembers'));
 
-  fireEvent.submit(rendered.getByRole('form', { name: 'Correct this item' }));
+  fireEvent.submit(rendered.getByRole('form', { name: 'Edit memory' }));
 
   await user.tab();
 

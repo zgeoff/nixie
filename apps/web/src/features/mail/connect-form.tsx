@@ -42,19 +42,14 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
       }}
     >
       <div>
-        <h2 className={pageStyles.subheading}>A mailbox of nixie’s own</h2>
-        <p>
-          Use a separate Fastmail account. Anyone who can use its token can read and send mail as
-          that account.
-        </p>
+        <h2 className={pageStyles.subheading}>Connect Fastmail</h2>
         <p className={pageStyles.muted}>
-          Once connected, nixie picks up new mail. It leaves older messages at Fastmail.
+          Use a separate mailbox for nixie. Only new mail arrives here.
         </p>
       </div>
       <div className={pageStyles.stack}>
         <TextField
           label="Address"
-          hint="Use the address you set up for nixie. Keep your personal inbox separate."
           required
           autoCapitalize="none"
           autoComplete="off"
@@ -69,7 +64,7 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
         />
         <TextField
           label="API token"
-          hint="In that Fastmail account, open Settings, then Privacy & Security. Create an API token with permission to read and send mail. Paste it here and keep it out of chat."
+          hint="In Fastmail, open Settings → Privacy & Security. Create a token with permission to read and send mail."
           required
           placeholder="Paste the Fastmail API token"
           autoComplete="off"

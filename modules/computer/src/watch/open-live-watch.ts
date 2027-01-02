@@ -43,6 +43,13 @@ export function openLiveWatch(
     return joinScreen(plan, run, socket, expected);
   }
 
+  if (plan.desktop.sandboxes === null) {
+    socket.send(JSON.stringify({ kind: 'unavailable' } satisfies PageNews));
+    socket.close();
+
+    return { receive: () => {}, closed: () => {} };
+  }
+
   let screen: ConnectionHandlers | null = null;
   let generation = 0;
 

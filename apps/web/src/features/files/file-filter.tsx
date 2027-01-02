@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { SegmentedControl } from '../../system/design/segmented-control/segmented-control.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { FileKind } from './types.ts';
 
 export interface FileFilterProps {
@@ -7,20 +8,22 @@ export interface FileFilterProps {
   readonly onKind: (kind: FileKind | undefined) => void;
 }
 
-const filters = [
-  { value: undefined, label: 'All' },
-  { value: 'image', label: 'Images' },
-  { value: 'other', label: 'Other files' },
-] as const;
-
-// Lists every file, the images alone, or the rest.
+// An older bookmark may still limit this page to one kind of file.
 export function FileFilter(props: FileFilterProps): ReactNode {
-  return (
-    <SegmentedControl
-      label="Filter files"
-      options={filters}
-      value={props.kind}
-      onChange={props.onKind}
-    />
+  return props.kind === undefined ? null : (
+    <div className={pageStyles.actions}>
+      <span className={pageStyles.muted}>
+        {props.kind === 'image' ? 'Image files only' : 'Other files only'}
+      </span>
+      <Pressable
+        label="Show all files"
+        kind="plain"
+        size="small"
+        icon="close"
+        onClick={() => {
+          props.onKind(undefined);
+        }}
+      />
+    </div>
   );
 }

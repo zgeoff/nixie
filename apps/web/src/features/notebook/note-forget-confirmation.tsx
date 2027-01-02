@@ -4,6 +4,9 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { ConfirmButtons } from '../../system/design/confirm-buttons/confirm-buttons.tsx';
+import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import {
   BACKUPS_KEEP_FORGOTTEN_TEXT,
@@ -60,36 +63,50 @@ export function NoteForgetConfirmation(props: NoteForgetConfirmationProps): Reac
   const hasChanged = asked !== null && asked.newestVersion !== props.newestVersion;
 
   return (
-    <div aria-label="Forget this note" className={pageStyles.confirmation} role="group">
-      {hasChanged ? (
-        <p role="alert">
-          The note changed since you pressed Forget. Press Keep and read it again before you forget
-          it.
-        </p>
-      ) : (
-        <>
-          <span>
-            {formatForgetQuestion(asked)} {REPEATS_KEEP_FORGOTTEN_TEXT}{' '}
-            {PROVIDER_KEEPS_FORGOTTEN_TEXT} {BACKUPS_KEEP_FORGOTTEN_TEXT}
-          </span>
-          <button
-            disabled={isCatchingUp || forget.isPending}
-            onClick={() => {
-              forget.mutate();
-            }}
-            type="button"
-          >
-            Forget for good
-          </button>
-        </>
-      )}
-      <button disabled={forget.isPending} onClick={props.onClosed} type="button">
-        Keep
-      </button>
-      <PressWait press={press} />
-      {forget.isError && !hasChanged ? (
-        <p role="alert">{describePressError('The forget did not finish.', forget.error)}</p>
-      ) : null}
-    </div>
+    <ConfirmationDialog
+      heading="Forget this note?"
+      onDismiss={forget.isPending ? null : props.onClosed}
+    >
+      <div aria-label="Forget this note" className={pageStyles.stack} role="group">
+        {hasChanged ? (
+          <>
+            <p role="alert">
+              The note changed since you pressed Forget. Press Keep and read it again before you
+              forget it.
+            </p>
+            <Pressable
+              data-dialog-focus=""
+              kind="plain"
+              size="medium"
+              label="Keep"
+              disabled={forget.isPending}
+              onClick={props.onClosed}
+              type="button"
+            />
+          </>
+        ) : (
+          <>
+            <span>
+              {formatForgetQuestion(asked)} {REPEATS_KEEP_FORGOTTEN_TEXT}{' '}
+              {PROVIDER_KEEPS_FORGOTTEN_TEXT} {BACKUPS_KEEP_FORGOTTEN_TEXT}
+            </span>
+            <ConfirmButtons
+              confirmLabel="Forget for good"
+              cancelLabel="Keep"
+              disabled={isCatchingUp || forget.isPending}
+              pending={forget.isPending}
+              onCancel={props.onClosed}
+              onConfirm={() => {
+                forget.mutate();
+              }}
+            />
+          </>
+        )}
+        <PressWait press={press} />
+        {forget.isError && !hasChanged ? (
+          <p role="alert">{describePressError('The forget did not finish.', forget.error)}</p>
+        ) : null}
+      </div>
+    </ConfirmationDialog>
   );
 }

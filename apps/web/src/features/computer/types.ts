@@ -30,6 +30,7 @@ export type StartViewer = (target: HTMLElement, events: ViewerEvents) => ScreenV
 export interface LiveDesktop {
   readonly status:
     | 'idle'
+    | 'unavailable'
     | 'connecting'
     | 'waking'
     | 'watching'

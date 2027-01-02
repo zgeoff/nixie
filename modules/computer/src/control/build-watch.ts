@@ -37,8 +37,8 @@ export function buildWatch(
     refusal: controlRefusal,
     describeRefusal: (refusal) => refusal.message,
     effects: ['computer.watch'],
-    impact: () => ({
-      changesData: true,
+    impact: (request) => ({
+      changesData: request.preview !== true,
       undoable: true,
       widensAccess: false,
       destinations: [],
@@ -52,20 +52,21 @@ export function buildWatch(
     apply: async (tx, request) => {
       const live = plan.live;
 
-      if (plan.desktop.sandboxes === null) {
+      if (request.preview !== true && plan.desktop.sandboxes === null) {
         return refuse(NO_COMPUTER);
       }
 
       const connectionID = tx.newID();
+      let opening: ExpectedWatch;
 
-      const opening: ExpectedWatch = request.preview
-        ? { atMs: tx.nowMs, preview: true }
-        : {
-            atMs: tx.nowMs,
-            preview: false,
-            facts: await readDesktopFacts(tx, plan.desktop.run),
-            usedSeq: (await readLastUse(tx))?.seq ?? 0,
-          };
+      if (request.preview) {
+        opening = { atMs: tx.nowMs, preview: true };
+      } else {
+        const facts = await readDesktopFacts(tx, plan.desktop.run);
+        const lastUse = await readLastUse(tx);
+
+        opening = { atMs: tx.nowMs, preview: false, facts, usedSeq: lastUse?.seq ?? 0 };
+      }
 
       tx.afterCommit(() => {
         for (const [id, expected] of live.expected) {

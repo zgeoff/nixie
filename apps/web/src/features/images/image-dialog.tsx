@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { Navigate } from '@tanstack/react-router';
+import { Link, Navigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useLayoutEffect, useRef } from 'react';
 import { css } from '../../styled-system/css';
+import { readRefusalKind } from '../../system/act/read-refusal-kind.ts';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -14,6 +15,8 @@ import type { ImagesSearch } from './types.ts';
 
 export interface ImageDialogProps {
   readonly imageID: string;
+  readonly previous: string | undefined;
+  readonly next: string | undefined;
   readonly search: ImagesSearch;
   readonly onClose: () => void;
 }
@@ -80,6 +83,29 @@ export function ImageDialog(props: ImageDialogProps): ReactNode {
           props.onClose();
         }
       }}
+      onKeyDown={(event) => {
+        if (
+          event.defaultPrevented ||
+          event.altKey ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.shiftKey ||
+          !(event.target instanceof Element) ||
+          event.target.closest('dialog, [role=menu]') !== event.currentTarget
+        ) {
+          return;
+        }
+
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+          const selector = event.key === 'ArrowLeft' ? 'a[data-previous]' : 'a[data-next]';
+          const link = event.currentTarget.querySelector<HTMLAnchorElement>(selector);
+
+          if (link !== null) {
+            event.preventDefault();
+            link.click();
+          }
+        }
+      }}
       onClose={props.onClose}
       ref={ref}
     >
@@ -90,6 +116,7 @@ export function ImageDialog(props: ImageDialogProps): ReactNode {
             top: '0',
             backgroundColor: 'bg.card',
             display: 'flex',
+            flexWrap: 'wrap',
             justifyContent: 'space-between',
             alignItems: 'center',
             gap: '3',
@@ -110,24 +137,67 @@ export function ImageDialog(props: ImageDialogProps): ReactNode {
             onClick={props.onClose}
           />
         </div>
+        {found?.kind === 'kept' && (props.previous !== undefined || props.next !== undefined) ? (
+          <nav
+            aria-label="Browse images"
+            className={css({
+              display: 'flex',
+              gap: '2',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              '& [data-previous]': {
+                flexDirection: 'row-reverse',
+                '&::after': { transform: 'rotate(-135deg)' },
+              },
+              '& [data-next]': { marginInlineStart: 'auto' },
+            })}
+          >
+            {props.previous === undefined ? null : (
+              <Link
+                replace
+                data-previous=""
+                className={pageStyles.sectionLink}
+                to="/images"
+                search={{ ...props.search, image: props.previous }}
+              >
+                Previous image
+              </Link>
+            )}
+            {props.next === undefined ? null : (
+              <Link
+                replace
+                data-next=""
+                className={pageStyles.sectionLink}
+                to="/images"
+                search={{ ...props.search, image: props.next }}
+              >
+                Next image
+              </Link>
+            )}
+          </nav>
+        ) : null}
         {read.isPending ? (
           <p className={pageStyles.muted} role="status">
             Loading the image…
           </p>
         ) : null}
         {read.isError ? (
-          <p role="alert">
-            The image did not load. {describeRequestError(read.error)}{' '}
-            <button
-              className={pageStyles.button}
-              onClick={() => {
-                void read.refetch();
-              }}
-              type="button"
-            >
-              Load it again
-            </button>
-          </p>
+          <div className={pageStyles.stack}>
+            <p role="alert">The image did not load. {describeRequestError(read.error)}</p>
+            {readRefusalKind(read.error) === 'no-image' ? null : (
+              <div>
+                <Pressable
+                  kind="plain"
+                  size="medium"
+                  disabled={read.isFetching}
+                  onClick={() => {
+                    void read.refetch();
+                  }}
+                  label="Retry image"
+                />
+              </div>
+            )}
+          </div>
         ) : null}
         {found?.kind === 'forgotten' ? (
           <>

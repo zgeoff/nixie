@@ -1,24 +1,24 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { match } from 'ts-pattern';
-import { css } from '../../styled-system/css';
+import { css, cx } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { buildSearchOptions } from '../../system/act/build-search-options.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { SearchField } from '../../system/design/search-field/search-field.tsx';
+import { SearchForm } from '../../system/design/search-field/search-form.tsx';
+import { SearchToolbar } from '../../system/design/search-field/search-toolbar.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { toWhoseInput } from '../../system/owners/to-whose-input.ts';
 import { WhoseFilter } from '../../system/owners/whose-filter.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { AllMemoryActions } from './all-memory-actions.tsx';
 import { MEMORY_VIEWS, UNUSED_DAYS } from './constants.ts';
-import { ForgetEverything } from './forget-everything.tsx';
 import { ForgottenItemsContext } from './forgotten-items-context.ts';
 import { formatSearchMode } from './format-search-mode.ts';
-import { MemoryExport } from './memory-export.tsx';
 import { MemoryItemView } from './memory-item-view.tsx';
 import { MemoryList } from './memory-list.tsx';
 import { MemoryRows } from './memory-rows.tsx';
@@ -32,20 +32,15 @@ export interface MemoryPageProps {
   readonly onSearch: (search: MemorySearch) => void;
 }
 
-const filters = css({
-  alignItems: 'center',
-  backgroundColor: 'canvas',
+const index = css({
   display: 'flex',
-  flexWrap: 'wrap',
+  flexDirection: 'column',
+  minHeight: 0,
   gap: '3',
-  paddingBlock: '2',
-  position: 'sticky',
-  top: '0',
-  zIndex: '3',
-  '& form': { flex: '1 1 17rem', minWidth: '0' },
-  '& label': { maxWidth: '100%' },
-  '& select': { minWidth: '0' },
-  '@media (max-height: 35rem)': { position: 'static' },
+  flex: '1',
+  '&[hidden]': { display: 'none' },
+  '& > nav': { flexShrink: 0 },
+  '& :is(label,select)': { maxWidth: 'full', minWidth: 0 },
 });
 
 // What nixie remembers. Search finds active items only, as memory's own search does, and the lists
@@ -54,12 +49,20 @@ export function MemoryPage(props: MemoryPageProps): ReactNode {
   const search = props.search;
   const main = useRef<HTMLElement>(null);
   const closing = useRef<string | undefined>(undefined);
+  const scroller = useRef<HTMLDivElement>(null);
+  const scrollTop = useRef(0);
   const [itemIDs, setItemIDs] = useState<ReadonlySet<string>>(new Set());
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (search.item !== undefined) {
+      closing.current = search.item;
+
+      return;
+    }
+
     const item = closing.current;
 
-    if (search.item !== undefined || item === undefined || main.current === null) {
+    if (item === undefined || main.current === null) {
       return;
     }
 
@@ -69,7 +72,12 @@ export function MemoryPage(props: MemoryPageProps): ReactNode {
     const row = [...links].find((link) => link.dataset['memoryItem'] === item);
     const target = row ?? main.current.querySelector<HTMLInputElement>('input[type=search]');
 
-    target?.focus();
+    if (scroller.current !== null) {
+      scroller.current.scrollTop = scrollTop.current;
+    }
+
+    target?.focus({ preventScroll: true });
+    row?.scrollIntoView({ block: 'nearest' });
   }, [search.item]);
 
   const onForgotten = (forgotten: readonly string[]): void => {
@@ -78,72 +86,92 @@ export function MemoryPage(props: MemoryPageProps): ReactNode {
 
   return (
     <ForgottenItemsContext value={{ itemIDs, onForgotten }}>
-      <main ref={main} className={pageStyles.page}>
-        <h1 className={pageStyles.heading}>Memory</h1>
+      <main
+        ref={main}
+        className={cx(
+          pageStyles.page,
+          css({
+            '&[data-list]': { height: 'full', '@media (max-height: 35rem)': { height: 'auto' } },
+            '&[data-detail]': { maxWidth: '70rem' },
+          }),
+        )}
+        data-list={search.item === undefined ? '' : undefined}
+        data-detail={search.item === undefined ? undefined : ''}
+      >
+        <div className={pageStyles.rowHeader}>
+          <h1 className={pageStyles.heading}>Memory</h1>
+          <div className={pageStyles.actions}>
+            {search.item === undefined ? null : (
+              <Pressable
+                kind="plain"
+                size="small"
+                label="Close"
+                onClick={() => {
+                  const { item: _item, ...remaining } = search;
+
+                  props.onSearch(remaining);
+                }}
+              />
+            )}
+            <AllMemoryActions />
+          </div>
+        </div>
         {search.item === undefined ? null : (
           <MemoryItemView
             itemID={search.item}
             key={JSON.stringify([search.item, search.whose])}
             whose={search.whose}
-            onClosed={() => {
-              const { item: _item, ...remaining } = search;
-
-              closing.current = search.item;
-
-              props.onSearch(remaining);
-            }}
           />
         )}
-        <div className={filters}>
-          <MemorySearchForm
-            scope={JSON.stringify([
-              search.whose,
-              search.view,
-              search.topic,
-              search.subject,
-              search.item,
-            ])}
-            onSearch={(query) => {
-              props.onSearch({
-                ...(query === '' ? {} : { query }),
-                ...(search.item === undefined ? {} : { item: search.item }),
-                ...(search.whose === undefined ? {} : { whose: search.whose }),
-              });
-            }}
-            query={search.query ?? ''}
-          />
-          <WhoseFilter
-            onChange={(whose) => {
-              const { item: _item, whose: _whose, ...remaining } = search;
+        <div className={index} hidden={search.item !== undefined}>
+          <SearchToolbar
+            search={
+              <MemorySearchForm
+                scope={JSON.stringify([
+                  search.whose,
+                  search.view,
+                  search.topic,
+                  search.subject,
+                  search.item,
+                ])}
+                onSearch={(query) => {
+                  props.onSearch({
+                    ...(query === '' ? {} : { query }),
+                    ...(search.item === undefined ? {} : { item: search.item }),
+                    ...(search.whose === undefined ? {} : { whose: search.whose }),
+                  });
+                }}
+                query={search.query ?? ''}
+              />
+            }
+          >
+            <WhoseFilter
+              onChange={(whose) => {
+                const { item: _item, whose: _whose, ...remaining } = search;
 
-              props.onSearch({ ...remaining, ...(whose === undefined ? {} : { whose }) });
+                props.onSearch({ ...remaining, ...(whose === undefined ? {} : { whose }) });
+              }}
+              whose={search.whose}
+            />
+          </SearchToolbar>
+          <MemoryViews {...props} />
+          <div
+            ref={scroller}
+            className={css({
+              overflowY: 'auto',
+              minHeight: '9rem',
+              scrollbarWidth: 'thin',
+              paddingInline: '1',
+              paddingBottom: '4',
+            })}
+            onScroll={(event) => {
+              if (search.item === undefined) {
+                scrollTop.current = event.currentTarget.scrollTop;
+              }
             }}
-            whose={search.whose}
-          />
-        </div>
-        <MemoryViews {...props} />
-        <MemoryShown search={search} />
-        <div
-          className={css({
-            display: 'flex',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '3',
-            borderTopWidth: '1px',
-            paddingTop: '4',
-            marginTop: '3',
-            justifyContent: 'space-between',
-          })}
-        >
-          <div>
-            <h2 className={pageStyles.subheading}>All of memory</h2>
-            <p className={pageStyles.muted}>
-              You export or forget memories for every agent, including retired items. Filters and
-              checkboxes don’t narrow these actions.
-            </p>
+          >
+            <MemoryShown search={search} />
           </div>
-          <MemoryExport />
-          <ForgetEverything />
         </div>
       </main>
     </ForgottenItemsContext>
@@ -190,38 +218,30 @@ function MemorySearchForm(props: MemorySearchFormProps): ReactNode {
   };
 
   return (
-    <form
-      aria-label="Search memory"
-      className={css({ display: 'flex', gap: '12px', alignItems: 'center' })}
-      onSubmit={(event) => {
-        event.preventDefault();
-
+    <SearchForm
+      formLabel="Search memory"
+      onSubmit={() => {
         submit(query);
       }}
-      role="search"
-    >
-      <SearchField
-        label="Words"
-        placeholder="Search active memories"
-        enterKeyHint="search"
-        onSearch={(text) => {
-          setQuery(text);
-          stop.current?.();
+      label="Words"
+      placeholder="Search active memories"
+      onSearch={(text) => {
+        setQuery(text);
+        stop.current?.();
 
-          if (text.trim() === '') {
-            submit(text);
+        if (text.trim() === '') {
+          submit(text);
 
-            return;
-          }
+          return;
+        }
 
-          stop.current = nixie.startTimer(() => {
-            submit(text);
-          }, searchDelayMs);
-        }}
-        words={query}
-        submitLabel="Search"
-      />
-    </form>
+        stop.current = nixie.startTimer(() => {
+          submit(text);
+        }, searchDelayMs);
+      }}
+      words={query}
+      submitLabel="Search"
+    />
   );
 }
 

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
 import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
+import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { MomentDraftConflict } from './moment-draft-conflict.tsx';
@@ -12,6 +13,7 @@ import { useMomentDraft } from './use-moment-draft.ts';
 export interface MomentNoteFormProps {
   readonly moment: MomentRead;
   readonly cancelLabel: string;
+  readonly dialogHeading?: string;
   readonly onSaved: () => void;
   readonly onCancel: () => void;
 }
@@ -31,7 +33,7 @@ export function MomentNoteForm(props: MomentNoteFormProps): ReactNode {
   const text = draft.value.trim();
   const isOutdated = draft.isOutdated && !change.isPending;
 
-  return (
+  const form = (
     <form
       className={pageStyles.stack}
       onSubmit={(event) => {
@@ -86,5 +88,17 @@ export function MomentNoteForm(props: MomentNoteFormProps): ReactNode {
         />
       </div>
     </form>
+  );
+
+  return props.dialogHeading === undefined ? (
+    form
+  ) : (
+    <ConfirmationDialog
+      heading={props.dialogHeading}
+      size="form"
+      onDismiss={change.isPending ? null : props.onCancel}
+    >
+      {form}
+    </ConfirmationDialog>
   );
 }

@@ -19,18 +19,23 @@ test('it says who retired and restored an item, and when its end time did', asyn
     ],
   });
 
-  const rendered = renderWithRouter(<MemoryHistory item={item} />, { nixie: stub.nixie });
+  const rendered = renderWithRouter(
+    <MemoryHistory item={item} version={1} onVersion={() => {}} />,
+    { nixie: stub.nixie },
+  );
 
   await rendered.findByText(/^Retired by the assistant/u);
 
   const lines = rendered
     .getAllByRole('listitem', { hidden: true })
-    .map((entry) => entry.textContent.split(' · ')[0]);
+    .map((entry) => entry.querySelector('[data-version-title]')?.textContent);
+
+  expect(rendered.getByText('unknown')).toBeInTheDocument();
 
   expect(lines).toStrictEqual([
     'Retired by its end time',
     'Restored by unknown',
     'Retired by the assistant',
-    'Version 1 by unknown',
+    'Version 1',
   ]);
 });

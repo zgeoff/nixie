@@ -169,7 +169,14 @@ export function ActivityPage(props: ActivityPageProps): ReactNode {
       </div>
       <div className={tools}>
         <SearchToolbar
-          search={<SearchForm label="Search activity" submitLabel="Search" {...search.field} />}
+          search={
+            <SearchForm
+              label="Search activity"
+              placeholder="Search summaries and results"
+              submitLabel="Search"
+              {...search.field}
+            />
+          }
         >
           <div className={filters}>
             <SegmentedControl

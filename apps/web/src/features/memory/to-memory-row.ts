@@ -1,5 +1,4 @@
 import { match } from 'ts-pattern';
-import { formatMemoryMeta } from './format-memory-meta.ts';
 import type { ListedMemory, MemoryItem, MemoryRow } from './types.ts';
 
 export function toMemoryRow(listed: ListedMemory): MemoryRow {
@@ -31,7 +30,11 @@ export function toItemRow(item: MemoryItem): MemoryRow {
     itemID: item.itemID,
     shortID: item.shortID,
     title: item.gist === '' ? item.text : item.gist,
-    meta: formatMemoryMeta(item),
+    ...(item.gist === '' || item.gist === item.text ? {} : { preview: item.text }),
+    topic: item.topic,
+    ...(item.sources.length === 0
+      ? {}
+      : { meta: `${item.sources.length} ${item.sources.length === 1 ? 'source' : 'sources'}` }),
     subject: item.subject,
     held: { version: item.version, state: item.state },
     owned: { agentID: item.agentID, isSystem: item.isSystem },

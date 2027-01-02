@@ -5,6 +5,7 @@ import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { ConfirmButtons } from '../../system/design/confirm-buttons/confirm-buttons.tsx';
+import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import {
   BACKUPS_KEEP_FORGOTTEN_TEXT,
@@ -36,6 +37,7 @@ export interface MemoryChangeConfirmationProps {
 
   // the version shown when the owner opened the confirmation
   readonly version: number;
+  readonly state: MemoryItem['state'];
   readonly onClosed: () => void;
   readonly onForgotten: () => void;
 }
@@ -55,7 +57,9 @@ export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): 
         .with('retire', () => runOperation(retire, reference))
         .with('restore', () => runOperation(restore, reference))
         .with('forget', () =>
-          runOperation(forget, { items: [{ ...reference, state: props.item.state }] }),
+          runOperation(forget, {
+            items: [{ ...reference, state: props.state }],
+          }),
         )
         .exhaustive();
     },
@@ -70,26 +74,31 @@ export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): 
   });
 
   return (
-    <div className={pageStyles.stack} role="group" aria-label={confirmLabels[props.change]}>
-      <span>
-        {questions[props.change]} It applies to version {props.version}.
-      </span>
-      <ConfirmButtons
-        confirmLabel={confirmLabels[props.change]}
-        cancelLabel="Keep it as it is"
-        onCancel={props.onClosed}
-        onConfirm={() => {
-          write.mutate(props.change);
-        }}
-        disabled={isCatchingUp || write.isPending}
-        pending={write.isPending}
-      />
-      {presses.map((press) => (
-        <PressWait key={press.name} press={press} />
-      ))}
-      {write.isError ? (
-        <p role="alert">{describePressError('The change did not finish.', write.error)}</p>
-      ) : null}
-    </div>
+    <ConfirmationDialog
+      heading={confirmLabels[props.change]}
+      onDismiss={write.isPending ? null : props.onClosed}
+    >
+      <div className={pageStyles.stack} role="group" aria-label={confirmLabels[props.change]}>
+        <span>
+          {questions[props.change]} It applies to version {props.version}.
+        </span>
+        <ConfirmButtons
+          confirmLabel={confirmLabels[props.change]}
+          cancelLabel="Keep it as it is"
+          onCancel={props.onClosed}
+          onConfirm={() => {
+            write.mutate(props.change);
+          }}
+          disabled={isCatchingUp || write.isPending}
+          pending={write.isPending}
+        />
+        {presses.map((press) => (
+          <PressWait key={press.name} press={press} />
+        ))}
+        {write.isError ? (
+          <p role="alert">{describePressError('The change did not finish.', write.error)}</p>
+        ) : null}
+      </div>
+    </ConfirmationDialog>
   );
 }

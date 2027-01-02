@@ -472,3 +472,27 @@ test('it acknowledges the replacement preview only after the previous viewer sto
     stopped: [true, false],
   });
 });
+
+test('it keeps the missing desktop visible after a successful availability check closes', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.renderGlance(() => Promise.resolve(ctx.viewers.startViewer));
+
+  await waitFor(() => {
+    expect(ctx.sockets.opened).toHaveLength(1);
+  });
+
+  act(() => {
+    const [socket] = ctx.sockets.opened;
+
+    socket?.accept({ connectionID: 'peek', actionID: 'glance' });
+    socket?.push(JSON.stringify({ kind: 'unavailable' }));
+    socket?.drop(1000);
+    ctx.page.hide();
+    ctx.page.show();
+  });
+
+  expect(rendered.getByRole('status')).toHaveTextContent('No computer configured.');
+  expect(rendered.queryByRole('button')).toBeNull();
+  expect(ctx.sockets.opened).toHaveLength(1);
+  expect(ctx.viewers.started).toHaveLength(0);
+});

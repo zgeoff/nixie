@@ -21,24 +21,13 @@ export interface CodingPressButtonProps<Name extends OperationName> {
 
   // what to say when it fails, such as: The session did not stop.
   readonly failure: string;
-  readonly onDone?: () => void;
 }
 
 // One button that changes a session or the service at once, with how the press went.
 export function CodingPressButton<Name extends OperationName>(
   props: CodingPressButtonProps<Name>,
 ): ReactNode {
-  const press = usePress(props.operation, props.shown);
-  const isCatchingUp = useCatchingUp(props.shownBy);
-  const refresh = useCodingRefresh();
-
-  const change = useMutation({
-    mutationFn: () => runOperation(press, props.input),
-    onSuccess: () => {
-      props.onDone?.();
-    },
-    onSettled: refresh,
-  });
+  const action = useCodingAction(props);
 
   return (
     <>
@@ -46,15 +35,44 @@ export function CodingPressButton<Name extends OperationName>(
         kind="plain"
         size="medium"
         label={props.label}
-        disabled={isCatchingUp || change.isPending}
-        onClick={() => {
-          change.mutate();
-        }}
+        disabled={action.disabled}
+        onClick={action.send}
       />
-      <PressWait press={press} />
-      {change.isError ? (
-        <p role="alert">{describePressError(props.failure, change.error)}</p>
-      ) : null}
+      {action.feedback}
     </>
   );
+}
+
+export function useCodingAction<Name extends OperationName>(
+  props: CodingPressButtonProps<Name>,
+  onDone?: () => void,
+) {
+  const press = usePress(props.operation, props.shown);
+  const isCatchingUp = useCatchingUp(props.shownBy);
+  const refresh = useCodingRefresh();
+
+  const change = useMutation({
+    mutationFn: () => runOperation(press, props.input),
+    onSuccess: () => {
+      onDone?.();
+    },
+    onSettled: refresh,
+  });
+
+  return {
+    disabled: isCatchingUp || change.isPending,
+    pending: change.isPending,
+    reset: change.reset,
+    send: () => {
+      change.mutate();
+    },
+    feedback: (
+      <>
+        <PressWait press={press} />
+        {change.isError ? (
+          <p role="alert">{describePressError(props.failure, change.error)}</p>
+        ) : null}
+      </>
+    ),
+  };
 }

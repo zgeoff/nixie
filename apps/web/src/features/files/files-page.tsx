@@ -7,7 +7,9 @@ import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { SearchField } from '../../system/design/search-field/search-field.tsx';
+import { SearchForm } from '../../system/design/search-field/search-form.tsx';
+import { SearchToolbar } from '../../system/design/search-field/search-toolbar.tsx';
+import { SegmentedControl } from '../../system/design/segmented-control/segmented-control.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { dropListedFile } from '../../system/files/omit-forgotten-files.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
@@ -50,14 +52,10 @@ const grid = css({
 
 const sorter = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
-const filters = css({
-  display: 'flex',
-  flexWrap: 'wrap',
-  alignItems: 'center',
-  gap: '3',
-  '& > div:first-child': { flex: '1 1 16rem', minWidth: '0' },
-  '& select': { minHeight: '44px', maxWidth: 'full', fontSize: 'sm' },
-});
+const views = [
+  { label: 'List', value: 'list' },
+  { label: 'Grid', value: 'grid' },
+] as const;
 
 export function FilesPage(props: FilesPageProps): ReactNode {
   const nixie = useNixieClient();
@@ -66,7 +64,7 @@ export function FilesPage(props: FilesPageProps): ReactNode {
   const [words, setWords] = useState('');
   const [order, setOrder] = useState('newest');
   const query = words.trim().toLowerCase();
-  const [forgottenOrigins, setForgottenOrigins] = useState<ReadonlySet<string>>(new Set());
+  const [view, setView] = useState<'list' | 'grid'>(() => (kind === 'image' ? 'grid' : 'list'));
   const [forgotten, setForgotten] = useState<true | null>(null);
 
   const listed = useInfiniteQuery({
@@ -130,15 +128,23 @@ export function FilesPage(props: FilesPageProps): ReactNode {
 
   return (
     <main className={page}>
-      <h1 className={pageStyles.heading}>Files</h1>
-      <div className={filters}>
-        <SearchField
-          label="Find a file"
-          placeholder="Search names and file types"
-          words={words}
-          onSearch={setWords}
-        />
-        <FileFilter kind={kind} onKind={props.onKind} />
+      <div className={pageStyles.rowHeader}>
+        <h1 className={pageStyles.heading}>Files</h1>
+        <SegmentedControl label="File layout" options={views} value={view} onChange={setView} />
+      </div>
+      <SearchToolbar
+        search={
+          <SearchForm
+            onSubmit={() => {
+              setWords(words.trim());
+            }}
+            label="Find a file"
+            placeholder="Search names and file types"
+            words={words}
+            onSearch={setWords}
+          />
+        }
+      >
         <select
           aria-label="Sort files"
           value={order}
@@ -150,7 +156,8 @@ export function FilesPage(props: FilesPageProps): ReactNode {
           <option value="name">Name A–Z</option>
           <option value="largest">Largest first</option>
         </select>
-      </div>
+      </SearchToolbar>
+      <FileFilter kind={kind} onKind={props.onKind} />
       {listed.hasNextPage ? (
         <p className={pageStyles.muted}>
           Search and sort cover the {files.length} files loaded so far. Show older files to include
@@ -161,8 +168,8 @@ export function FilesPage(props: FilesPageProps): ReactNode {
       {forgotten === null ? null : <AfterForgetLines />}
       {listed.isPending ? <p className={pageStyles.muted}>Loading the files…</p> : null}
       {isListFailed ? (
-        <p role="alert">
-          The files did not load. {describeRequestError(listed.error)}{' '}
+        <div className={pageStyles.stack}>
+          <p role="alert">The files did not load. {describeRequestError(listed.error)}</p>
           <Pressable
             label="Load them again"
             kind="plain"
@@ -172,7 +179,7 @@ export function FilesPage(props: FilesPageProps): ReactNode {
             }}
             type="button"
           />
-        </p>
+        </div>
       ) : null}
       {listed.isSuccess && !listed.hasNextPage && files.length === 0 ? (
         <p className={pageStyles.muted}>{describeEmpty(kind)}</p>
@@ -184,18 +191,13 @@ export function FilesPage(props: FilesPageProps): ReactNode {
             : 'No files match your search.'}
         </p>
       ) : null}
-      <ul aria-label="Files" className={kind === 'image' ? grid : pageStyles.list}>
+      <ul aria-label="Files" className={view === 'grid' ? grid : pageStyles.list}>
         {ordered.map((file) => (
           <FileTile
             file={file}
-            gallery={kind === 'image'}
+            gallery={view === 'grid'}
             matches={shown.has(file)}
             key={file.file}
-            isOriginForgotten={file.madeWith !== null && forgottenOrigins.has(file.madeWith.id)}
-            onOriginForgotten={(id) => {
-              setForgottenOrigins((previous) => new Set(previous).add(id));
-              setForgotten(true);
-            }}
             mark={marks.get(file.file) ?? null}
             onForgotten={() => {
               setForgotten(true);

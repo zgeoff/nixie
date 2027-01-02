@@ -216,6 +216,8 @@ test('it waits for a pause in typing before searching', async () => {
 
   const search = await rendered.findByRole('searchbox', { name: 'Search activity' });
 
+  expect(search).toHaveAttribute('placeholder', 'Search summaries and results');
+
   const lastInput = () =>
     ctx.stub.calls.findLast((call) => call.operation === 'kernel.activity')?.input;
 

@@ -157,7 +157,8 @@ test('it forgets a task message in a moment even when the conversation is instal
 
   const row = message.closest('li') ?? rendered.container;
 
-  await user.click(within(row).getByRole('button', { name: 'Forget' }));
+  await user.click(within(row).getByRole('button', { name: 'Message actions' }));
+  await user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
   await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
 
   expect(stub.calls.filter((call) => call.clientActionID !== undefined)).toStrictEqual([
@@ -452,7 +453,7 @@ test('it keeps the thread link on a listed file when its send mark is erased', a
         startTimer: timer.startTimer,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
       },
-      modules: [filesModule, codeModule, threadsModule],
+      modules: [filesModule, codeModule, { ...threadsModule, area: 'Yap' }],
     },
   );
 
@@ -492,7 +493,11 @@ test('it keeps the thread link on a listed file when its send mark is erased', a
     expect(rendered.queryByText('Sent to you')).toBeNull();
   });
 
-  const origin = await rendered.findByRole('link', { name: 'From “Fern care”' });
+  const origin = await rendered.findByRole('link', { name: 'View in Yap' });
+
+  expect(rendered.getByRole('listitem', { name: 'plan.csv' })).toHaveTextContent(
+    'From “Fern care”',
+  );
 
   expect({ href: origin.getAttribute('href'), markBefore }).toStrictEqual({
     href: '/threads/fern-care',
@@ -569,14 +574,7 @@ test.each<{
   });
 });
 
-test.each([
-  {
-    button: 'Forget',
-    operation: 'kernel.forget',
-    input: { subject: { type: 'files.file', id: 'file-1' } },
-  },
-  { button: 'Forget run', operation: 'code.forget', input: { run: 'run-1' } },
-])('it uses only $operation when you press $button on a code output', async (row) => {
+test('it forgets only the selected code output from Files and keeps the run', async () => {
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
@@ -605,25 +603,21 @@ test.each([
     modules: [filesModule, codeModule],
   });
 
-  const forget = await rendered.findByRole('button', { name: row.button });
+  const actions = await rendered.findByRole('button', { name: 'Actions for plan.csv' });
 
-  await user.click(forget);
+  await user.click(actions);
+
+  expect(rendered.queryByText('Forget run')).toBeNull();
+
+  await user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
   await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
-
-  if (row.operation === 'code.forget') {
-    await waitFor(() => {
-      expect(rendered.queryByRole('button', { name: 'Forget run' })).toBeNull();
-    });
-
-    expect(rendered.getByRole('listitem', { name: 'plan.csv' })).toBeVisible();
-  }
 
   const changes = stub.calls.filter((call) => call.clientActionID !== undefined);
 
   expect(changes).toStrictEqual([
     {
-      operation: row.operation,
-      input: row.input,
+      operation: 'kernel.forget',
+      input: { subject: { type: 'files.file', id: 'file-1' } },
       clientActionID: expect.any(String),
     },
   ]);

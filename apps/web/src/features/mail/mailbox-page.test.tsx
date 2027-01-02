@@ -68,6 +68,33 @@ function setupTest() {
   };
 }
 
+test('it identifies the selected mail and returns focus to its actions when you keep it', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('mail.list', {
+    mails: [buildMockListedMail({ subject: 'Garden plan' })],
+    next: null,
+  });
+
+  const page = ctx.renderPage();
+
+  const menu = await page.findByRole('button', { name: 'Actions for Garden plan' });
+
+  expect(page.queryByRole('button', { name: 'Forget' })).toBeNull();
+
+  await ctx.user.click(menu);
+  await ctx.user.click(page.getByRole('menuitem', { name: 'Forget' }));
+
+  const dialog = page.getByRole('dialog');
+
+  expect(dialog).toHaveTextContent('Garden plan');
+
+  await ctx.user.keyboard('{Escape}');
+
+  expect(menu).toHaveFocus();
+  expect(ctx.readChanges()).toHaveLength(0);
+});
+
 test('it separates the mailbox credentials from the mail and links to the settings', async () => {
   const ctx = setupTest();
 
@@ -82,13 +109,13 @@ test('it separates the mailbox credentials from the mail and links to the settin
 
   const rendered = ctx.renderPage();
 
-  await rendered.findByText("The assistant's mailbox is nixie@mail.example.");
+  await rendered.findByText('nixie@mail.example');
   await rendered.findByRole('listitem', { name: 'Mail: Seeds' });
 
   const page = rendered.getByRole('main').textContent;
 
   expect({
-    hasToken: page.includes('token 4f2a'),
+    hasToken: page.includes('4f2a'),
     hasSender: page.includes('shop@seeds.example'),
     rows: rendered.getAllByRole('listitem').map((row) => row.getAttribute('aria-label')),
   }).toStrictEqual({
@@ -106,7 +133,7 @@ test('it separates the mailbox credentials from the mail and links to the settin
   await ctx.user.click(rendered.getByRole('link', { name: 'Mailbox settings' }));
   await rendered.findByRole('button', { name: 'Disconnect' });
 
-  expect(rendered.getByRole('main')).toHaveTextContent('token 4f2a');
+  expect(rendered.getByRole('main')).toHaveTextContent('Token fingerprint4f2a');
   expect(rendered.queryByRole('listitem')).toBeNull();
 });
 
@@ -135,12 +162,10 @@ test('it shows the mail that went out on a press, and says what became of each',
 
   expect({ rows, input: ctx.calls.at(-1)?.input }).toStrictEqual({
     rows: [
-      expect.stringMatching(
-        /^To sam@example\.org, kim@example\.org.*nixie has not heard yet that it went\./u,
-      ),
-      expect.toInclude('Nobody can tell whether it went.'),
-      expect.toInclude('It did not go.'),
-      expect.not.stringMatching(/not go|whether/u),
+      expect.stringMatching(/WaitingQueued.*To sam@example\.org, kim@example\.org/u),
+      expect.toInclude('Delivery unknown'),
+      expect.toInclude('Not sent'),
+      expect.toInclude('GoneSent'),
     ],
     input: { box: 'sent', limit: 50 },
   });
@@ -165,7 +190,7 @@ test('it says that the mailbox did not load, and loads it on a press', async () 
   ctx.updateValue('mail.read-mailbox', ctx.mailbox);
 
   await ctx.user.click(again);
-  await rendered.findByText("The assistant's mailbox is nixie@mail.example.");
+  await rendered.findByText('nixie@mail.example');
 
   expect(forms).toBe(0);
 });
@@ -214,7 +239,7 @@ test('it connects a mailbox with the words you pasted trimmed, then shows the ma
   const kind = token.getAttribute('type');
 
   await ctx.user.click(connect);
-  await rendered.findByText("The assistant's mailbox is nixie@mail.example.");
+  await rendered.findByText('nixie@mail.example');
 
   expect({ isEarly, kind, changes: ctx.readChanges() }).toStrictEqual({
     isEarly: true,
@@ -305,9 +330,10 @@ test("it forgets a mail with the feature's own forget, on a second press", async
 
   const rendered = ctx.renderPage();
 
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
+  const forget = await rendered.findByRole('button', { name: /^Actions for /u });
 
   await ctx.user.click(forget);
+  await ctx.user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
 
   const sure = rendered.getByRole('button', { name: 'Forget for good' });
 
@@ -330,12 +356,13 @@ test('it says what forgetting a mail takes with it and what stays', async () => 
 
   const rendered = ctx.renderPage();
 
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
+  const forget = await rendered.findByRole('button', { name: /^Actions for /u });
 
   await ctx.user.click(forget);
+  await ctx.user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
 
   expect(rendered.getByRole('group', { name: 'Forget this mail' })).toHaveTextContent(
-    'Forget this mail for good? nixie erases its people, its words and its private attachments. Saved files stay. Your mail service keeps its own copy. Other records and past conversations stay.',
+    'This erases “Saturday”, its addresses and its private attachments. Saved files and the copy at your mail service stay. Other records and past conversations stay.',
   );
 });
 
@@ -346,9 +373,10 @@ test('it warns of older backups once a mail is forgotten, and not before', async
 
   const rendered = ctx.renderPage();
 
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
+  const forget = await rendered.findByRole('button', { name: /^Actions for /u });
 
   await ctx.user.click(forget);
+  await ctx.user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
 
   const sure = rendered.getByRole('button', { name: 'Forget for good' });
 
@@ -498,7 +526,7 @@ test('it closes the disconnect question if another mailbox takes its place', asy
 
   globalThis.dispatchEvent(new Event('visibilitychange'));
 
-  await rendered.findByText("The assistant's mailbox is reef@mail.example.");
+  await rendered.findByText('reef@mail.example');
 
   expect(rendered.queryByRole('group', { name: 'Disconnect the mailbox' })).toBeNull();
 });
@@ -519,13 +547,14 @@ test('it keeps a forget question attached to its mail while you search and clear
 
   await ctx.user.type(search, 'sea{Enter}');
 
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
+  const forget = await rendered.findByRole('button', { name: /^Actions for /u });
 
   await waitFor(() => {
     expect(forget).toBeEnabled();
   });
 
   await ctx.user.click(forget);
+  await ctx.user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
 
   expect(search).toBeDisabled();
 
@@ -689,9 +718,13 @@ test('it keeps received mail visible during typing without showing it under Sent
   });
 
   expect(subject).toBeVisible();
-  expect(rendered.getByRole('button', { name: 'Forget' })).toBeDisabled();
   expect(search).toHaveFocus();
 
+  await ctx.user.click(rendered.getByRole('button', { name: 'Actions for Herb seeds' }));
+
+  expect(rendered.getByRole('menuitem', { name: 'Forget' })).toBeDisabled();
+
+  await ctx.user.keyboard('{Escape}');
   await ctx.user.click(rendered.getByRole('button', { name: 'Sent' }));
 
   expect(subject).not.toBeInTheDocument();
@@ -699,4 +732,50 @@ test('it keeps received mail visible during typing without showing it under Sent
   gate.resolve();
 
   await rendered.findByText('No matches in sent mail.');
+});
+
+test('it hides the erased mail immediately and keeps it hidden if the refresh fails', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('mail.list', {
+    mails: [
+      buildMockListedMail({ subject: 'Morning ferry', from: 'pier@example.org' }),
+      buildMockListedMail({ mailID: 'mail-2', subject: 'Evening ferry' }),
+    ],
+    next: null,
+  });
+
+  const page = ctx.renderPage();
+
+  const actions = await page.findByRole('button', { name: 'Actions for Morning ferry' });
+
+  await ctx.user.click(actions);
+  await ctx.user.click(page.getByRole('menuitem', { name: 'Forget' }));
+
+  const refresh = ctx.hold('mail.list');
+
+  ctx.updateResult('mail.list', {
+    kind: 'failed',
+    actionID: 'action-2',
+    reason: 'the store went offline',
+  });
+
+  try {
+    await ctx.user.click(page.getByRole('button', { name: 'Forget for good' }));
+
+    await waitFor(() => {
+      expect(page.queryByRole('dialog')).toBeNull();
+    });
+
+    expect(page.queryByText('Morning ferry')).toBeNull();
+    expect(page.getByText('Evening ferry')).toBeVisible();
+  } finally {
+    refresh.resolve();
+  }
+
+  await page.findByText(/The mail did not load/u);
+
+  expect(page.queryByText('Morning ferry')).toBeNull();
+  expect(page.queryByText('pier@example.org')).toBeNull();
+  expect(page.getByText('Evening ferry')).toBeVisible();
 });

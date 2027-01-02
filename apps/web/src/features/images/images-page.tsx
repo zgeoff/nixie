@@ -6,7 +6,7 @@ import { css } from '../../styled-system/css';
 import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
+import { SegmentedControl } from '../../system/design/segmented-control/segmented-control.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -71,11 +71,14 @@ export function ImagesPage(props: ImagesPageProps): ReactNode {
   const isAll = props.search.all === true;
   const openID = props.search.image;
   const closed: ImagesSearch = isAll ? { all: true } : {};
-  const wasOpen = useRef(false);
+  const lastImage = useRef<string | undefined>(undefined);
 
   useEffect(() => {
-    if (openID === undefined && wasOpen.current) {
-      const previous = opener.current;
+    if (openID === undefined && lastImage.current !== undefined) {
+      const links = list.current?.querySelectorAll<HTMLAnchorElement>('a[data-picture]') ?? [];
+
+      const previous =
+        [...links].find((link) => link.dataset['picture'] === lastImage.current) ?? opener.current;
 
       opener.current = null;
 
@@ -86,7 +89,7 @@ export function ImagesPage(props: ImagesPageProps): ReactNode {
       }
     }
 
-    wasOpen.current = openID !== undefined;
+    lastImage.current = openID;
   }, [openID]);
 
   const listed = useInfiniteQuery({
@@ -111,6 +114,7 @@ export function ImagesPage(props: ImagesPageProps): ReactNode {
   const parts = listed.data?.pages ?? [];
   const isListFailed = listed.isError && !listed.isFetchNextPageError;
   const images = isListFailed ? [] : parts.flatMap((part) => part.images);
+  const index = images.findIndex((image) => image.imageID === openID);
 
   const dates = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
 
@@ -127,23 +131,19 @@ export function ImagesPage(props: ImagesPageProps): ReactNode {
         </Link>
       </div>
       <div className={toolbar}>
-        <div className={pageStyles.actions}>
-          <strong className={css({ textStyle: 'panelTitle' })}>
-            {isAll ? 'All images' : 'Pinned'}
-          </strong>
-          <label className={pageStyles.check}>
-            <TickBox
-              label="Show all"
-              isTicked={isAll}
-              onTick={(checked) => {
-                const next: ImagesSearch = checked ? { all: true } : {};
+        <SegmentedControl
+          label="Image collection"
+          options={[
+            { label: 'Pinned', value: false },
+            { label: 'All images', value: true },
+          ]}
+          value={isAll}
+          onChange={(all) => {
+            const search: ImagesSearch = all ? { all: true } : {};
 
-                props.onSearch(next);
-              }}
-            />
-            Show all
-          </label>
-        </div>
+            props.onSearch(search);
+          }}
+        />
         {months.size > 1 ? (
           <select
             aria-label="Jump to month"
@@ -199,24 +199,26 @@ export function ImagesPage(props: ImagesPageProps): ReactNode {
         </p>
       ) : null}
       {isListFailed ? (
-        <p role="alert">
-          The images did not load. {describeRequestError(listed.error)}{' '}
-          <button
-            className={pageStyles.button}
-            onClick={() => {
-              void listed.refetch();
-            }}
-            type="button"
-          >
-            Load them again
-          </button>
-        </p>
+        <div className={pageStyles.stack}>
+          <p role="alert">The images did not load. {describeRequestError(listed.error)}</p>
+          <div>
+            <Pressable
+              kind="plain"
+              size="small"
+              disabled={listed.isFetching}
+              onClick={() => {
+                void listed.refetch();
+              }}
+              label="Retry gallery"
+            />
+          </div>
+        </div>
       ) : null}
       {listed.isSuccess && !listed.hasNextPage && images.length === 0 ? (
         <p className={pageStyles.muted}>
           {isAll
             ? 'No images yet. Images appear here when the assistant draws or imports one.'
-            : 'No image is pinned. The assistant pins an image when you ask it to. Tick Show all to see every image.'}
+            : 'No image is pinned. Ask nixie to pin a favourite, or open All images.'}
         </p>
       ) : null}
       <ul aria-label="Images" className={grid} ref={list}>
@@ -250,6 +252,8 @@ export function ImagesPage(props: ImagesPageProps): ReactNode {
       {openID === undefined ? null : (
         <ImageDialog
           imageID={openID}
+          previous={index > 0 ? images[index - 1]?.imageID : undefined}
+          next={index === -1 ? undefined : images[index + 1]?.imageID}
           onClose={() => {
             props.onSearch(closed);
           }}

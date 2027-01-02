@@ -2,21 +2,22 @@ import type { InputOf } from '@heynixie/contract';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { readRefusalKind } from '../../system/act/read-refusal-kind.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { VersionList, VersionRow } from '../../system/design/version-layout/version-list.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import type { NotebookSearch } from './types.ts';
 
 export interface NoteHistoryProps {
   readonly noteID: string;
   readonly shownVersion: number;
+  readonly filters: NotebookSearch;
 }
 
 const newest: number | null = null;
@@ -52,8 +53,7 @@ export function NoteHistory(props: NoteHistoryProps): ReactNode {
   const listed = (versions.data?.pages ?? []).flatMap((page) => page.versions);
 
   return (
-    <section aria-label="History" className={pageStyles.stack}>
-      <h2 className={pageStyles.subheading}>History</h2>
+    <>
       {versions.isPending ? <p role="status">Loading history…</p> : null}
       {versions.isError ? (
         <p role="alert">
@@ -68,33 +68,24 @@ export function NoteHistory(props: NoteHistoryProps): ReactNode {
           />
         </p>
       ) : null}
-      <ol className={pageStyles.list}>
+      <VersionList>
         {listed.map((version) => (
-          <li className={pageStyles.row} key={version.version}>
-            <div className={pageStyles.rowHeader}>
+          <VersionRow
+            key={version.version}
+            selected={version.version === props.shownVersion}
+            when={<ShownTime atMs={version.atMs} />}
+            title={
               <Link
                 aria-current={version.version === props.shownVersion ? 'true' : undefined}
-                className={css({
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  minHeight: '44px',
-                  width: 'fit-content',
-                  textStyle: 'menuPlace',
-                  color: 'link',
-                  _hover: { textDecoration: 'underline' },
-                })}
                 params={{ noteID: props.noteID }}
-                search={{ version: version.version }}
+                search={{ ...props.filters, version: version.version }}
                 to="/notebook/$noteID"
               >
                 Version {version.version}
               </Link>
-              {version.version === props.shownVersion ? (
-                <strong className={css({ textStyle: 'noteStrong' })}>Reading now</strong>
-              ) : null}
-            </div>
-            <span className={pageStyles.muted}>
-              <ShownTime atMs={version.atMs} />
+            }
+          >
+            <span>
               {[
                 formatActor(version.actorID, actors.youID, actors.labels),
                 version.writer === null ? null : `from ${version.writer}`,
@@ -104,12 +95,11 @@ export function NoteHistory(props: NoteHistoryProps): ReactNode {
                   : `${String(version.characters)} ${version.characters === 1 ? 'character' : 'characters'}`,
               ]
                 .filter((part) => part !== null)
-                .map((part) => ` · ${part}`)
-                .join('')}
+                .join(' · ')}
             </span>
-          </li>
+          </VersionRow>
         ))}
-      </ol>
+      </VersionList>
       {versions.hasNextPage && !versions.isFetchNextPageError ? (
         <Pressable
           label={versions.isFetchingNextPage ? 'Loading…' : 'Load older versions'}
@@ -121,6 +111,6 @@ export function NoteHistory(props: NoteHistoryProps): ReactNode {
           }}
         />
       ) : null}
-    </section>
+    </>
   );
 }

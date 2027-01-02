@@ -1,8 +1,8 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
-import { css } from '../../styled-system/css';
+import { useRef, useState } from 'react';
+import { css, cx } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { readRefusalKind } from '../../system/act/read-refusal-kind.ts';
 import { runRead } from '../../system/act/run-read.ts';
@@ -37,6 +37,7 @@ const firstPage: string | null = null;
 export function MomentPage(props: MomentPageProps): ReactNode {
   const nixie = useNixieClient();
   const momentID = props.momentID;
+  const details = useRef<HTMLElement>(null);
   const [forgotten, setForgotten] = useState<true | null>(null);
 
   const read = useInfiniteQuery({
@@ -78,8 +79,11 @@ export function MomentPage(props: MomentPageProps): ReactNode {
   );
 
   return (
-    <main className={pageStyles.page}>
-      <BackLink search to="/moments" label="Moments" />
+    <main className={cx(pageStyles.page, css({ lg: { maxWidth: '76rem' } }))}>
+      <div className={pageStyles.rowHeader}>
+        <BackLink search to="/moments" label="Moments" />
+        {moment === undefined ? null : forget}
+      </div>
       {read.isPending ? <p className={pageStyles.muted}>Loading the moment…</p> : null}
       {read.isError ? (
         <div className={pageStyles.actions} role="alert">
@@ -105,61 +109,94 @@ export function MomentPage(props: MomentPageProps): ReactNode {
         <article aria-label={moment.title} className={pageStyles.stack}>
           <MomentTitle moment={moment} />
           <MomentDates moment={moment} />
+
           <div
             className={css({
-              display: 'flex',
-              gap: '3',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              borderBottomWidth: '1px',
-              borderColor: 'border.hairline',
-              paddingBottom: '4',
+              display: 'grid',
+              gap: '6',
+              alignItems: 'start',
+              gridTemplateColumns: { base: 'minmax(0,1fr)', lg: 'minmax(0,2fr) minmax(17rem,1fr)' },
+              '& > *': { minWidth: '0' },
             })}
           >
-            <MomentSystemSwitch moment={moment} />
-            <span className={pageStyles.muted}>
-              Mark this moment as system to share it with every agent.
-            </span>
-          </div>
-          <MomentNote moment={moment} />
-          <MomentReflections
-            moment={moment}
-            reflections={pages.flatMap((page) => page.reflections)}
-          />
-          <MomentLinks memory={props.memory} moment={moment} />
-          <section aria-label="The conversation" className={pageStyles.stack}>
-            <div className={pageStyles.rowHeader}>
-              <h2 className={pageStyles.subheading}>The conversation</h2>
-              <MomentOrigin moment={moment} />
-            </div>
-            <MomentEntries
-              entries={pages.flatMap((page) => page.entries)}
-              threadID={moment.threadID}
-            />
-            {read.hasNextPage ? (
-              <div className={pageStyles.actions}>
-                <Pressable
-                  kind="plain"
-                  size="medium"
-                  label={read.isFetchingNextPage ? 'Loading…' : 'Show more'}
-                  disabled={read.isFetchingNextPage}
-                  onClick={() => {
-                    void read.fetchNextPage();
-                  }}
-                  type="button"
-                />
+            <section aria-label="The conversation" className={pageStyles.stack}>
+              <div className={pageStyles.rowHeader}>
+                <h2 className={pageStyles.subheading}>The conversation</h2>
+                <div className={pageStyles.actions}>
+                  <MomentOrigin moment={moment} />
+                  <MomentEdges moment={moment} />
+                  <div className={css({ lg: { display: 'none' } })}>
+                    <Pressable
+                      label="Notes & links"
+                      kind="plain"
+                      size="small"
+                      onClick={() => {
+                        details.current?.focus();
+                        details.current?.scrollIntoView({ block: 'start' });
+                      }}
+                    />
+                  </div>
+                </div>
               </div>
-            ) : null}
-          </section>
-          <MomentEdges moment={moment} />
-          <div
-            className={css({
-              borderTopWidth: '1px',
-              borderColor: 'border.hairline',
-              paddingTop: '4',
-            })}
-          >
-            {forget}
+              <MomentEntries
+                entries={pages.flatMap((page) => page.entries)}
+                threadID={moment.threadID}
+              />
+              {read.hasNextPage ? (
+                <div className={pageStyles.actions}>
+                  <Pressable
+                    kind="plain"
+                    size="medium"
+                    label={read.isFetchingNextPage ? 'Loading…' : 'Show more'}
+                    disabled={read.isFetchingNextPage}
+                    onClick={() => {
+                      void read.fetchNextPage();
+                    }}
+                    type="button"
+                  />
+                </div>
+              ) : null}
+            </section>
+
+            <aside
+              ref={details}
+              tabIndex={-1}
+              aria-label="About this moment"
+              className={css({
+                display: 'grid',
+                gridTemplateColumns: 'minmax(0,1fr)',
+                gap: '5',
+                padding: '4',
+                borderRadius: 'panel',
+                backgroundColor: 'bg.card',
+                borderWidth: '1px',
+                borderColor: 'border.hairline',
+                lg: {
+                  position: 'sticky',
+                  top: '3',
+                  maxHeight: 'calc(100dvh - {sizes.appBar} - 3rem)',
+                  overflowY: 'auto',
+                },
+              })}
+            >
+              <MomentNote moment={moment} />
+              <MomentLinks memory={props.memory} moment={moment} />
+              <MomentReflections
+                moment={moment}
+                reflections={pages.flatMap((page) => page.reflections)}
+              />
+              <div
+                className={css({
+                  display: 'flex',
+                  gap: '3',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                })}
+              >
+                <MomentSystemSwitch moment={moment} />
+                <span className={pageStyles.muted}>Every agent can see a system moment.</span>
+              </div>
+            </aside>
           </div>
         </article>
       )}

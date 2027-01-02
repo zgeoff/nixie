@@ -4,23 +4,20 @@ import type { SessionEvent } from './types.ts';
 // What happened, ahead of the session's words or yours.
 export function formatSessionEvent(what: SessionEvent['what']): string {
   return match(what)
-    .with('running', () => 'It went to work')
-    .with('waiting', () => 'It waits for an answer')
-    .with('idle', () => 'It finished its turn')
-    .with('ended', () => 'It ended')
-    .with('gone', () => 'It is out of reach')
-    .with('progress', () => 'It wrote a note on its progress')
-    .with('blocked', () => 'It is blocked')
-    .with('decision', () => 'It made a decision')
-    .with('answered', () => 'It answered a message')
-    .with('unanswered', () => 'A message got no answer')
-    .with('lost', () => 'nixie never learned whether it started')
-    .with(
-      'message-waiting',
-      () => 'You wrote a message, and nixie has not heard yet that it arrived',
-    )
-    .with('message-sent', () => 'You wrote a message')
-    .with('message-failed', () => 'You wrote a message, which did not arrive')
-    .with('message-unsure', () => 'You wrote a message, and nixie never learned whether it arrived')
+    .with('running', () => 'Started work')
+    .with('waiting', () => 'Waiting for an answer')
+    .with('idle', () => 'Turn complete')
+    .with('ended', () => 'Session ended')
+    .with('gone', () => 'Connection lost')
+    .with('progress', () => 'Progress')
+    .with('blocked', () => 'Blocked')
+    .with('decision', () => 'Decision')
+    .with('answered', () => 'Reply')
+    .with('unanswered', () => 'No reply')
+    .with('lost', () => 'Start unconfirmed')
+    .with('message-waiting', () => 'Sending your message')
+    .with('message-sent', () => 'Message sent')
+    .with('message-failed', () => 'Message not delivered')
+    .with('message-unsure', () => 'Delivery unknown')
     .exhaustive();
 }

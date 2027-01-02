@@ -206,6 +206,13 @@ test('it disconnects on a second press', async () => {
   const disconnect = await ctx.page.findByRole('button', { name: 'Disconnect' });
 
   await ctx.user.click(disconnect);
+
+  expect(
+    ctx.page.getByRole('dialog', { name: 'Disconnect the coding service?' }),
+  ).toHaveTextContent('The sessions keep running.');
+
+  expect(ctx.page.getByRole('button', { name: 'Keep it' })).toHaveFocus();
+
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Disconnect it' }));
 
   await waitFor(() => {
@@ -288,6 +295,12 @@ test('it filters both lists as you type and clears the search with Escape', asyn
 
   const search = view.getByLabelText('Find a session');
 
+  await user.type(search, 'waiting');
+
+  expect(view.getByRole('link', { name: 'Build shed' })).toBeVisible();
+  expect(view.queryByRole('link', { name: 'Paint roof' })).toBeNull();
+
+  await user.clear(search);
   await user.type(search, 'ROOF');
 
   expect(view.queryByRole('link', { name: 'Build shed' })).toBeNull();

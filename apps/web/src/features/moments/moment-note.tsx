@@ -20,16 +20,14 @@ export function MomentNote(props: MomentPartProps): ReactNode {
     <section aria-label="Your note" className={pageStyles.stack}>
       <div className={pageStyles.rowHeader}>
         <h2 className={pageStyles.subheading}>Your note</h2>
-        {isWriting ? null : (
-          <Pressable
-            kind="plain"
-            size="small"
-            label={note === null ? 'Add a note' : 'Edit the note'}
-            onClick={() => {
-              setWriting(true);
-            }}
-          />
-        )}
+        <Pressable
+          kind="plain"
+          size="small"
+          label={note === null ? 'Add a note' : 'Edit the note'}
+          onClick={() => {
+            setWriting(true);
+          }}
+        />
       </div>
       {note === null ? null : (
         <div
@@ -49,6 +47,7 @@ export function MomentNote(props: MomentPartProps): ReactNode {
       )}
       {isWriting ? (
         <MomentNoteForm
+          dialogHeading="Your note"
           cancelLabel="Cancel"
           moment={props.moment}
           onCancel={stopWriting}

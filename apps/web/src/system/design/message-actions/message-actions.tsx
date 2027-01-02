@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useLayoutEffect, useRef } from 'react';
-import { css } from '../../styled-system/css';
-import { ActionMenu } from '../../system/design/action-menu/action-menu.tsx';
+import { css } from '../../../styled-system/css';
+import { ActionMenu } from '../action-menu/action-menu.tsx';
 
 export interface MessageActionsProps {
   readonly atMs: number;

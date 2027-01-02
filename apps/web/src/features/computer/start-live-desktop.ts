@@ -165,7 +165,10 @@ export function startLiveDesktop(
     }
 
     if (options.mode === 'preview') {
-      if (news['kind'] === 'idle') {
+      if (news['kind'] === 'unavailable') {
+        state.connection?.close();
+        leaveScreen({ status: 'unavailable' });
+      } else if (news['kind'] === 'idle') {
         leaveScreen({ status: 'idle' });
       } else if (news['kind'] === 'preview' && Number.isSafeInteger(news['generation'])) {
         startScreen(null);

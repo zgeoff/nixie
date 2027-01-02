@@ -1,10 +1,10 @@
 import type { ListedMail } from './types.ts';
 
 const STATE_WORDS: Readonly<Record<NonNullable<ListedMail['state']>, string | null>> = {
-  queued: 'nixie has not heard yet that it went.',
-  sent: null,
-  failed: 'It did not go.',
-  unsure: 'Nobody can tell whether it went.',
+  queued: 'Queued',
+  sent: 'Sent',
+  failed: 'Not sent',
+  unsure: 'Delivery unknown',
 };
 
 // What a sent mail says of itself when it did not go as it should, or null. A mail that arrived has no

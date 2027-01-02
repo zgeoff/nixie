@@ -53,9 +53,10 @@ function MemoryRoute(): ReactNode {
       onSearch={(search) => {
         // Subsequent keystrokes should not become separate Back stops.
         const replace =
-          current.query !== undefined &&
-          search.query !== undefined &&
-          current.query !== search.query;
+          current.item !== undefined ||
+          (current.query !== undefined &&
+            search.query !== undefined &&
+            current.query !== search.query);
 
         void navigate({ to: '/memory', search, replace });
       }}

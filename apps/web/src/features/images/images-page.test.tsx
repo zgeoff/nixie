@@ -142,22 +142,77 @@ test('it removes the full picture when its file is erased and keeps the image de
     }),
   });
 
-  await rendered.findByRole('button', { name: 'Open it again' });
+  await rendered.findByRole('button', { name: 'Retry picture' });
 
   expect(rendered.queryByRole('img')).toBeNull();
   expect(rendered.getByText('A heron')).toBeInTheDocument();
 });
 
-test('it asks for the pinned images alone until you tick Show all, which the address keeps', async () => {
+test('it browses the loaded images without changing the gallery scope or opening neighbours early', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('images.list', {
+    images: [ctx.buildListed('pond', 'Pond'), ctx.buildListed('lake', 'Lake')],
+    next: null,
+  });
+
+  ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
+
+  const page = ctx.show('/images?all=true&image=pond');
+
+  await page.findByRole('heading', { name: 'Pond' });
+
+  const next = await page.findByRole('link', { name: 'Next image' });
+
+  expect(ctx.openFile).toHaveBeenCalledTimes(1);
+  expect(page.queryByRole('link', { name: 'Previous image' })).toBeNull();
+
+  ctx.updateValue('images.read', ctx.buildShown('lake', 'Lake'));
+
+  await user.click(next);
+  await page.findByRole('heading', { name: 'Lake' });
+
+  expect(page.router.state.location.search).toStrictEqual({ all: true, image: 'lake' });
+  expect(page.getByRole('link', { name: 'Previous image' })).toBeVisible();
+  expect(page.queryByRole('link', { name: 'Next image' })).toBeNull();
+
+  const close = page.getByRole('button', { name: 'Close' });
+
+  close.focus();
+
+  await user.keyboard('{Alt>}{ArrowLeft}{/Alt}');
+
+  expect(page.router.state.location.search).toStrictEqual({ all: true, image: 'lake' });
+
+  ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
+
+  await user.keyboard('{ArrowLeft}');
+  await page.findByRole('heading', { name: 'Pond' });
+
+  expect(page.router.state.location.search).toStrictEqual({ all: true, image: 'pond' });
+
+  ctx.updateValue('images.read', ctx.buildShown('lake', 'Lake'));
+
+  await user.keyboard('{ArrowRight}');
+  await page.findByRole('heading', { name: 'Lake' });
+  await user.click(page.getByRole('button', { name: 'Close' }));
+
+  await waitFor(() => {
+    expect(page.getByRole('link', { name: 'Open Lake' })).toHaveFocus();
+  });
+});
+
+test('it asks for the pinned images alone until you choose All images, which the address keeps', async () => {
   const user = userEvent.setup();
   const ctx = setupTest();
   const rendered = ctx.show('/images');
 
   await rendered.findByText(
-    'No image is pinned. The assistant pins an image when you ask it to. Tick Show all to see every image.',
+    'No image is pinned. Ask nixie to pin a favourite, or open All images.',
   );
 
-  await user.click(rendered.getByRole('checkbox', { name: 'Show all' }));
+  await user.click(rendered.getByRole('button', { name: 'All images' }));
 
   await rendered.findByText(
     'No images yet. Images appear here when the assistant draws or imports one.',
@@ -165,7 +220,7 @@ test('it asks for the pinned images alone until you tick Show all, which the add
 
   const all = rendered.router.state.location.href;
 
-  await user.click(rendered.getByRole('checkbox', { name: 'Show all' }));
+  await user.click(rendered.getByRole('button', { name: 'Pinned' }));
   await rendered.findByText(/^No image is pinned/u);
 
   expect({
@@ -355,7 +410,7 @@ test('it says Forgotten of a forgotten image, keeps its link back, and offers no
   await rendered.findByRole('heading', { name: 'Forgotten' });
   await rendered.findByRole('link', { name: 'Forgotten' });
 
-  expect(rendered.queryByRole('button', { name: 'Forget' })).toBeNull();
+  expect(rendered.queryByRole('button', { name: 'Image actions' })).toBeNull();
   expect(ctx.openFile).not.toHaveBeenCalled();
 });
 
@@ -369,9 +424,10 @@ test('it forgets an image on a second press, and then shows it as forgotten', as
 
   const rendered = ctx.show('/images?all=true&image=pond');
 
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
+  const forget = await rendered.findByRole('button', { name: 'Image actions' });
 
   await user.click(forget);
+  await user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
 
   const question = rendered.getByRole('group', { name: 'Forget this picture' });
   const confirm = within(question).getByRole('button', { name: 'Forget for good' });
@@ -442,9 +498,10 @@ test('it takes a forgotten image and its tile off the page before it has read ei
 
   const rendered = ctx.show('/images?all=true&image=pond');
 
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
+  const forget = await rendered.findByRole('button', { name: 'Image actions' });
 
   await user.click(forget);
+  await user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
 
   const confirm = rendered.getByRole('button', { name: 'Forget for good' });
 
@@ -482,15 +539,16 @@ test('it takes the tile of a forgotten image off the list that you go back to', 
   const rendered = ctx.show('/images');
 
   await rendered.findByRole('listitem', { name: 'Pond' });
-  await user.click(rendered.getByRole('checkbox', { name: 'Show all' }));
+  await user.click(rendered.getByRole('button', { name: 'All images' }));
 
   const tile = await rendered.findByRole('link', { name: 'Open Pond' });
 
   await user.click(tile);
 
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
+  const forget = await rendered.findByRole('button', { name: 'Image actions' });
 
   await user.click(forget);
+  await user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
 
   const confirm = rendered.getByRole('button', { name: 'Forget for good' });
 
@@ -503,7 +561,7 @@ test('it takes the tile of a forgotten image off the list that you go back to', 
   await user.click(confirm);
   await rendered.findByText('Loading the image…');
   await user.click(rendered.getByRole('button', { name: 'Close' }));
-  await user.click(rendered.getByRole('checkbox', { name: 'Show all' }));
+  await user.click(rendered.getByRole('button', { name: 'Pinned' }));
 
   await waitFor(() => {
     expect(rendered.router.state.location.href).toBe('/images');
@@ -555,12 +613,13 @@ test('it keeps the image when you press Keep', async () => {
 
   const rendered = ctx.show('/images?image=pond');
 
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
+  const forget = await rendered.findByRole('button', { name: 'Image actions' });
 
   await user.click(forget);
+  await user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
   await user.click(rendered.getByRole('button', { name: 'Keep' }));
 
-  expect(rendered.getByRole('button', { name: 'Forget' })).toBeVisible();
+  expect(rendered.getByRole('button', { name: 'Image actions' })).toBeVisible();
   expect(ctx.readInputs('images.forget')).toStrictEqual([]);
 });
 
@@ -573,7 +632,7 @@ test('it opens an image again on a press after it did not open', async () => {
 
   const rendered = ctx.show('/images?image=pond');
 
-  const again = await rendered.findByRole('button', { name: 'Open it again' });
+  const again = await rendered.findByRole('button', { name: 'Retry picture' });
 
   await user.click(again);
 
@@ -595,6 +654,7 @@ test('it says that an image did not load when nixie has none under that ID', asy
   const alert = await rendered.findByRole('alert');
 
   expect(alert).toHaveTextContent('The image did not load. No picture in the library has that ID.');
+  expect(rendered.queryByRole('button', { name: 'Retry image' })).toBeNull();
 });
 
 test('it loads the older images after the last one on a press', async () => {
@@ -644,7 +704,7 @@ test('it loads the list again on a press after it did not load', async () => {
 
   const rendered = ctx.show('/images?all=true');
 
-  const again = await rendered.findByRole('button', { name: 'Load them again' });
+  const again = await rendered.findByRole('button', { name: 'Retry gallery' });
 
   ctx.updateValue('images.list', { images: [ctx.buildListed('pond', 'Pond')], next: null });
 
@@ -728,10 +788,10 @@ test('it opens the connected providers from the gallery and returns to the image
   await rendered.findByRole('form', { name: 'Orchard' });
 
   expect(rendered.router.state.location.pathname).toBe('/drawing-settings');
-  expect(rendered.queryByRole('checkbox', { name: 'Show all' })).toBeNull();
+  expect(rendered.queryByRole('button', { name: 'All images' })).toBeNull();
 
   await user.click(rendered.getByRole('link', { name: 'Images' }));
-  await rendered.findByRole('checkbox', { name: 'Show all' });
+  await rendered.findByRole('button', { name: 'Pinned' });
 
   expect(rendered.router.state.location.pathname).toBe('/images');
 });
@@ -909,7 +969,9 @@ test('it loads one image again on a press after it did not load', async () => {
 
   const rendered = ctx.show('/images?image=pond');
 
-  const again = await rendered.findByRole('button', { name: 'Load it again' });
+  const again = await rendered.findByRole('button', { name: 'Retry image' });
+
+  expect(rendered.getByRole('alert')).not.toContainElement(again);
 
   ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
 
@@ -1155,7 +1217,7 @@ test('it lets you retry when the browser cannot display the full picture', async
   // The browser reports a decode failure without a user action.
   fireEvent.error(picture);
 
-  expect(rendered.getByRole('button', { name: 'Open it again' })).toBeEnabled();
+  expect(rendered.getByRole('button', { name: 'Retry picture' })).toBeEnabled();
 });
 
 test('it takes you to the first picture of a loaded month', async () => {

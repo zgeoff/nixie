@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { BackLink } from '../../system/design/back-link/back-link.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { SlippedCard } from '../../system/design/slipped-card/slipped-card.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
@@ -58,18 +59,20 @@ function MailboxConnection(props: MailboxConnectionProps): ReactNode {
     <>
       {mailbox.isPending ? <p className={pageStyles.muted}>Loading the mailbox…</p> : null}
       {mailbox.isError ? (
-        <p role="alert">
-          The mailbox did not load. {describeRequestError(mailbox.error)}{' '}
-          <button
-            className={pageStyles.button}
-            onClick={() => {
-              void mailbox.refetch();
-            }}
-            type="button"
-          >
-            Load the mailbox again
-          </button>
-        </p>
+        <div className={pageStyles.stack}>
+          <p role="alert">The mailbox did not load. {describeRequestError(mailbox.error)}</p>
+          <div>
+            <Pressable
+              kind="plain"
+              size="small"
+              label="Load the mailbox again"
+              disabled={mailbox.isFetching}
+              onClick={() => {
+                void mailbox.refetch();
+              }}
+            />
+          </div>
+        </div>
       ) : null}
       {current === undefined ? null : (
         <MailboxPart
@@ -101,9 +104,9 @@ function MailboxPart(props: MailboxPartProps): ReactNode {
       </div>
     ) : (
       <div>
-        <p>The assistant's mailbox is {props.mailbox.address}.</p>
+        <strong className={pageStyles.subheading}>{props.mailbox.address}</strong>
         <p className={pageStyles.muted}>
-          You can search mail from past connections too. Ask nixie to read a message.
+          Search includes past connections. Ask nixie to read a message.
         </p>
       </div>
     );

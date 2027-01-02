@@ -68,7 +68,7 @@ const detailStyles = css({
 
 interface MemoryRowProps {
   readonly children: ReactNode;
-  readonly detail: string;
+  readonly detail: ReactNode;
   readonly isDisabled: boolean;
   readonly isPicked: boolean;
   readonly label: string;
@@ -90,7 +90,7 @@ export function MemoryRow(props: MemoryRowProps): ReactNode {
       )}
       <div className={wordsStyles}>
         <div className={textStyles}>{props.children}</div>
-        <span className={detailStyles}>{props.detail}</span>
+        <div className={detailStyles}>{props.detail}</div>
       </div>
     </li>
   );

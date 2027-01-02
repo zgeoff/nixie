@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
-import { css } from '../../styled-system/css';
+import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { buildSearchOptions } from '../../system/act/build-search-options.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runRead } from '../../system/act/run-read.ts';
+import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { TextField } from '../../system/design/text-field/text-field.tsx';
+import { SearchForm } from '../../system/design/search-field/search-form.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -53,16 +54,14 @@ function LinkedMemories(props: LinkedMemoriesProps): ReactNode {
     <section aria-label="Linked memories" className={pageStyles.stack}>
       <div className={pageStyles.rowHeader}>
         <h2 className={pageStyles.subheading}>Linked memories</h2>
-        {isPicking ? null : (
-          <Pressable
-            label="Link a memory"
-            kind="plain"
-            size="small"
-            onClick={() => {
-              setPicking(true);
-            }}
-          />
-        )}
+        <Pressable
+          label="Link a memory"
+          kind="plain"
+          size="small"
+          onClick={() => {
+            setPicking(true);
+          }}
+        />
       </div>
       {items.length === 0 ? (
         <p className={pageStyles.muted}>No memory links to this moment.</p>
@@ -129,11 +128,6 @@ function MemoryPicker(props: MemoryPickerProps): ReactNode {
   const change = useMomentChange('moments.link', props.moment, props.onClosed);
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
-  const field = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    field.current?.focus();
-  }, []);
 
   useMomentSearch(text, query, setQuery);
 
@@ -144,55 +138,43 @@ function MemoryPicker(props: MemoryPickerProps): ReactNode {
     queryFn: (context) =>
       runRead(nixie, 'moments.find-items', { query }, { signal: context.signal }),
     enabled: isCurrent,
+    ...buildSearchOptions(props.moment.momentID),
   });
 
   const matches =
-    isCurrent && !found.isError
+    text.trim() !== '' && !found.isError
       ? found.data?.items.filter((item) => !props.linkedIDs.includes(item.subject.id))
       : undefined;
 
   return (
-    <div
-      className={css({
-        display: 'grid',
-        gridTemplateColumns: 'minmax(0,1fr)',
-        gap: '3',
-        padding: '3',
-        borderRadius: 'panelField',
-        backgroundColor: 'bg.slip',
-      })}
+    <ConfirmationDialog
+      heading="Link a memory"
+      size="form"
+      onDismiss={change.isPending ? null : props.onClosed}
     >
-      <form
-        aria-label="Search memory"
-        className={pageStyles.form}
-        onSubmit={(event) => {
-          event.preventDefault();
+      <SearchForm
+        formLabel="Search memory"
+        label="Words in the memory"
+        data-dialog-focus=""
+        placeholder="Find a memory"
+        submitLabel="Search"
+        words={text}
+        maxLength={500}
+        onSearch={(words) => {
+          setText(words);
 
+          if (words.trim() === '') {
+            setQuery('');
+          }
+        }}
+        onSubmit={() => {
           if (isCurrent && found.isError) {
             void found.refetch();
           } else {
             setQuery(text.trim());
           }
         }}
-        role="search"
-      >
-        <TextField
-          ref={field}
-          label="Words in the memory"
-          placeholder="Find a memory"
-          maxLength={500}
-          onChange={(event) => {
-            setText(event.target.value);
-
-            if (event.target.value.trim() === '') {
-              setQuery('');
-            }
-          }}
-          value={text}
-        />
-        <Pressable label="Search" kind="sky" size="small" type="submit" />
-        <Pressable label="Close" kind="plain" size="small" onClick={props.onClosed} type="button" />
-      </form>
+      />
       {isCurrent && found.isPending ? <p className={pageStyles.muted}>Searching…</p> : null}
       {isCurrent && found.isError ? (
         <p role="alert">
@@ -207,7 +189,9 @@ function MemoryPicker(props: MemoryPickerProps): ReactNode {
           />
         </p>
       ) : null}
-      {matches?.length === 0 ? <p className={pageStyles.muted}>No other memory matches.</p> : null}
+      {isCurrent && !found.isPlaceholderData && matches?.length === 0 ? (
+        <p className={pageStyles.muted}>No other memory matches.</p>
+      ) : null}
       {matches === undefined || matches.length === 0 ? null : (
         <ul aria-label="Memories found" className={pageStyles.list}>
           {matches.map((item) => (
@@ -218,7 +202,7 @@ function MemoryPicker(props: MemoryPickerProps): ReactNode {
                   label="Link this memory"
                   size="small"
                   kind="plain"
-                  disabled={change.isOff}
+                  disabled={change.isOff || !isCurrent || found.isPlaceholderData}
                   onClick={() => {
                     change.send({ momentID: props.moment.momentID, itemID: item.subject });
                   }}
@@ -231,6 +215,16 @@ function MemoryPicker(props: MemoryPickerProps): ReactNode {
       )}
       {change.failure === null ? null : <p role="alert">{change.failure}</p>}
       <PressWait press={change.press} />
-    </div>
+      <div className={pageStyles.actions}>
+        <Pressable
+          label="Close"
+          kind="plain"
+          size="small"
+          onClick={props.onClosed}
+          disabled={change.isPending}
+          type="button"
+        />
+      </div>
+    </ConfirmationDialog>
   );
 }

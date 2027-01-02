@@ -25,6 +25,7 @@ export interface ForgetConfirmationProps {
 
   // asks, and says what goes, such as: Forget this message for good? nixie erases its text.
   readonly question: string;
+  readonly otherRecords?: string;
 
   readonly call?: ForgetCall;
 
@@ -77,7 +78,8 @@ export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
     >
       <div aria-label={props.label} className={pageStyles.stack} role="group">
         <span>
-          {props.question} Other records and past conversations stay. {BACKUPS_KEEP_FORGOTTEN_TEXT}
+          {props.question} {props.otherRecords ?? 'Other records and past conversations stay.'}{' '}
+          {BACKUPS_KEEP_FORGOTTEN_TEXT}
         </span>
         <ConfirmButtons
           cancelLabel="Keep"

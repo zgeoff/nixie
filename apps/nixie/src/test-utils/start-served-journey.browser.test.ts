@@ -1113,7 +1113,11 @@ test('it tells you that other records stay before you forget a message', async (
 test('it keeps a narrow notebook search focused and opens a long title without side scrolling', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeNote({ title: `Trail map ${'Cedar'.repeat(22)}`, body: 'Start by the bridge.' });
+  await ctx.writeNote({
+    title: `Trail map ${'Cedar'.repeat(22)}`,
+    body: 'Start by the bridge.',
+    tags: ['orchard'],
+  });
 
   const model = await ctx.writeModel([]);
   const served = await ctx.start(model);
@@ -1148,16 +1152,42 @@ test('it keeps a narrow notebook search focused and opens a long title without s
     fits: document.documentElement.scrollWidth <= innerWidth,
   })`);
 
-  await page.view.click('ul[aria-label="Notes"] a');
+  const tag = 'input[aria-label="Tags"]';
+
+  await page.writeField(tag, 'orch');
+  await page.waitForSelector('[role="listbox"] [role="option"]');
+  await page.view.press('ArrowDown');
+  await page.view.press('Enter');
+  await page.waitForSelector('button[aria-label="Remove orchard"]');
+
+  const result = 'ul[aria-label="Notes"] a[href*="tags=orchard"]';
+
+  await page.waitForSelector(result);
+  await page.view.scrollTo(result);
+  await page.view.click(result);
   await page.waitForText('Start by the bridge.');
+  await page.clickButton('History');
+  await page.waitForSelector('dialog[aria-label="History"] li a');
+  await page.view.press('Escape');
+  await page.waitForSelector('body:not(:has(dialog[open]))');
   await page.waitForPaint();
 
   const fits = await page.view.evaluate('document.documentElement.scrollWidth <= innerWidth');
 
   expect({ list, fits }).toStrictEqual({ list: { focused: true, fits: true }, fits: true });
+
+  await page.waitForSelector('main a[href*="/notebook?"]');
+  await page.view.scrollTo('main a[href*="/notebook?"]');
+  await page.view.click('main a[href*="/notebook?"]');
+  await page.waitForSelector('button[aria-label="Remove orchard"]');
+  await page.waitForSelector('ul[aria-label="Notes"] a');
+
+  const restored = await page.view.evaluate(`document.querySelector('${search}').value`);
+
+  expect(restored).toBe('trail');
 });
 
-test('it keeps the forget button of a note in place when the history loads', async () => {
+test('it keeps note actions in place as history loads and confirms forgetting in a dialog', async () => {
   const ctx = await setupTest();
 
   await ctx.writeNote({ title: 'Spare key', body: 'It is under the blue pot.' });
@@ -1169,11 +1199,11 @@ test('it keeps the forget button of a note in place when the history loads', asy
   await page.signIn();
   await page.waitForButton('Pause nixie');
   await page.holdReplies('notebook.versions');
-  await page.watchButton('Forget this note');
+  await page.watchButton('Note actions');
   await page.view.click('header nav a[href="/files"]');
   await page.view.click('aside nav a[href="/notebook"]');
   await page.view.click('ul[aria-label="Notes"] a');
-  await page.waitForText('Forget this note');
+  await page.waitForSelector('button[aria-label="Note actions"]:enabled');
   await page.waitForPaint();
   await page.releaseReplies();
   await page.waitForSelector('section[aria-label="History"] li');
@@ -1181,6 +1211,14 @@ test('it keeps the forget button of a note in place when the history loads', asy
   const tops = await page.readButtonTops();
 
   expect(tops).toStrictEqual([expect.any(Number)]);
+
+  await page.view.click('button[aria-label="Note actions"]');
+  await page.waitForSelector('button[role="menuitem"]');
+  await page.view.click('button[role="menuitem"]');
+  await page.waitForSelector('dialog[aria-label="Forget this note?"]');
+  await page.clickButton('Keep');
+  await page.waitForSelector('button[aria-label="Note actions"]:focus');
+  await page.waitForText('It is under the blue pot.');
 });
 
 test('it keeps the buttons of a page in place when the banner above them loads', async () => {
@@ -1653,6 +1691,11 @@ test('it returns focus to Images when you dismiss a missing picture opened by it
 
   await page.view.navigate(`${served.url}/images?all=true&image=missing`);
   await page.waitForSelector('dialog[open] button[aria-label="Close"]:focus');
+
+  const error = await page.waitForText('The image did not load.');
+
+  expect(error).not.toInclude('Retry image');
+
   await page.view.press('Escape');
   await page.waitForSelector('main h1:focus');
 
@@ -2050,8 +2093,14 @@ test('it forgets the selected file and keeps the message that delivered it', asy
   await page.send('Make me a sowing plan file.');
   await page.waitForText('I sent you the plan.');
   await page.view.click('a[href="/files"]');
-  await page.waitForText('A code run wrote it');
-  await page.clickButton('Forget');
+
+  const details = await page.waitForText('A code run wrote it');
+
+  expect(details).not.toInclude('Forget run');
+
+  await page.view.click('button[aria-label="Actions for plan.csv"]');
+  await page.waitForSelector('button[role="menuitem"]:focus');
+  await page.view.press('Enter');
 
   const asked = await page.waitForText('Other records and past conversations stay.');
 
@@ -2079,8 +2128,10 @@ test('it forgets the selected file and keeps the message that delivered it', asy
     'document.querySelector(\'ol[aria-label="Conversation"]\').innerText',
   );
 
+  expect(asked).toInclude('Forget this file?');
+
   expect(asked).toInclude(
-    'Forget this file for good? nixie erases its name and its bytes. Other records and past conversations stay.',
+    'This erases “plan.csv” and its contents. Other records and past conversations stay.',
   );
 
   expect(listed).not.toInclude('plan.csv');
@@ -2247,15 +2298,25 @@ test('it loads the older files as you scroll, marks the one it sent you, and dow
 
   await page.clickButton('Show what nixie is doing');
 
-  const last = '[aria-label="Recent files"] button[aria-label="row-03.csv"]';
+  // Holds back the save, so the test leaves no file on the disk, and keeps what it would save. The
+  // page's policy lets no script fetch a blob URL, so it keeps the blob itself.
+  await page.view.evaluate(`(() => {
+    const createURL = URL.createObjectURL.bind(URL);
+    const blobs = new Map();
+    URL.createObjectURL = (blob) => {
+      const url = createURL(blob);
+      blobs.set(url, blob);
+      return url;
+    };
+    HTMLAnchorElement.prototype.click = function () {
+      globalThis.saved = blobs.get(this.href).text().then((text) => [this.download, text]);
+    };
+  })()`);
 
-  await page.waitForSelector(last);
-  await page.view.evaluate(`document.querySelector('${last}').focus()`);
-  await page.view.press('Enter');
-
-  const download = '[aria-label="File row-03.csv"] button';
+  const download = '[aria-label="Recent files"] button[aria-label="Download row-03.csv"]';
 
   await page.waitForSelector(download);
+  await page.view.evaluate(`document.querySelector('${download}').focus()`);
   await page.waitForPaint();
 
   const canSeeFile = await page.view.evaluate(`(() => {
@@ -2266,6 +2327,18 @@ test('it loads the older files as you scroll, marks the one it sent you, and dow
 
   expect(canSeeFile).toBe(true);
 
+  await page.view.press('Enter');
+
+  await waitFor(
+    async () => {
+      const saved: unknown = await page.view.evaluate('globalThis.saved');
+
+      expect(saved).toStrictEqual(['row-03.csv', 'seeds,03']);
+    },
+    { label: 'download from Recent files' },
+  );
+
+  await page.view.evaluate('globalThis.saved = undefined');
   await page.view.press('Escape');
   await page.waitForSelector('button[aria-label="Show what nixie is doing"][aria-expanded=false]');
   await page.view.click('a[href="/files"]');
@@ -2288,6 +2361,8 @@ test('it loads the older files as you scroll, marks the one it sent you, and dow
   await page.waitForSelector(search);
   await page.writeField(search, 'row-32');
   await page.waitForSelector('li[aria-label="row-32.csv"]');
+  await page.clickButton('Grid');
+  await page.waitForSelector('[aria-label="File layout"] button:last-child[aria-pressed=true]');
   await page.waitForPaint();
 
   const filtered: unknown = await page.view.evaluate(`({
@@ -2298,24 +2373,15 @@ test('it loads the older files as you scroll, marks the one it sent you, and dow
 
   expect(filtered).toStrictEqual({ shown: ['row-32.csv'], fits: true });
 
+  await page.clickButton('List');
+  await page.waitForSelector('[aria-label="File layout"] button:first-child[aria-pressed=true]');
+
+  await page.waitForSelector(
+    'li[aria-label="row-32.csv"] button[aria-label="Download row-32.csv"]',
+  );
+
   await page.view.click('main button[aria-label="Clear the search"]');
   await page.waitForText('row-01.csv');
-
-  // Holds back the save, so the test leaves no file on the disk, and keeps what it would save. The
-  // page's policy lets no script fetch a blob URL, so it keeps the blob itself.
-  await page.view.evaluate(`(() => {
-    const createURL = URL.createObjectURL.bind(URL);
-    const blobs = new Map();
-    URL.createObjectURL = (blob) => {
-      const url = createURL(blob);
-      blobs.set(url, blob);
-      return url;
-    };
-    HTMLAnchorElement.prototype.click = function () {
-      globalThis.saved = blobs.get(this.href).text().then((text) => [this.download, text]);
-    };
-  })()`);
-
   await page.view.scrollTo('button[aria-label="Download row-32.csv"]');
   await page.view.click('button[aria-label="Download row-32.csv"]');
   await page.waitForPaint();

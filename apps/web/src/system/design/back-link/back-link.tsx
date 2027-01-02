@@ -6,7 +6,7 @@ import { Icon } from '../icon/icon.tsx';
 interface BackLinkProps {
   readonly to: string;
   readonly label: string;
-  readonly search?: true;
+  readonly search?: true | object;
 }
 
 const back = css({

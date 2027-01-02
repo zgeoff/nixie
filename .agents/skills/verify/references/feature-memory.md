@@ -21,10 +21,11 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   runs out of room, it only counts the topics it left out.
 - memory-page: `/memory` opens with what is new this week and the topics. Links open the lists:
   nixie's self-notes, ending soon, unused, retired and forgotten.
-- item: an opened fact shows its words, its sources and who wrote it, a form to correct it, and a
-  "History" group with the words that changed and each time it was retired or restored.
-- several: tick facts to open the buttons that move, retire, restore, mark system, make agent level
-  or forget them together. A tick or an untick closes a confirmation that is open.
+- item: open a fact to edit its words or check who wrote it and which records it came from. In
+  "History", pick an earlier version. On a phone, press "History" to open the same list. Check that
+  you can read the old words and return to the current draft without losing an edit.
+- several: tick facts and choose "Move", "Retire" or "Restore". Open "Selection actions" to change
+  which agents can see them or to forget them. Check what you picked before confirming.
 - system: a fact belongs to the agent that saved it. Tick "System" on an opened fact to let every
   agent see it. Its row then says "System".
 - whose: with two or more agents, each row names its agent, with "(Retired)" on a retired one. Pick
@@ -32,7 +33,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   agent, the page shows neither the names nor the combobox.
 - memory-off: with "Memory" unticked on an agent on `/agents`, that agent gets no index, recalled
   facts or news of changes. Its memory tools still work.
-- forget-everything: asks once more before it forgets all the facts.
+- forget-everything: open "All of memory" to export or forget every fact, even when you filtered the
+  list. Check the count before confirming.
 - export: "Export" saves a file from the browser. Can't be driven: the page says that it saved the
   file, and no command reads the download.
 - host: `nixie memory-show`, `memory-edit`, `memory-retire`, `memory-restore` and `memory-forget` do
@@ -44,8 +46,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 ## How a user reaches it
 
 - The model saves a fact during a turn of the conversation, as the [chat map](feature-chat.md) says.
-- Open "Brain" in the main navigation. Open `/memory?query=` for a search, or `/memory?view=` for a
-  list.
+- Open "Brain" in the main navigation. Try `/memory?query=bees` and open a fact. After you close it,
+  check the search term and keyboard focus.
 
 ## How to drive it
 
@@ -110,8 +112,8 @@ bun verify model received '--text=Changed in memory by'
 - To see that another agent can't recall a fact, add an agent on the Agents page and open a thread
   with it. Script `memory_recall` for the fact, before and after you tick "System" on the fact's
   page, and read what the model got with `model received`.
-- To see a forget, tick a fact and press "Forget". Read its events before and after, with the query
-  in [Drive this app](../SKILL.md#drive-this-app).
+- To see a forget, tick a fact and choose "Forget" in "Selection actions". Compare the events before
+  and after with the query in [Drive this app](../SKILL.md#drive-this-app).
 
 ## Gotchas
 

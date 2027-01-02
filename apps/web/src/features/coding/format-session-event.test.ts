@@ -2,13 +2,13 @@ import { expect, test } from 'bun:test';
 import { formatSessionEvent } from './format-session-event.ts';
 
 test.each([
-  ['blocked', 'It is blocked'],
-  ['answered', 'It answered a message'],
-  ['lost', 'nixie never learned whether it started'],
-  ['message-waiting', 'You wrote a message, and nixie has not heard yet that it arrived'],
-  ['message-sent', 'You wrote a message'],
-  ['message-failed', 'You wrote a message, which did not arrive'],
-  ['message-unsure', 'You wrote a message, and nixie never learned whether it arrived'],
+  ['blocked', 'Blocked'],
+  ['answered', 'Reply'],
+  ['lost', 'Start unconfirmed'],
+  ['message-waiting', 'Sending your message'],
+  ['message-sent', 'Message sent'],
+  ['message-failed', 'Message not delivered'],
+  ['message-unsure', 'Delivery unknown'],
 ] as const)('it words the event %s', (what, text) => {
   expect(formatSessionEvent(what)).toBe(text);
 });

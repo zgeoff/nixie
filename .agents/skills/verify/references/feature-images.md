@@ -5,12 +5,13 @@ each picture in one library, which the user browses on the Images page.
 
 ## Sub-features
 
-- list: the Images page shows the pinned pictures, and every picture once the user ticks "Show all".
-  Each tile has a label for how the picture came, such as "Edit" or "Imported photo".
-- open: a press on a tile shows the picture in full size, with its name, its prompt and an "Edited
-  from" link to the picture that an edit started from.
-- forget: "Forget", then "Forget for good", takes the picture and its words. An edit of it stays,
-  with "Forgotten" on its link.
+- list: switch between "Pinned" and "All images". With pictures in two months, try "Jump to month".
+- open: press a picture and use the left and right arrow keys to move between loaded pictures. Close
+  the viewer and check which tile has focus. Open an edit and follow "Edited from" to its original.
+- forget: in "Image actions", press "Forget" and then "Forget for good". Check that an edit still
+  opens and that the link to its original says "Forgotten".
+- retry: after a failed read, press "Retry image". If only the picture failed to load, press "Retry
+  picture". Check that a missing image offers neither action.
 - settings: the user saves a key for OpenAI, Google Gemini or Venice on "Drawing settings".
 - models: "Add model" opens a catalogue that the user searches and filters. Each model the user adds
   becomes a profile, and the user presses the star on a profile to make it the default. The page

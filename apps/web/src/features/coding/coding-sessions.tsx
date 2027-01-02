@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { ListHeading } from '../../system/design/list-heading/list-heading.tsx';
-import { SearchField } from '../../system/design/search-field/search-field.tsx';
+import { SearchForm } from '../../system/design/search-field/search-form.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
@@ -20,10 +20,14 @@ export function CodingSessions(): ReactNode {
 
   return (
     <>
-      <SearchField
+      <SearchForm
+        formLabel="Search coding sessions"
+        onSubmit={() => {
+          setWords(words.trim());
+        }}
         words={words}
         label="Find a session"
-        placeholder="Find a session by name"
+        placeholder="Search by name or status"
         onSearch={setWords}
       />
       <SessionList filter={filter} ended={false} heading="Open sessions" />
@@ -46,9 +50,17 @@ function SessionList(props: SessionListProps): ReactNode {
 
   const rows = sessions
     .map((session) => ({ ...session, name: formatOutsideText(session.name) || 'Unnamed session' }))
-    .filter((session) => session.name.toLocaleLowerCase().includes(props.filter))
+    .filter((session) => {
+      const shown = { ...session, isFollowed: !props.ended };
+
+      return [session.name, formatSessionStanding(shown), formatSessionState(shown) ?? ''].some(
+        (word) => word.toLocaleLowerCase().includes(props.filter),
+      );
+    })
     .toSorted(
-      (left, right) => Number(right.state === 'waiting') - Number(left.state === 'waiting'),
+      (left, right) =>
+        Number(right.how === 'started' && right.state === 'waiting') -
+        Number(left.how === 'started' && left.state === 'waiting'),
     );
 
   return (
@@ -109,7 +121,10 @@ function SessionList(props: SessionListProps): ReactNode {
                           paddingInline: '2.5',
                           paddingBlock: '1',
                           backgroundColor: 'bg.raised',
-                          '&[data-waiting]': { backgroundColor: 'bright.yellow', color: 'black' },
+                          '&[data-waiting]': {
+                            backgroundColor: 'bright.yellow',
+                            color: 'text.onBright',
+                          },
                         })}
                         id={`state-${session.codingID}`}
                         data-waiting={session.state === 'waiting' || undefined}

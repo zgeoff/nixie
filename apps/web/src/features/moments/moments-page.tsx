@@ -7,7 +7,8 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { buildSearchOptions } from '../../system/act/build-search-options.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { SearchField } from '../../system/design/search-field/search-field.tsx';
+import { SearchForm } from '../../system/design/search-field/search-form.tsx';
+import { SearchToolbar } from '../../system/design/search-field/search-toolbar.tsx';
 import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { formatOwnerParts } from '../../system/owners/format-owner-parts.ts';
@@ -155,37 +156,29 @@ function MomentsSearchForm(props: MomentsPageProps): ReactNode {
   });
 
   return (
-    <form
-      aria-label="Search moments"
-      className={css({
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: '12px',
-        alignItems: 'center',
-        '& > div': { flex: '1 1 18rem', minWidth: '0' },
-      })}
-      onSubmit={(event) => {
-        event.preventDefault();
+    <SearchToolbar
+      search={
+        <SearchForm
+          formLabel="Search moments"
+          onSubmit={() => {
+            submit(isRetired);
+          }}
+          label="Words"
+          enterKeyHint="search"
+          submitLabel="Search"
+          maxLength={500}
+          placeholder="Search titles, notes and reflections"
+          words={text}
+          onSearch={(words) => {
+            setDraft({ submitted, text: words });
 
-        submit(isRetired);
-      }}
-      role="search"
+            if (words.trim() === '' && props.search.query !== undefined) {
+              submit(isRetired, '');
+            }
+          }}
+        />
+      }
     >
-      <SearchField
-        label="Words"
-        enterKeyHint="search"
-        submitLabel="Search"
-        maxLength={500}
-        placeholder="Search titles, notes and reflections"
-        words={text}
-        onSearch={(words) => {
-          setDraft({ submitted, text: words });
-
-          if (words.trim() === '' && props.search.query !== undefined) {
-            submit(isRetired, '');
-          }
-        }}
-      />
       <div
         className={css({
           display: 'flex',
@@ -233,7 +226,7 @@ function MomentsSearchForm(props: MomentsPageProps): ReactNode {
           />
         ) : null}
       </div>
-    </form>
+    </SearchToolbar>
   );
 }
 

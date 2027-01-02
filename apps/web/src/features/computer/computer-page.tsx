@@ -373,6 +373,7 @@ function useClearedOnLeave(clear: () => void): void {
 
 const SENTENCES: Readonly<Record<Exclude<LiveDesktop['status'], 'refused'>, string>> = {
   idle: 'The computer is asleep.',
+  unavailable: 'No computer configured.',
   connecting: 'Connecting to the computer.',
   waking: 'The computer is waking.',
   watching: "Your input won't reach the computer until you take over.",

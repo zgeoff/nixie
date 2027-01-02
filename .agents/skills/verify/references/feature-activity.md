@@ -21,8 +21,8 @@ you can open each tool it used, and forget the action's input and result.
 
 ## How a user reaches it
 
-- Open "Gossip". Search the timeline, choose "Still open" to find pending actions or use "Who" to
-  filter the actions you have loaded.
+- Open "Gossip". Search for words from a summary or a result. Choose "Still open" to find pending
+  actions or use "Who" to filter the actions you have loaded.
 - Follow the Activity link on an answered card. Check the expanded row and the earlier actions below
   it. Press "Latest" to return to the newest actions.
 - For the forget and the working line, stay on the conversation while a turn works. The working line

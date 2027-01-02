@@ -37,7 +37,9 @@ export interface MemoryRow {
   readonly itemID: string;
   readonly shortID: string;
   readonly title: string;
-  readonly meta: string;
+  readonly preview?: string;
+  readonly topic?: string;
+  readonly meta?: string;
 
   // whose it is, or null when no words are left to say
   readonly subject: MemorySubject | null;

@@ -7,6 +7,7 @@ import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
+import { ActionMenu } from '../../system/design/action-menu/action-menu.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
@@ -64,7 +65,21 @@ export function ImageDetails(props: ImageDetailsProps): ReactNode {
         <FullPicture alt={nameImage(image)} fileID={image.picture.fileID} />
       </div>
       <div className={pageStyles.stack}>
-        <h2 className={pageStyles.subheading}>{nameImage(image)}</h2>
+        <div className={pageStyles.rowHeader}>
+          <h2 className={pageStyles.subheading}>{nameImage(image)}</h2>
+          <ActionMenu
+            label="Image actions"
+            items={[
+              {
+                label: 'Forget',
+                disabled: isCatchingUp,
+                onSelect: () => {
+                  setForgetting(true);
+                },
+              },
+            ]}
+          />
+        </div>
 
         <p className={pageStyles.muted}>
           <ShownTime atMs={image.madeAtMs} />
@@ -97,18 +112,7 @@ export function ImageDetails(props: ImageDetailsProps): ReactNode {
             shownBy="images.read"
             subject={{ type: IMAGE_SUBJECT_TYPE, id: image.imageID }}
           />
-        ) : (
-          <button
-            className={pageStyles.button}
-            disabled={isCatchingUp}
-            onClick={() => {
-              setForgetting(true);
-            }}
-            type="button"
-          >
-            Forget
-          </button>
-        )}
+        ) : null}
         {image.prompt === null ? null : (
           <div>
             <h3 className={css({ textStyle: 'menuPlace', marginBottom: '1' })}>Prompt</h3>
@@ -160,19 +164,30 @@ function FullPicture(props: FullPictureProps): ReactNode {
     (read.data !== undefined && read.data.kind !== 'opened')
   ) {
     return (
-      <p className={pageStyles.muted} role="alert">
-        The image did not open.{' '}
-        <button
-          className={pageStyles.button}
+      <div
+        className={css({
+          display: 'grid',
+          gap: '3',
+          padding: '4',
+          justifyItems: 'center',
+          textAlign: 'center',
+        })}
+      >
+        <p role="alert">
+          {broken !== null && broken === url
+            ? 'Your browser couldn’t display this image.'
+            : 'The image did not open.'}
+        </p>
+        <Pressable
+          kind="plain"
+          size="medium"
+          label="Retry picture"
           onClick={() => {
             void retry();
           }}
-          type="button"
           disabled={read.isFetching}
-        >
-          Open it again
-        </button>
-      </p>
+        />
+      </div>
     );
   }
 

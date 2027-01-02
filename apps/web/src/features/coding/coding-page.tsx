@@ -9,7 +9,6 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { CodingConfirmation } from './coding-confirmation.tsx';
 import { CodingLoadFailure } from './coding-load-failure.tsx';
-import { CodingPressButton } from './coding-press-button.tsx';
 import { CodingSessions } from './coding-sessions.tsx';
 import { ConnectForm } from './connect-form.tsx';
 import type { ConnectedService } from './types.ts';
@@ -36,10 +35,6 @@ export function CodingServicePage(): ReactNode {
         <h1 className={pageStyles.heading}>Coding service</h1>
         <BackLink to="/coding" label="Coding" />
       </div>
-      <p className={pageStyles.muted}>
-        The assistant can start coding sessions in this service and follow them. They run outside
-        nixie.
-      </p>
       <ServiceDetails canEdit />
     </main>
   );
@@ -99,7 +94,7 @@ function ServiceState(props: ServiceStateProps): ReactNode {
   if (!props.canEdit) {
     return service.keyRefused === null ? (
       <p className={pageStyles.muted}>
-        Connected to {service.url}. Ask the assistant to start a session.
+        Connected to <strong>{service.url}</strong>
       </p>
     ) : (
       <p role="alert">
@@ -122,10 +117,48 @@ function ServiceState(props: ServiceStateProps): ReactNode {
       aria-label="The connected service"
     >
       <h2 className={pageStyles.subheading}>Current connection</h2>
-      <p>
-        Connected to {service.url} as {service.principal}. nixie may use{' '}
-        {service.targets.join(', ')}.
-      </p>
+      <dl
+        className={css({
+          display: 'grid',
+          gap: '1',
+          gridTemplateColumns: { base: 'minmax(0,1fr)', md: 'auto minmax(0,1fr)' },
+          columnGap: '4',
+          minWidth: '0',
+          width: 'full',
+          '& dt': { textStyle: 'noteStrong', color: 'text.muted' },
+          '& dd': { paddingBottom: '1', overflowWrap: 'anywhere' },
+        })}
+      >
+        <dt>Service</dt>
+        <dd>{service.url}</dd>
+        <dt>Signed in as</dt>
+        <dd>{service.principal}</dd>
+        <dt>Machines</dt>
+        <dd className={css({ display: 'flex', flexWrap: 'wrap', gap: '2' })}>
+          {service.targets.map((target, index) => (
+            <span
+              key={target}
+              className={css({
+                backgroundColor: 'bg.card',
+                borderRadius: 'panelField',
+                paddingInline: '2',
+                textStyle: 'note',
+              })}
+            >
+              {target}
+              {index === 0 ? ' (default)' : null}
+            </span>
+          ))}
+        </dd>
+        <dt>Agent</dt>
+        <dd>{service.agent ?? 'Service default'}</dd>
+        {service.within === null ? null : (
+          <>
+            <dt>Private range</dt>
+            <dd>{service.within}</dd>
+          </>
+        )}
+      </dl>
       {service.keyRefused === null ? null : (
         <p role="alert">
           The service refused the key: {service.keyRefused}. Paste a new key. Until then, what nixie
@@ -134,23 +167,17 @@ function ServiceState(props: ServiceStateProps): ReactNode {
       )}
       {props.canChange ? (
         <CodingConfirmation
-          groupLabel="Disconnect the coding service"
+          heading="Disconnect the coding service?"
           keepLabel="Keep it"
           label="Disconnect"
-          question="Disconnect the coding service? nixie erases the key and lets each session go. The sessions keep running."
-        >
-          {(onDone) => (
-            <CodingPressButton
-              failure="It did not disconnect."
-              input={{}}
-              label="Disconnect it"
-              onDone={onDone}
-              operation="coding.disconnect"
-              shown={service}
-              shownBy="coding.read-service"
-            />
-          )}
-        </CodingConfirmation>
+          question="nixie will erase its key and stop following these sessions. The sessions keep running."
+          failure="It did not disconnect."
+          input={{}}
+          confirmLabel="Disconnect it"
+          operation="coding.disconnect"
+          shown={service}
+          shownBy="coding.read-service"
+        />
       ) : null}
     </section>
   );

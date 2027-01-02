@@ -1,5 +1,6 @@
 import type { OutputOf } from '@heynixie/contract';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import type { InfiniteData } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
@@ -7,7 +8,9 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { buildSearchOptions } from '../../system/act/build-search-options.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { useListSearch } from '../../system/act/use-list-search.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { SearchForm } from '../../system/design/search-field/search-form.tsx';
+import { SearchToolbar } from '../../system/design/search-field/search-toolbar.tsx';
 import { SegmentedControl } from '../../system/design/segmented-control/segmented-control.tsx';
 import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
@@ -34,6 +37,7 @@ const BOX_WORDS = {
 // The mail of one box, newest first.
 export function MailList(): ReactNode {
   const nixie = useNixieClient();
+  const queryClient = useQueryClient();
   const [box, setBox] = useState<MailBox>('received');
   const words = BOX_WORDS[box];
   const search = useListSearch(searchDelayMs);
@@ -64,6 +68,28 @@ export function MailList(): ReactNode {
     getNextPageParam: (page: OutputOf<'mail.list'>) => page.next,
   });
 
+  const dropForgotten = async (mailID: string): Promise<void> => {
+    const queryKey = [...buildOperationKey('mail.list'), 'pages'];
+
+    // Cancelling a pending read can restore its previous result. Remove the message from every
+    // box and search after cancellation so that a failed refresh cannot show it again.
+    await queryClient.cancelQueries({ queryKey });
+
+    queryClient.setQueriesData<InfiniteData<OutputOf<'mail.list'>>>(
+      { queryKey },
+      (data) =>
+        data && {
+          ...data,
+          pages: data.pages.map((page) => ({
+            ...page,
+            mails: page.mails.filter((mail) => mail.mailID !== mailID),
+          })),
+        },
+    );
+
+    await queryClient.invalidateQueries({ queryKey: buildOperationKey('mail.list') });
+  };
+
   const isSearching = search.isTyping || listed.isPlaceholderData;
   const mails = (listed.data?.pages ?? []).flatMap((page) => page.mails);
   const isConfirming = mails.some((mail) => mail.mailID === forgetting);
@@ -77,7 +103,7 @@ export function MailList(): ReactNode {
         disabled={isConfirming}
         aria-label="Filter mail"
       >
-        <div className={pageStyles.rowHeader}>
+        <SearchToolbar search={<SearchForm label="Search subject and message" {...search.field} />}>
           <SegmentedControl
             label="Which mail to show"
             options={BOXES}
@@ -99,8 +125,7 @@ export function MailList(): ReactNode {
               Unread only
             </label>
           ) : null}
-        </div>
-        <SearchForm label="Search subject and message" {...search.field} />
+        </SearchToolbar>
       </fieldset>
       {didForget ? <AfterForgetLines /> : null}
       {listed.isPending || (isSearching && mails.length === 0) ? (
@@ -123,41 +148,48 @@ export function MailList(): ReactNode {
             isDisabled={isConfirming || isSearching}
             onForgotten={() => {
               setDidForget(true);
+              void dropForgotten(mail.mailID);
             }}
           />
         ))}
       </ul>
       {!search.isTyping && listed.isError ? (
-        <p role="alert">
-          {listed.isFetchNextPageError ? 'Older mail did not load.' : 'The mail did not load.'}{' '}
-          {describeRequestError(listed.error)}{' '}
-          <button
-            className={pageStyles.button}
-            disabled={listed.isFetching}
-            onClick={() => {
-              if (listed.isFetchNextPageError) {
-                void listed.fetchNextPage();
-              } else {
-                void listed.refetch();
-              }
-            }}
-            type="button"
-          >
-            Load it again
-          </button>
-        </p>
+        <div className={pageStyles.stack}>
+          <p role="alert">
+            {listed.isFetchNextPageError ? 'Older mail did not load.' : 'The mail did not load.'}{' '}
+            {describeRequestError(listed.error)}
+          </p>
+          <div>
+            <Pressable
+              label="Load it again"
+              kind="plain"
+              size="small"
+              disabled={listed.isFetching}
+              onClick={() => {
+                if (listed.isFetchNextPageError) {
+                  void listed.fetchNextPage();
+                } else {
+                  void listed.refetch();
+                }
+              }}
+              type="button"
+            />
+          </div>
+        </div>
       ) : null}
       {!isSearching && listed.hasNextPage && !listed.isError ? (
-        <button
-          className={pageStyles.button}
-          disabled={listed.isFetching}
-          onClick={() => {
-            void listed.fetchNextPage();
-          }}
-          type="button"
-        >
-          {listed.isFetchingNextPage ? 'Loading older mail…' : 'Show older mail'}
-        </button>
+        <div>
+          <Pressable
+            kind="plain"
+            size="medium"
+            label={listed.isFetchingNextPage ? 'Loading older mail…' : 'Show older mail'}
+            disabled={listed.isFetching}
+            onClick={() => {
+              void listed.fetchNextPage();
+            }}
+            type="button"
+          />
+        </div>
       ) : null}
     </>
   );

@@ -7,6 +7,10 @@ import { ActionFailureError } from '../../system/act/action-failure-error.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { ActionMenu } from '../../system/design/action-menu/action-menu.tsx';
+import { ConfirmButtons } from '../../system/design/confirm-buttons/confirm-buttons.tsx';
+import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { SelectionBar } from '../../system/design/selection-bar/selection-bar.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
@@ -174,42 +178,83 @@ export function MemoryBulkActions(props: MemoryBulkActionsProps): ReactNode {
       );
     });
 
-  const changes: readonly BulkChange[] = [
+  const primary: readonly BulkChange[] = [
     'move',
     ...(active.length === 0 ? [] : (['retire'] as const)),
     ...(retired.length === 0 ? [] : (['restore'] as const)),
+  ];
+
+  const other: readonly BulkChange[] = [
     ...(picked.agentLevel.length === 0 ? [] : (['mark'] as const)),
     ...(picked.system.length === 0 ? [] : (['unmark'] as const)),
     'forget',
   ];
 
+  const open = (next: BulkChange) => {
+    setEnded(null);
+    setForgotten(0);
+    setTarget({ topic: '', subject: pickSubject(rows) });
+    setOpened({ change: next, picked: collectPicked(props.rows) });
+  };
+
+  const cancel = () => {
+    change.reset();
+
+    setOpened(null);
+  };
+
+  const feedback = (
+    <>
+      {[move, retire, restore, mark, forget].map((press) => (
+        <PressWait key={press.name} press={press} />
+      ))}
+      {change.isError ? (
+        <p role="alert">{describePressError('Nothing changed.', change.error)}</p>
+      ) : null}
+    </>
+  );
+
   return (
     <SelectionBar
+      clearLabel="Clear selection"
+      onClear={opened === null ? props.onClear : undefined}
+      busy={change.isPending}
       title={rows.length === 0 ? 'Selection changed' : `${formatCount(rows.length)} picked`}
     >
       <div aria-label="Change the picked items" className={pageStyles.stack} role="group">
-        {opened === null && rows.length > 0 ? (
+        {rows.length > 0 ? (
           <div className={pageStyles.actions}>
-            {changes.map((next) => (
-              <button
-                className={pageStyles.button}
-                disabled={isCatchingUp}
+            {primary.map((next) => (
+              <Pressable
+                kind={next === 'move' ? 'sky' : 'plain'}
+                label={labels[next]}
+                size="small"
+                disabled={isCatchingUp || change.isPending}
                 key={next}
                 onClick={() => {
-                  setEnded(null);
-                  setForgotten(0);
-                  setTarget({ topic: '', subject: pickSubject(rows) });
-                  setOpened({ change: next, picked: collectPicked(props.rows) });
+                  open(next);
                 }}
-                type="button"
-              >
-                {labels[next]}
-              </button>
+              />
             ))}
+            <ActionMenu
+              label="Selection actions"
+              items={other.map((next) => ({
+                label: labels[next],
+                disabled: isCatchingUp || change.isPending,
+                onSelect: () => {
+                  open(next);
+                },
+              }))}
+            />
           </div>
         ) : null}
-        {opened === null ? null : (
-          <div className={pageStyles.confirmation}>
+        {opened === null ? (
+          feedback
+        ) : (
+          <ConfirmationDialog
+            heading={labels[opened.change]}
+            onDismiss={change.isPending ? null : cancel}
+          >
             {opened.change === 'forget' && change.isPending ? (
               <ForgettingLine forgotten={forgotten} left={rows.length - forgotten} />
             ) : (
@@ -238,7 +283,7 @@ export function MemoryBulkActions(props: MemoryBulkActionsProps): ReactNode {
               </>
             ) : null}
             {tooMany === null ? null : <span role="alert">{tooMany}</span>}
-            <button
+            <ConfirmButtons
               disabled={
                 isCatchingUp ||
                 missing ||
@@ -247,40 +292,17 @@ export function MemoryBulkActions(props: MemoryBulkActionsProps): ReactNode {
                 isTargetMissing ||
                 tooMany !== null
               }
-              onClick={() => {
+              pending={change.isPending}
+              onConfirm={() => {
                 change.mutate(opened.change);
               }}
-              type="button"
-            >
-              {describeButton(opened.change)}
-            </button>
-            <button
-              disabled={change.isPending}
-              onClick={() => {
-                setOpened(null);
-              }}
-              type="button"
-            >
-              Keep them as they are
-            </button>
-          </div>
+              onCancel={cancel}
+              confirmLabel={describeButton(opened.change)}
+              cancelLabel="Keep them as they are"
+            />
+            {feedback}
+          </ConfirmationDialog>
         )}
-        {opened === null ? (
-          <button
-            className={pageStyles.button}
-            disabled={change.isPending}
-            onClick={props.onClear}
-            type="button"
-          >
-            Clear selection
-          </button>
-        ) : null}
-        {[move, retire, restore, mark, forget].map((press) => (
-          <PressWait key={press.name} press={press} />
-        ))}
-        {change.isError ? (
-          <p role="alert">{describePressError('Nothing changed.', change.error)}</p>
-        ) : null}
         {ended === null || ended.failed.length === 0 ? null : (
           <div role="alert">
             <p>{describeLeft(ended)}</p>
@@ -331,15 +353,15 @@ function isForgetStop(error: unknown): boolean {
   return !(error instanceof ActionFailureError && error.result.kind === 'refused');
 }
 
-function formatCount(count: number): string {
-  return `${String(count)} ${count === 1 ? 'item' : 'items'}`;
-}
-
 // Whose the items are, or null when they are not all the same.
 function pickSubject(rows: readonly MemoryRow[]): MemorySubject | null {
   const [first, ...rest] = new Set(rows.map((row) => row.subject));
 
   return rest.length === 0 ? (first ?? null) : null;
+}
+
+function formatCount(count: number): string {
+  return `${String(count)} ${count === 1 ? 'item' : 'items'}`;
 }
 
 function describeChange(change: BulkChange, picked: PickedRows): string {

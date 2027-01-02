@@ -42,11 +42,12 @@ const fieldStyles = css({
   _focusVisible: { outline: '2px solid {colors.border.focus}', outlineOffset: '3px' },
   _phone: { paddingBlock: '13px', paddingInline: '13px', textStyle: 'panelFieldPhone' },
   backgroundColor: 'transparent',
-  borderColor: 'border.slip',
+  borderColor: 'transparent',
+  _hover: { borderColor: 'border.slip' },
   borderRadius: 'panelField',
   borderStyle: 'solid',
   borderWidth: 'thin',
-  boxShadow: 'inset 0 0 0 0.75px {colors.border.slip}',
+  _focus: { borderColor: 'border.focus' },
   color: 'text',
   display: 'block',
   fieldSizing: 'content',
@@ -132,8 +133,18 @@ export function MemoryEditForm(props: MemoryEditFormProps): ReactNode {
 
   return (
     <form
-      aria-label="Correct this item"
-      className={pageStyles.stack}
+      aria-label="Edit memory"
+      className={css({
+        display: 'grid',
+        gap: '3',
+        minWidth: '0',
+        gridTemplateColumns: 'minmax(0,1fr)',
+        '& :is(input,textarea):not(:hover,:focus,:placeholder-shown,[aria-invalid=true])': {
+          backgroundColor: 'transparent',
+          borderColor: 'transparent',
+        },
+        '& :is(input,textarea):hover': { borderColor: 'border.slip' },
+      })}
       onSubmit={(event) => {
         event.preventDefault();
 
@@ -145,26 +156,17 @@ export function MemoryEditForm(props: MemoryEditFormProps): ReactNode {
         }
       }}
     >
-      <h3
-        className={css({
-          textStyle: 'panelTitle',
-          borderTopWidth: '1px',
-          borderColor: 'border.hairline',
-          paddingTop: '4',
-        })}
-      >
-        Correct this item
-      </h3>
       <label className={field}>
         What nixie remembers
         <textarea
           className={fieldStyles}
+          aria-label="What nixie remembers"
           placeholder="Sow the basil indoors in early spring."
           data-words
           onChange={(event) => {
             setDraft({ ...draft, text: event.target.value });
           }}
-          rows={4}
+          rows={2}
           value={draft.text}
         />
       </label>
@@ -232,22 +234,24 @@ export function MemoryEditForm(props: MemoryEditFormProps): ReactNode {
           </button>
         </p>
       ) : null}
-      <div className={pageStyles.actions}>
-        <Pressable label="Save" kind="sky" size="medium" disabled={isBlocked} type="submit" />
-        {!isStale && edit !== null ? (
-          <Pressable
-            kind="plain"
-            size="small"
-            label="Discard changes"
-            disabled={save.isPending}
-            onClick={() => {
-              setDraft(toMemoryDraft(item));
+      {edit === null && !save.isPending ? null : (
+        <div className={pageStyles.actions}>
+          <Pressable label="Save" kind="sky" size="medium" disabled={isBlocked} type="submit" />
+          {!isStale && edit !== null ? (
+            <Pressable
+              kind="plain"
+              size="small"
+              label="Discard changes"
+              disabled={save.isPending}
+              onClick={() => {
+                setDraft(toMemoryDraft(item));
 
-              save.reset();
-            }}
-          />
-        ) : null}
-      </div>
+                save.reset();
+              }}
+            />
+          ) : null}
+        </div>
+      )}
       <PressWait press={press} />
       {save.isError ? (
         <p role="alert">{describePressError('Your change was not saved.', save.error)}</p>

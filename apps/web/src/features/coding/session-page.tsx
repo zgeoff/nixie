@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
+import { css, cx } from '../../styled-system/css';
+import { ActionMenu } from '../../system/design/action-menu/action-menu.tsx';
 import { BackLink } from '../../system/design/back-link/back-link.tsx';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -60,7 +61,7 @@ function ReadSession(props: ReadSessionProps): ReactNode {
   const isGone = session.data === null;
 
   return (
-    <main className={pageStyles.page}>
+    <main className={cx(pageStyles.page, css({ lg: { maxWidth: '75rem' } }))}>
       <BackLink to="/coding" label="Coding" />
       {session.isPending ? (
         <p role="status" className={pageStyles.muted}>
@@ -97,83 +98,75 @@ function SessionView(props: SessionViewProps): ReactNode {
 
   return (
     <>
-      <h1 className={pageStyles.heading}>{formatOutsideText(session.name) || 'Unnamed session'}</h1>
-      <SessionFacts session={session} />
-      <div className={pageStyles.actions}>
-        <SessionControls session={session} />
-        <ForgetControl onForgotten={props.onForgotten} session={session} />
+      <div className={pageStyles.rowHeader}>
+        <h1 className={pageStyles.heading}>
+          {formatOutsideText(session.name) || 'Unnamed session'}
+        </h1>
+        <div className={pageStyles.actions}>
+          <SessionControls session={session} />
+          <ForgetControl onForgotten={props.onForgotten} session={session} />
+        </div>
       </div>
-      {!session.isFollowed || session.question === null ? null : (
-        <section
-          aria-label="What it waits for"
+      <SessionFacts session={session} />
+      <div
+        className={css({
+          display: 'grid',
+          gridTemplateColumns: { base: 'minmax(0,1fr)', lg: 'minmax(0,1.5fr) minmax(20rem,1fr)' },
+          gap: '6',
+          alignItems: 'start',
+          '& > section': { lg: { gridColumn: '1', gridRow: '1' } },
+        })}
+      >
+        <aside
+          aria-label="Session details"
           className={css({
-            borderInlineStartWidth: '5px',
-            borderColor: 'bright.yellow',
-            paddingInlineStart: '3',
             display: 'grid',
-            gap: '1',
+            gridTemplateColumns: 'minmax(0,1fr)',
+            gap: '5',
+            minWidth: '0',
+            borderWidth: '1px',
+            borderColor: 'border.hairline',
+            borderRadius: 'panel',
+            padding: '4',
+            backgroundColor: 'bg.card',
+            lg: {
+              gridColumn: '2',
+              position: 'sticky',
+              top: '3',
+              maxHeight: 'calc(100dvh - {sizes.appBar} - 3rem)',
+              overflowY: 'auto',
+            },
           })}
         >
-          <h2 className={pageStyles.subheading}>What it waits for</h2>
-          <p className={words}>{formatOutsideText(session.question)}</p>
-        </section>
-      )}
-      {session.isFollowed ? (
-        <SessionMessageBox codingID={session.codingID} />
-      ) : (
-        <p className={pageStyles.muted}>
-          nixie doesn’t follow this session, so it takes no message.
-        </p>
-      )}
-      {session.brief === null || session.brief === '' ? null : (
-        <section aria-label="Brief" className={css({ display: 'grid', gap: '2' })}>
-          <h2 className={pageStyles.subheading}>Brief</h2>
-          <p className={words}>{formatOutsideText(session.brief)}</p>
-        </section>
-      )}
-      <SessionHistory visit={props.visit} />
-    </>
-  );
-}
-
-interface SessionFactsProps {
-  readonly session: OpenSession;
-}
-
-function SessionFacts(props: SessionFactsProps): ReactNode {
-  const session = props.session;
-  const state = formatSessionState(session);
-
-  return (
-    <>
-      <p className={pageStyles.muted}>
-        {state === null ? null : `${state} · `}
-        {formatSessionStanding(session)}
-        {session.target === null ? null : ` · on ${session.target}`}
-        {session.lastEventAtMs === null ? (
-          ' · no event yet'
-        ) : (
-          <>
-            {' '}
-            · last event <ShownTime atMs={session.lastEventAtMs} />
-          </>
-        )}
-      </p>
-      {session.repo === null ? null : (
-        <p className={pageStyles.muted}>
-          {session.repo.url} at {session.repo.ref}
-        </p>
-      )}
-      {session.isPaused && session.isFollowed ? <p>Paused. The session keeps running.</p> : null}
-      {session.isStopWanted && session.state !== 'ended' ? (
-        <p>Stopping. nixie tries until the coding service answers.</p>
-      ) : null}
-      {session.state === 'lost' ? (
-        <p>
-          nixie doesn’t know whether this session began. Look for it in the coding service, because
-          nixie can’t stop it.
-        </p>
-      ) : null}
+          {!session.isFollowed || session.question === null ? null : (
+            <section
+              aria-label="Question"
+              className={css({
+                borderInlineStartWidth: '5px',
+                borderColor: 'bright.yellow',
+                paddingInlineStart: '3',
+                display: 'grid',
+                gap: '1',
+              })}
+            >
+              <h2 className={pageStyles.subheading}>Question</h2>
+              <p className={words}>{formatOutsideText(session.question)}</p>
+            </section>
+          )}
+          {session.isFollowed ? (
+            <SessionMessageBox codingID={session.codingID} />
+          ) : (
+            <p className={pageStyles.muted}>nixie isn’t following this session.</p>
+          )}
+          {session.brief === null || session.brief === '' ? null : (
+            <section aria-label="Brief" className={css({ display: 'grid', gap: '2' })}>
+              <h2 className={pageStyles.subheading}>Brief</h2>
+              <p className={words}>{formatOutsideText(session.brief)}</p>
+            </section>
+          )}
+        </aside>
+        <SessionHistory visit={props.visit} />
+      </div>
     </>
   );
 }
@@ -192,26 +185,118 @@ function ForgetControl(props: ForgetControlProps): ReactNode {
     return null;
   }
 
-  return isOpen ? (
-    <ForgetConfirmation
-      label="Forget this session"
-      onClosed={() => {
-        setOpen(false);
-      }}
-      onForgotten={props.onForgotten}
-      question="Forget this session for good?"
-      shownBy="coding.open"
-      subject={{ type: CODING_SUBJECT_TYPE, id: session.codingID }}
-    />
-  ) : (
-    <button
-      className={pageStyles.button}
-      onClick={() => {
-        setOpen(true);
-      }}
-      type="button"
-    >
-      Forget
-    </button>
+  return (
+    <>
+      <ActionMenu
+        label="Session actions"
+        items={[
+          {
+            label: 'Forget',
+            onSelect: () => {
+              setOpen(true);
+            },
+          },
+        ]}
+      />
+      {isOpen ? (
+        <ForgetConfirmation
+          label="Forget this session"
+          onClosed={() => {
+            setOpen(false);
+          }}
+          onForgotten={props.onForgotten}
+          question={`Forget “${formatOutsideText(session.name) || 'Unnamed session'}” and its saved history?`}
+          shownBy="coding.open"
+          subject={{ type: CODING_SUBJECT_TYPE, id: session.codingID }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+interface SessionFactsProps {
+  readonly session: OpenSession;
+}
+
+function SessionFacts(props: SessionFactsProps): ReactNode {
+  const session = props.session;
+  const state = formatSessionState(session);
+
+  return (
+    <>
+      <div
+        className={css({
+          display: 'flex',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '3',
+          textStyle: 'note',
+          color: 'text.muted',
+        })}
+      >
+        {state === null ? null : (
+          <strong
+            className={css({
+              textStyle: 'noteStrong',
+              backgroundColor: 'bg.slip',
+              color: 'text',
+              borderRadius: 'round',
+              paddingInline: '3',
+              paddingBlock: '1',
+              '&[data-waiting]': { backgroundColor: 'bright.yellow', color: 'text.onBright' },
+            })}
+            data-waiting={session.state === 'waiting' || undefined}
+          >
+            {state}
+          </strong>
+        )}
+        <span>{formatSessionStanding(session)}</span>
+        {session.lastEventAtMs === null ? (
+          <span>No events yet</span>
+        ) : (
+          <span>
+            Last event <ShownTime atMs={session.lastEventAtMs} />
+          </span>
+        )}
+      </div>
+      <dl
+        className={css({
+          display: 'grid',
+          gridTemplateColumns: 'auto minmax(0,1fr)',
+          columnGap: '4',
+          rowGap: '1',
+          textStyle: 'note',
+          '& dt': { color: 'text.muted' },
+          '& dd': { overflowWrap: 'anywhere' },
+        })}
+      >
+        {session.target === null ? null : (
+          <>
+            <dt>Machine</dt>
+            <dd>{session.target}</dd>
+          </>
+        )}
+        {session.repo === null ? null : (
+          <>
+            <dt>Repository</dt>
+            <dd>{session.repo.url}</dd>
+            <dt>Ref</dt>
+            <dd>
+              <code>{session.repo.ref}</code>
+            </dd>
+          </>
+        )}
+      </dl>
+      {session.isPaused && session.isFollowed ? <p>Paused. The session keeps running.</p> : null}
+      {session.isStopWanted && session.state !== 'ended' ? (
+        <p>Stopping. nixie tries until the coding service answers.</p>
+      ) : null}
+      {session.state === 'lost' ? (
+        <p>
+          nixie doesn’t know whether this session began. Look for it in the coding service, because
+          nixie can’t stop it.
+        </p>
+      ) : null}
+    </>
   );
 }

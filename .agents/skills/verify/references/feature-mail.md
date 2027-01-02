@@ -12,8 +12,9 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - connect: the user types the mailbox's address and a token of the mail service on
   `/mailbox-settings`, and confirms with a passkey. The page then shows the address, with
   "Disconnect".
-- list: the page lists the mail under "Received" and "Sent", each with its person, its subject, its
-  time and "Forget". The page never shows the text of a mail.
+- list: switch between "Received" and "Sent". Search by subject or message, then try "Unread only"
+  on received mail. You can see the subject, address, time and delivery state. To erase a message,
+  open its actions and choose "Forget". Check the confirmation and press "Keep".
 - send: a mail to an unknown address waits on a card, which shows each file with its size. The user
   can edit the subject and the text, or mark the address known. A mail to a known address goes at
   once, and one to a blocked address never goes.

@@ -45,7 +45,10 @@ export function SessionMessageBox(props: SessionMessageBoxProps): ReactNode {
       className={pageStyles.stack}
       onSubmit={(event) => {
         event.preventDefault();
-        send.mutate();
+
+        if (text.trim() !== '' && !send.isPending) {
+          send.mutate();
+        }
       }}
     >
       <label className={css({ display: 'grid', gap: '2', textStyle: 'menuGroup' })}>
@@ -66,7 +69,7 @@ export function SessionMessageBox(props: SessionMessageBoxProps): ReactNode {
       </label>
       <div className={css({ display: 'flex', justifyContent: 'flex-end' })}>
         <Pressable
-          kind="pink"
+          kind="sky"
           size="medium"
           label={send.isPending ? 'Sending…' : 'Send'}
           disabled={send.isPending || text.trim() === ''}
@@ -77,8 +80,8 @@ export function SessionMessageBox(props: SessionMessageBoxProps): ReactNode {
       {send.isSuccess ? (
         <p role="status">
           {send.data.kind === 'sending'
-            ? 'It has not gone out yet. nixie sends it as soon as it can.'
-            : 'Sent. The answer comes into the history.'}
+            ? 'Queued for delivery.'
+            : 'Sent. Replies appear in the history.'}
         </p>
       ) : null}
       {send.isError ? (

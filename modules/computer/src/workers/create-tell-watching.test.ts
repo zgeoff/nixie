@@ -247,7 +247,7 @@ test('it waits 2 seconds after a hand-back', async () => {
 });
 
 test('it reports the last viewer leaving even when a preview request is still in flight', async () => {
-  const ctx = await startComputerHost();
+  const ctx = await setupTest();
   const page = await ctx.openPage();
 
   await ctx.runWorker('computer.tell-watching');

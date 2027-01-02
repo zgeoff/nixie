@@ -7,6 +7,7 @@ export interface TestNote {
   readonly title: string;
   readonly body: string;
   readonly isPrivate?: boolean;
+  readonly tags?: string[];
 }
 
 // Writes a note as an agent does in the conversation, because you have no way to write one. Left out,
