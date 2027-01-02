@@ -103,7 +103,7 @@ export function buildRouter(context: RouterContext, modules: readonly WebModule<
 
     // The router carries the scroll of any panel but the window over to the next page, so a page
     // that a link on a long page opened would start part-way down.
-    scrollToTopSelectors: ['window', `[data-scroll-restoration-id="${PAGE_SCROLL_ID}"]`],
+    scrollToTopSelectors: [`[data-scroll-restoration-id="${PAGE_SCROLL_ID}"]`],
     defaultErrorComponent: BrokenPage,
     defaultNotFoundComponent: MissingPage,
   });

@@ -410,7 +410,7 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
       const readFold = (): Promise<unknown> =>
         view.evaluate(`(() => {
           document.querySelector('[data-opened-by-test]')?.removeAttribute('data-opened-by-test');
-          const summary = [...document.querySelectorAll('summary')].find((s) => (s.getAttribute('aria-label') ?? s.textContent) === ${JSON.stringify(label)});
+          const summary = [...document.querySelectorAll('summary')].find((each) => (each.getAttribute('aria-label') ?? each.textContent) === ${JSON.stringify(label)});
           summary?.setAttribute('data-opened-by-test', '');
           summary?.scrollIntoView({ block: 'nearest' });
           if (summary === undefined) return 'missing';

@@ -1639,25 +1639,14 @@ test('it forgets an action from the conversation and keeps the program’s files
   await page.clickButton('Run a bash program in a sandbox with no network → done');
   await page.waitForText('exitCode');
 
-  // The panel can draw its buttons anew between the mark and the click, so each try marks the
-  // action's own Forget again, until its question opens.
-  await waitFor(async () => {
-    await page.view.evaluate(`(() => {
-      const result = document.querySelector('dialog[open] section[aria-label=Result]');
-      const forget = [...result.parentElement.querySelectorAll(':scope > button')].find((button) => button.textContent === 'Forget');
-      forget.setAttribute('data-forget-action', '');
-      forget.scrollIntoView({ block: 'nearest' });
-    })()`);
+  await page.view.evaluate(`(() => {
+    const result = document.querySelector('dialog[open] section[aria-label=Result]');
+    const forget = [...result.parentElement.querySelectorAll(':scope > button')].find((button) => button.textContent === 'Forget');
+    forget.setAttribute('data-forget-action', '');
+    forget.scrollIntoView({ block: 'nearest' });
+  })()`);
 
-    await page.view.click('[data-forget-action]', { timeout: 1000 });
-
-    const isAsked: unknown = await page.view.evaluate(
-      `document.querySelector('[aria-label="Forget this action"]') !== null`,
-    );
-
-    expect(isAsked).toBe(true);
-  });
-
+  await page.view.click('[data-forget-action]');
   await page.waitForSelector('[aria-label="Forget this action"] button:enabled');
 
   const asked = await page.view.evaluate<string>(
