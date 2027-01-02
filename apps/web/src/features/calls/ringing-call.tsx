@@ -1,13 +1,17 @@
 import type { ReactNode } from 'react';
+import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatCallEnd } from './format-call-end.ts';
+import { formatCallTime } from './format-call-time.ts';
 import { formatRingOver } from './format-ring-over.ts';
 import type { AskedCall, RunningCall } from './types.ts';
 import { useCallsChange } from './use-calls-change.ts';
+import { useNow } from './use-now.ts';
 
 export interface RingingCallProps {
+  readonly agentName: string | undefined;
   readonly callID: string;
 
   // how the call with that ID stands, or null when nixie knows none
@@ -55,16 +59,27 @@ export function RingingCall(props: RingingCallProps): ReactNode {
   }
 
   if (running.state !== 'ringing' && !isWaitingHere) {
-    return <RingOver onDismiss={props.onDismiss} text="Another device answered this call." />;
+    return (
+      <RingOver
+        onDismiss={props.onDismiss}
+        text={
+          running.isHere ? 'Another tab answered this call.' : 'Another device answered this call.'
+        }
+      />
+    );
   }
 
   return (
-    <section aria-label="Incoming call" className={pageStyles.stack}>
-      <p>
-        {isWaitingHere
-          ? 'The call did not connect. Answer again to connect it.'
-          : 'nixie is calling you.'}
-      </p>
+    <section aria-label="Incoming call" className={pageStyles.rowHeader}>
+      <div>
+        <p role="status" className={pageStyles.subheading}>
+          {isWaitingHere
+            ? `Call with ${props.agentName ?? 'nixie'}`
+            : `${props.agentName ?? 'nixie'} is calling you.`}
+        </p>
+        {isWaitingHere ? <p>The call did not connect. Answer again to connect it.</p> : null}
+        {running.ringEndsAtMs === null ? null : <TimeToAnswer endsAtMs={running.ringEndsAtMs} />}
+      </div>
       <div className={pageStyles.actions}>
         <Pressable
           kind="sky"
@@ -75,7 +90,7 @@ export function RingingCall(props: RingingCallProps): ReactNode {
           onClick={props.onAnswer}
         />
         <Pressable
-          kind="pink"
+          kind="plain"
           size="medium"
           label="Decline"
           disabled={change.isPending}
@@ -98,11 +113,30 @@ interface RingOverProps {
 
 function RingOver(props: RingOverProps): ReactNode {
   return (
-    <section aria-label="Ring over" className={pageStyles.stack}>
+    <section aria-label="Ring over" className={pageStyles.rowHeader}>
       <p>{props.text}</p>
       <button className={pageStyles.button} onClick={props.onDismiss} type="button">
         Close
       </button>
     </section>
+  );
+}
+
+interface TimeToAnswerProps {
+  readonly endsAtMs: number;
+}
+
+function TimeToAnswer(props: TimeToAnswerProps): ReactNode {
+  const nowMs = useNow();
+  const seconds = Math.ceil((props.endsAtMs - nowMs) / 1000);
+
+  return (
+    <p
+      aria-label="Time to answer"
+      role="timer"
+      className={css({ textStyle: 'noteStrong', fontVariantNumeric: 'tabular-nums' })}
+    >
+      {formatCallTime(seconds * 1000)} to answer
+    </p>
   );
 }

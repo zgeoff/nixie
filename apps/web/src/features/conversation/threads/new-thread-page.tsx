@@ -4,7 +4,10 @@ import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { css } from '../../../styled-system/css';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
+import { SlippedCard } from '../../../system/design/slipped-card/slipped-card.tsx';
 import { ThreadModelPicker } from '../../../system/modules/thread-model-picker.tsx';
+import type { ThreadAgent, ThreadAgentsRead } from '../../../system/modules/types.ts';
+import { useWebModules } from '../../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { UnsentItem } from '../../../system/unsent/unsent-item.tsx';
 import { useUnsentMessages } from '../../../system/unsent/use-unsent-messages.ts';
@@ -15,26 +18,83 @@ import { ThreadsLink } from './threads-link.tsx';
 import { useThreadAgents } from './use-thread-agents.ts';
 import { useThreadDraft } from './use-thread-draft.ts';
 
+const page = css({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '4',
+  marginInline: 'auto',
+  maxWidth: '46rem',
+  paddingInline: { base: '4', md: '6' },
+  paddingBlockStart: 'clamp(2rem, 21dvh, 16rem)',
+  paddingBlockEnd: '8',
+  overflowWrap: 'anywhere',
+  '& > h1': { paddingInlineStart: '3' },
+  '& form details > summary + div': {
+    top: 'calc(100% + token(spacing.4))',
+    bottom: 'auto',
+  },
+});
+
 const choices = css({
   display: 'flex',
   flexWrap: 'wrap',
-  alignItems: 'baseline',
-  gap: '4',
-  paddingBlock: '3',
-  '& > *': { minWidth: '0', flex: '1 1 16rem' },
-  '& label': { alignItems: 'stretch', flexDirection: 'column', fontFamily: 'name' },
-  '& select': { minWidth: '0', fontFamily: 'words', width: '100%' },
+  alignItems: 'start',
+  columnGap: '5',
+  rowGap: '1',
+  paddingInline: '3',
+  _phone: { paddingInline: '0' },
+  '& > *': { minWidth: '0', flex: '1 1 14rem' },
+  '& label': {
+    display: 'grid',
+    gridTemplateColumns: '3rem minmax(0, 1fr)',
+    alignItems: 'center',
+    gap: '2',
+    color: 'text.muted',
+    textStyle: 'menuGroup',
+  },
+  '& select': {
+    width: 'full',
+    fontFamily: 'words',
+    fontWeight: 'normal',
+    borderRadius: 'round',
+    borderColor: 'transparent',
+    backgroundColor: 'bg.slip',
+    _hover: { borderColor: 'border.slip' },
+  },
+  '& button': { marginTop: '2' },
+});
+
+const pending = css({
+  padding: '4',
+  '& button': {
+    textStyle: 'menuPlace',
+    minHeight: '44px',
+    paddingInline: '2',
+    textDecoration: 'underline',
+    textUnderlineOffset: '0.2em',
+  },
 });
 
 export function NewThreadPage(): ReactNode {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const listed = useThreadAgents();
-  const agents = listed.agents ?? [];
+  const hasAgentList = useWebModules().some((module) => module.useThreadAgents !== undefined);
+  const agents = listed.agents?.filter((agent) => agent.state === 'active');
+  const defaultAgent = agents?.find((agent) => agent.agentID === listed.defaultAgentID);
+  const hasNoDefault = listed.defaultAgentID !== undefined && defaultAgent === undefined;
   const unsent = useUnsentMessages();
   const draft = useThreadDraft('new-thread');
-  const [agentID, setAgentID] = useState('');
-  const [model, setModel] = useState('');
+  const agentID = draft.newThreadChoices.agentID;
+  const model = draft.newThreadChoices.model;
+  const [isModelAvailable, setModelAvailable] = useState(false);
+
+  const selected =
+    agentID === '' ? defaultAgent : agents?.find((agent) => agent.agentID === agentID);
+
+  const needsAgent = agentID === '' ? hasNoDefault : selected === undefined;
+  const hasNoAgents = agents?.length === 0;
+  const isEmpty = draft.draft.files.length === 0 && draft.draft.text.trim() === '';
 
   const [seenPosts] = useState(
     () =>
@@ -63,69 +123,143 @@ export function NewThreadPage(): ReactNode {
   }, [navigate, openedThreadID, queryClient]);
 
   return (
-    <main className={pageStyles.page}>
+    <main className={page}>
       <ThreadsLink />
       <h1 className={pageStyles.heading}>New thread</h1>
-      <div className={choices}>
-        <label className={pageStyles.check}>
-          Agent
-          <select
-            value={agentID}
-            onChange={(event) => {
-              setAgentID(event.currentTarget.value);
-              setModel('');
+      {entries.length > 0 ? (
+        entries.map((entry) => {
+          const recipient = entry.message.fields?.['agentID'];
+          const agent = listed.agents?.find((candidate) => candidate.agentID === recipient);
+          const chosenModel = entry.message.fields?.['model'];
+          const name = agent === undefined ? recipient : formatAgent(agent);
+
+          return (
+            <SlippedCard key={entry.message.clientActionID} variant="panel">
+              <div className={pending}>
+                <p className={pageStyles.muted}>
+                  To {typeof name === 'string' && name !== '' ? name : 'Default agent'}
+                  {typeof chosenModel === 'string' && chosenModel !== ''
+                    ? ` using ${chosenModel}`
+                    : null}
+                </p>
+                <ol className={pageStyles.list}>
+                  <UnsentItem entry={entry} onSend={unsent.send} onDiscard={unsent.discard} />
+                </ol>
+              </div>
+            </SlippedCard>
+          );
+        })
+      ) : (
+        <>
+          <Composer
+            draft={draft.draft}
+            isSendDisabled={
+              isEmpty || hasNoAgents || needsAgent || (model !== '' && !isModelAvailable)
+            }
+            onDraftChange={draft.updateDraft}
+            onSend={(message) => {
+              unsent.add({
+                ...message,
+                operation: 'conversation.create-thread',
+                about: null,
+                fields: { agentID, model },
+              });
+
+              draft.updateNewThreadChoices({ agentID: '', model: '' });
             }}
-          >
-            <option value="">Default agent</option>
-            {agents
-              .filter((agent) => agent.state === 'active')
-              .map((agent) => (
-                <option value={agent.agentID} key={agent.agentID}>
-                  {agent.name ?? agent.agentID}
-                </option>
-              ))}
-          </select>
-        </label>
-        <ThreadModelPicker
-          agentID={agentID === '' ? undefined : agentID}
-          model={model}
-          onChange={setModel}
-        />
-      </div>
-      {listed.isError ? (
-        <p role="alert">
-          The agents did not load.{' '}
-          <button className={pageStyles.link} onClick={listed.refetch} type="button">
-            Load them again
-          </button>
-        </p>
-      ) : null}
-      {entries.length === 0 ? null : (
-        <ol className={pageStyles.list}>
-          {entries.map((entry) => (
-            <UnsentItem
-              entry={entry}
-              key={entry.message.clientActionID}
-              onSend={unsent.send}
-              onDiscard={unsent.discard}
-            />
-          ))}
-        </ol>
+            sendLabel="Start thread"
+          />
+          <div className={choices}>
+            {hasAgentList ? (
+              <label>
+                Agent
+                <select
+                  value={agentID}
+                  disabled={hasNoAgents}
+                  onChange={(event) => {
+                    draft.updateNewThreadChoices({ agentID: event.currentTarget.value, model: '' });
+                  }}
+                >
+                  <option value="" disabled={hasNoDefault}>
+                    {hasNoDefault ? 'Choose an agent' : formatDefaultAgent(defaultAgent)}
+                  </option>
+                  {needsAgent && agentID !== '' ? (
+                    <option disabled value={agentID}>
+                      Unavailable agent
+                    </option>
+                  ) : null}
+                  {agents?.map((agent) => (
+                    <option value={agent.agentID} key={agent.agentID}>
+                      {formatAgent(agent)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            {needsAgent || hasNoAgents ? null : (
+              <ThreadModelPicker
+                agentID={agentID === '' ? undefined : agentID}
+                emptyLabel={
+                  selected?.model === undefined || selected.model === null
+                    ? 'Agent’s default'
+                    : `${selected.model} (default)`
+                }
+                model={model}
+                onAvailabilityChange={setModelAvailable}
+                onChange={(choice) => {
+                  draft.updateNewThreadChoices({ agentID, model: choice });
+                }}
+              />
+            )}
+          </div>
+          {hasAgentList ? (
+            <AgentNotice listed={listed} hasNoAgents={hasNoAgents} needsAgent={needsAgent} />
+          ) : null}
+        </>
       )}
-      <Composer
-        draft={draft.draft}
-        isSendDisabled={entries.length > 0}
-        onDraftChange={draft.updateDraft}
-        onSend={(message) => {
-          unsent.add({
-            ...message,
-            operation: 'conversation.create-thread',
-            about: null,
-            fields: { agentID, model },
-          });
-        }}
-        sendLabel="Start thread"
-      />
     </main>
   );
+}
+
+function formatAgent(agent: ThreadAgent): string {
+  return agent.name ?? agent.shortID ?? agent.agentID;
+}
+
+function formatDefaultAgent(agent: ThreadAgent | undefined): string {
+  return agent === undefined ? 'Default agent' : `${formatAgent(agent)} (default)`;
+}
+
+interface AgentNoticeProps {
+  readonly listed: ThreadAgentsRead;
+  readonly hasNoAgents: boolean;
+  readonly needsAgent: boolean;
+}
+
+function AgentNotice(props: AgentNoticeProps): ReactNode {
+  const listed = props.listed;
+
+  if (listed.isError) {
+    return (
+      <p role="alert">
+        The agents did not load.{' '}
+        <button className={pageStyles.link} onClick={listed.refetch} type="button">
+          Load them again
+        </button>
+      </p>
+    );
+  }
+
+  if (listed.agents === undefined) {
+    return (
+      <p className={pageStyles.muted} role="status">
+        Loading agents…
+      </p>
+    );
+  }
+
+  if (props.hasNoAgents) {
+    return <p role="alert">No active agents. Add an agent in Agents to start a thread.</p>;
+  }
+
+  return props.needsAgent ? <p role="alert">Choose an active agent to start this thread.</p> : null;
 }

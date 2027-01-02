@@ -358,6 +358,45 @@ test('it shows each line of the card in full while it offers to save a rule', ()
   expect(rendered.getByText('The spare key is with Ola.')).toBeVisible();
 });
 
+test('it disables one-time and permanent approval while you choose a time to answer', async () => {
+  const ctx = setupTest();
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({
+        choices: [
+          { choice: 'approve', label: 'Water' },
+          { choice: 'later', label: 'Later' },
+        ],
+        reason: {
+          kind: 'ruling',
+          reason: {
+            text: 'no rule allows garden.water',
+            credits: [],
+            detail: {
+              always: { name: 'water the garden', ruling: 'allow' },
+              alwaysWords: '**Allow** `garden.water`.',
+            },
+          },
+          sendID: null,
+        },
+      })}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  await ctx.user.click(rendered.getByText('Remember a permission'));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Later' }));
+
+  expect({
+    once: rendered.getByRole('button', { name: 'Water' }).hasAttribute('disabled'),
+    always: rendered.getByRole('button', { name: 'Always allow' }).hasAttribute('disabled'),
+  }).toStrictEqual({ once: true, always: true });
+});
+
 test('it saves the rule as it came, beside the approval', async () => {
   const ctx = setupTest();
   const rule = { name: 'always garden.water', ruling: 'allow', agents: ['agn_4t9q'] };
@@ -1348,6 +1387,36 @@ test('it opens a note when you press Reject, sends both on the second press, and
       },
     ],
   });
+});
+
+test('it can still reject when the drawing disappears while choosing Later', async () => {
+  const ctx = setupTest();
+
+  const question = buildMockQuestion({
+    choices: [
+      { choice: 'approve', label: 'Water' },
+      { choice: 'reject', label: 'Reject' },
+      { choice: 'later', label: 'Later' },
+    ],
+  });
+
+  const rendered = render(
+    <QuestionCard areNamesSettled onSettled={() => {}} outcome={null} question={question} />,
+    { nixie: ctx.nixie },
+  );
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Later' }));
+
+  rendered.rerender(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={{ ...question, description: { kind: 'failed' } }}
+    />,
+  );
+
+  expect(rendered.getByRole('button', { name: 'Reject' })).toBeEnabled();
 });
 
 test('it keeps Reject alone on a card whose details are gone, and says so', () => {

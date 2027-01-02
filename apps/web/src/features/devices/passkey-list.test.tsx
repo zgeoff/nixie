@@ -7,6 +7,8 @@ import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx
 import { PasskeyList } from './passkey-list.tsx';
 
 test('it says how each passkey was added and used, and puts a removed one last with its end', async () => {
+  const user = userEvent.setup();
+
   const stub = buildStubNixie({
     'devices.list-passkeys': [
       buildMockPasskey({
@@ -29,6 +31,7 @@ test('it says how each passkey was added and used, and puts a removed one last w
   const rendered = renderWithRouter(<PasskeyList />, { nixie: stub.nixie });
 
   await rendered.findByRole('list', { name: 'Passkeys' });
+  await user.click(rendered.getByText('Removed passkeys'));
 
   const rows = rendered.getAllByRole('listitem').map((row) => row.textContent);
 
@@ -87,7 +90,7 @@ test('it removes a passkey with a tap, and says that a synced one stays in your 
   const asked = rendered.getByRole('group', { name: 'Remove Phone' }).textContent;
 
   await user.click(rendered.getByRole('button', { name: 'Remove the passkey' }));
-  await rendered.findByText('You have no passkey yet.');
+  await rendered.findByText('You have no active passkeys.');
 
   expect(asked).toContain('It stays in your password manager, so delete it there too.');
 
@@ -221,7 +224,7 @@ test('it counts no removed passkey as one that can allow another', async () => {
   const rendered = renderWithRouter(<PasskeyList />, { nixie: stub.nixie });
 
   await expect(
-    rendered.findByRole('button', { name: 'Add with a passkey' }),
+    rendered.findByRole('button', { name: 'Add with the code' }),
   ).resolves.toBeDisabled();
 });
 
@@ -245,4 +248,161 @@ test('it says that the passkeys did not load, and never that you have none, then
     empties: 0,
     alertsAfter: 0,
   });
+});
+
+test('it warns before removing the last passkey and returns focus on Escape', async () => {
+  const user = userEvent.setup();
+  const stub = buildStubNixie({ 'devices.list-passkeys': [buildMockPasskey({ label: 'Phone' })] });
+  const rendered = renderWithRouter(<PasskeyList />, { nixie: stub.nixie });
+
+  const trigger = await rendered.findByRole('button', { name: 'Remove Phone' });
+
+  await user.click(trigger);
+
+  const question = rendered.getByRole('group', { name: 'Remove Phone' }).textContent;
+
+  await user.keyboard('{Escape}');
+
+  expect(question).toInclude('last passkey');
+  expect(rendered.getByRole('button', { name: 'Remove Phone' })).toHaveFocus();
+  expect(stub.askedTaps).toStrictEqual([]);
+});
+
+test('it stops offering to remove a passkey after confirmation even if the list cannot refresh', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'devices.list-passkeys': [buildMockPasskey({ label: 'Desk' })],
+    'devices.revoke-passkey': { endedAtMs: 1_800_000_000_000 },
+  });
+
+  const rendered = renderWithRouter(<PasskeyList />, { nixie: stub.nixie });
+
+  const trigger = await rendered.findByRole('button', { name: 'Remove Desk' });
+
+  await user.click(trigger);
+
+  stub.updateResult('devices.list-passkeys', {
+    kind: 'failed',
+    actionID: 'request-1',
+    reason: 'busy',
+  });
+
+  await user.click(rendered.getByRole('button', { name: 'Remove the passkey' }));
+  await rendered.findByRole('alert');
+
+  expect(rendered.queryByRole('button', { name: 'Remove Desk' })).toBeNull();
+  expect(rendered.getByText('Removed passkeys')).toBeInTheDocument();
+});
+
+test.each(['{Escape}', '{Enter}'])(
+  'it keeps the passkey with %s while waiting for a press to open the sheet',
+  async (key) => {
+    const user = userEvent.setup();
+    const stub = buildStubNixie({ 'devices.list-passkeys': [buildMockPasskey({ label: 'Desk' })] });
+
+    stub.updateResult('devices.revoke-passkey', {
+      kind: 'needs-tap',
+      level: 'every-time',
+      hasPasskey: true,
+    });
+
+    const tap = mock((): Promise<PromptEnd> => Promise.resolve({ kind: 'needs-press' }));
+
+    const nixie = {
+      ...stub.nixie,
+      passkeys: { ...stub.nixie.passkeys, prompts: { ...stub.nixie.passkeys.prompts, tap } },
+    };
+
+    const rendered = renderWithRouter(<PasskeyList />, { nixie });
+
+    const trigger = await rendered.findByRole('button', { name: 'Remove Desk' });
+
+    await user.click(trigger);
+    await user.click(rendered.getByRole('button', { name: 'Remove the passkey' }));
+    await rendered.findByRole('button', { name: 'Use your passkey' });
+
+    expect(rendered.getByRole('button', { name: 'Keep it' })).toHaveFocus();
+
+    await user.keyboard(key);
+
+    expect(rendered.getByRole('button', { name: 'Remove Desk' })).toHaveFocus();
+    expect(rendered.queryByRole('button', { name: 'Use your passkey' })).toBeNull();
+    expect(tap).toHaveBeenCalledOnce();
+
+    expect(stub.calls.filter((call) => call.operation === 'devices.revoke-passkey')).toHaveLength(
+      1,
+    );
+  },
+);
+
+test('it leaves confirmation closed when a passkey becomes removable again', async () => {
+  const user = userEvent.setup();
+  const stub = buildStubNixie({ 'devices.list-passkeys': [buildMockPasskey({ label: 'Desk' })] });
+  const rendered = renderWithRouter(<PasskeyList />, { nixie: stub.nixie });
+
+  const trigger = await rendered.findByRole('button', { name: 'Remove Desk' });
+
+  await user.click(trigger);
+
+  stub.updateValue('devices.list-passkeys', [
+    buildMockPasskey({ label: 'Desk', neededFor: ['one note'] }),
+  ]);
+
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  await rendered.findByText(/Only this passkey opens one note/u);
+
+  const name = rendered.getByLabelText('Name (optional)');
+
+  await user.click(name);
+
+  stub.updateValue('devices.list-passkeys', [buildMockPasskey({ label: 'Desk' })]);
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  await expect(rendered.findByRole('button', { name: 'Remove Desk' })).resolves.toBeEnabled();
+
+  expect(name).toHaveFocus();
+});
+
+test('it waits for the sheet after the extra press and keeps the request in flight', async () => {
+  const user = userEvent.setup();
+  const stub = buildStubNixie({ 'devices.list-passkeys': [buildMockPasskey({ label: 'Desk' })] });
+
+  stub.updateResult('devices.revoke-passkey', {
+    kind: 'needs-tap',
+    level: 'every-time',
+    hasPasskey: true,
+  });
+
+  const sheet = Promise.withResolvers<PromptEnd>();
+  const tap = mock((): Promise<PromptEnd> => sheet.promise);
+
+  tap.mockResolvedValueOnce({ kind: 'needs-press' });
+
+  const nixie = {
+    ...stub.nixie,
+    passkeys: { ...stub.nixie.passkeys, prompts: { ...stub.nixie.passkeys.prompts, tap } },
+  };
+
+  const rendered = renderWithRouter(<PasskeyList />, { nixie });
+
+  const trigger = await rendered.findByRole('button', { name: 'Remove Desk' });
+
+  await user.click(trigger);
+  await user.click(rendered.getByRole('button', { name: 'Remove the passkey' }));
+
+  const press = await rendered.findByRole('button', { name: 'Use your passkey' });
+
+  await user.click(press);
+
+  expect(rendered.getByRole('button', { name: 'Keep it' })).toBeDisabled();
+  expect(rendered.getByRole('button', { name: 'Remove the passkey' })).toBeDisabled();
+
+  sheet.resolve({ kind: 'cancelled' });
+
+  await rendered.findByRole('alert');
+
+  expect(rendered.getByRole('button', { name: 'Keep it' })).toBeEnabled();
+  expect(tap).toHaveBeenCalledTimes(2);
 });

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { AgentAccess } from './agent-access.tsx';
 import { AgentForm } from './agent-form.tsx';
 import { NEW_AGENT } from './constants.ts';
 import type { AgentSettings, ListedAgent } from './types.ts';
@@ -30,29 +31,10 @@ export function CloneAgent(props: CloneAgentProps): ReactNode {
       submitLabel="Clone agent"
     >
       <p className={pageStyles.muted}>
-        Use this agent’s settings to start a new agent. Of this agent’s memories, notes and moments,
-        it sees only those marked system.
+        You’ll copy {props.name}’s settings. The new agent can see only the memories, notes and
+        moments marked system.
       </p>
-      <dl>
-        <dt>Preferred model</dt>
-        <dd>{settings.model ?? 'The usual model'}</dd>
-        <dt>Memory</dt>
-        <dd>{settings.memory ? 'On' : 'Off'}</dd>
-        <dt>Tools</dt>
-        <dd>
-          {settings.usesDefaultTools === true ? 'Every tool' : settings.tools.join(', ') || 'None'}
-        </dd>
-        <dt>Connected accounts</dt>
-        <dd>{formatSelection(settings.accounts)}</dd>
-        <dt>Skills</dt>
-        <dd>{formatSelection(settings.skills)}</dd>
-        <dt>Places</dt>
-        <dd>{formatSelection(settings.places, 'External places need approval or a rule')}</dd>
-      </dl>
+      <AgentAccess settings={settings} showPreferences />
     </AgentForm>
   );
-}
-
-function formatSelection(values: readonly string[] | undefined, empty = 'None'): string {
-  return values === undefined ? 'Usual access' : values.join(', ') || empty;
 }

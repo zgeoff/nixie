@@ -309,6 +309,164 @@ test('it shows the opening words on the card that asks to forget them', async ()
   ]);
 });
 
+test('it names a thread across reads and a rebuild without changing the opening, order or deliveries', async () => {
+  const ctx = await setupTest();
+  const opening = await ctx.open('Mark the row.\nStart at the north gate.');
+  const later = await ctx.open('Weigh the crop.');
+
+  const threadID = schemas.threadIDInput.parse(opening.threadID);
+
+  const deliveries = await ctx.readDeliveries();
+
+  const named = await ctx.owner.act('conversation.rename-thread', {
+    threadID,
+    title: '  Trial plot  ',
+  });
+
+  expect(pickDoneValue(named)).toBeNull();
+
+  const page = await ctx.owner.act('conversation.list', {});
+  const read = await ctx.owner.act('conversation.read-thread', { threadID });
+  const lookup = await ctx.owner.act('conversation.find', { query: 'TRIAL' });
+  const old = await ctx.owner.act('conversation.find', { query: 'Mark the row' });
+
+  const expected = { threadID, hasCustomTitle: true, subject: 'Trial plot' };
+
+  const log = await ctx.host.readOpenedLog();
+
+  const renamed = log.find((event) => event.envelope.kind === 'conversation.thread-renamed');
+
+  const after = await ctx.readDeliveries();
+
+  expect(pickDoneValue(page).items.slice(0, 2)).toMatchObject([
+    { threadID: later.threadID },
+    expected,
+  ]);
+
+  expect(pickDoneValue(read).thread).toMatchObject(expected);
+
+  expect(pickDoneValue(read).messages).toMatchObject([
+    { messageID: opening.messageID, text: 'Mark the row.\nStart at the north gate.' },
+  ]);
+
+  expect(pickDoneValue(lookup).items).toMatchObject([expected]);
+  expect(pickDoneValue(old).items).toStrictEqual([]);
+  expect(renamed?.envelope.subject.id).toBe(threadID);
+  expect(JSON.stringify(log.map((event) => event.envelope.clear))).not.toContain('Trial plot');
+  expect(after).toStrictEqual(deliveries);
+
+  const restarted = await ctx.restartRebuilt();
+  const rebuilt = await restarted.host.capability().act('conversation.read-thread', { threadID });
+
+  expect(pickDoneValue(rebuilt)).toStrictEqual(pickDoneValue(read));
+});
+
+test('it keeps a thread title through a heartbeat change and the heartbeat through a title reset', async () => {
+  const ctx = await setupTest();
+  const opening = await ctx.open('Count the pots.');
+
+  const threadID = schemas.threadIDInput.parse(opening.threadID);
+
+  await ctx.owner.act('conversation.rename-thread', { threadID, title: 'Greenhouse' });
+  await ctx.owner.act('conversation.set-heartbeat', { threadID, minutes: 30 });
+
+  const named = await ctx.owner.act('conversation.find', { query: 'Greenhouse' });
+
+  await ctx.owner.act('conversation.rename-thread', { threadID, title: null });
+
+  const reset = await ctx.owner.act('conversation.read-thread', { threadID });
+
+  expect(pickDoneValue(named).items).toMatchObject([
+    { threadID, subject: 'Greenhouse', hasCustomTitle: true, heartbeatMinutes: 30 },
+  ]);
+
+  expect(pickDoneValue(reset).thread).toMatchObject({
+    subject: 'Count the pots.',
+    heartbeatMinutes: 30,
+  });
+
+  expect(pickDoneValue(reset).thread).not.toHaveProperty('hasCustomTitle');
+});
+
+test('it resets to the first nonblank line and never resurrects a forgotten opening or an older title', async () => {
+  const ctx = await setupTest();
+  const opening = await ctx.open('\n  Gather the windfalls.\nLeave the pears.');
+
+  const threadID = schemas.threadIDInput.parse(opening.threadID);
+  const title = 'Orchard chores';
+
+  await ctx.owner.act('conversation.rename-thread', { threadID, title });
+  await ctx.owner.act('conversation.rename-thread', { threadID, title: null });
+
+  const automatic = await ctx.owner.act('conversation.read-thread', { threadID });
+
+  expect(pickDoneValue(automatic).thread.subject).toBe('Gather the windfalls.');
+  expect(pickDoneValue(automatic).thread).not.toHaveProperty('hasCustomTitle');
+
+  await ctx.owner.act('conversation.rename-thread', { threadID, title });
+  await ctx.owner.act('conversation.rename-thread', { threadID, title: 'Tools sample-credential' });
+  await ctx.owner.act('conversation.forget', { messageID: opening.messageID });
+
+  const explicit = await ctx.owner.act('conversation.read-thread', { threadID });
+  const old = await ctx.owner.act('conversation.find', { query: title });
+
+  expect(pickDoneValue(explicit).thread.subject).toBe('Tools [redacted]');
+  expect(pickDoneValue(old).items).toStrictEqual([]);
+
+  await ctx.owner.act('conversation.rename-thread', { threadID, title: null });
+
+  const restarted = await ctx.restartRebuilt();
+  const fallback = await restarted.host.capability().act('conversation.read-thread', { threadID });
+
+  expect(pickDoneValue(fallback).thread.subject).toBe('Thread');
+  expect(pickDoneValue(fallback).thread).not.toHaveProperty('hasCustomTitle');
+});
+
+test.each([
+  ['blank', '  '],
+  ['multiline', 'Spring\nSummer'],
+  ['oversized', 'x'.repeat(121)],
+])('it rejects %s titles and keeps the existing title', async (_kind, title) => {
+  const ctx = await setupTest();
+
+  const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
+
+  await ctx.owner.act('conversation.rename-thread', { threadID, title: 'Planting' });
+
+  const result = await ctx.owner.act('conversation.rename-thread', { threadID, title });
+
+  expect(result.kind).toBe('invalid');
+
+  const read = await ctx.owner.act('conversation.read-thread', { threadID });
+
+  expect(pickDoneValue(read).thread.subject).toBe('Planting');
+});
+
+test('it refuses an unknown thread or an agent changing the title even with a capability', async () => {
+  const ctx = await setupTest();
+
+  const title = 'River walk';
+
+  const assistant = ctx.host.host.capability({ id: 'assistant', label: 'Assistant' }, [
+    'conversation.rename-thread',
+  ]);
+
+  const unknown = await ctx.owner.act('conversation.rename-thread', {
+    threadID: schemas.threadIDInput.parse('missing'),
+    title,
+  });
+
+  const refused = await assistant.act('conversation.rename-thread', {
+    threadID: schemas.threadIDInput.parse(CONVERSATION_THREAD_ID),
+    title,
+  });
+
+  expect([unknown, refused]).toMatchObject([
+    { kind: 'refused', refusal: { kind: 'unknown-thread' } },
+    { kind: 'refused', refusal: { kind: 'unknown-thread' } },
+  ]);
+});
+
 test('it keeps the place of a forgotten opening and refuses to forget it again after replay', async () => {
   const ctx = await setupTest();
   const opening = await ctx.open('Prune the quince.');

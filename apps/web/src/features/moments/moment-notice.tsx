@@ -1,12 +1,14 @@
-import { useQuery } from '@tanstack/react-query';
+import { ORPCError } from '@orpc/client';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
-import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { ActionFailureError } from '../../system/act/action-failure-error.ts';
+import { NoAnswerError } from '../../system/act/no-answer-error.ts';
+import { useVisitRead } from '../../system/act/use-visit-read.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { MomentNoteForm } from './moment-note-form.tsx';
 import type { MomentSummary } from './types.ts';
 import { useNoteOffer } from './use-note-offer.ts';
@@ -15,7 +17,12 @@ export interface MomentNoticeProps {
   readonly moment: MomentSummary;
 }
 
-const quiet = css({ color: 'textMuted', fontSize: 'sm' });
+const quiet = css({
+  color: 'text.muted',
+  textStyle: 'note',
+  overflowWrap: 'anywhere',
+  '& > div': { marginTop: '2' },
+});
 
 // The line under a turn that kept a moment, with an offer to say why it matters.
 export function MomentNotice(props: MomentNoticeProps): ReactNode {
@@ -73,18 +80,17 @@ function OfferedNote(props: OfferedNoteProps): ReactNode {
 
   return (
     <div aria-label="Add a note" className={pageStyles.actions} role="group">
-      <button
-        className={pageStyles.button}
+      <Pressable
+        kind="sky"
+        size="small"
+        label="Add a note"
+
         onClick={() => {
           setStage('writing');
         }}
         type="button"
-      >
-        Add a note
-      </button>
-      <button className={pageStyles.button} onClick={offer.close} type="button">
-        Skip
-      </button>
+      />
+      <Pressable kind="plain" size="small" label="Skip" onClick={offer.close} type="button" />
     </div>
   );
 }
@@ -96,24 +102,64 @@ interface NoteWriterProps {
 }
 
 function NoteWriter(props: NoteWriterProps): ReactNode {
-  const nixie = useNixieClient();
-  const read = useQuery(buildOperationQuery(nixie, 'moments.read', { momentID: props.momentID }));
+  const read = useVisitRead({
+    operation: 'moments.read',
+    input: { momentID: props.momentID },
+    isEnabled: true,
+  });
 
-  if (read.isError) {
-    return <p role="alert">The moment did not load. {describeRequestError(read.error)}</p>;
-  }
-
-  // a form that opened before the moment loads would start from no note, and replace one it has
-  if (read.data === undefined) {
-    return <p>Loading the moment…</p>;
+  if (read.data === null) {
+    return <p role="alert">This moment is no longer available.</p>;
   }
 
   return (
-    <MomentNoteForm
-      cancelLabel="Skip"
-      moment={read.data}
-      onCancel={props.onCancel}
-      onSaved={props.onSaved}
-    />
+    <>
+      {read.isError ? (
+        <p role="alert">
+          The moment did not load. {describeRequestError(read.error)}{' '}
+          <Pressable
+            label="Try again"
+            kind="plain"
+            size="small"
+            onClick={() => {
+              void read.refetch();
+            }}
+          />
+        </p>
+      ) : null}
+      {read.isPending ? <p>Loading the moment…</p> : null}
+      {read.data === undefined || (read.isError && !isTemporaryFailure(read.error)) ? null : (
+        <div hidden={read.isError}>
+          <MomentNoteForm
+            cancelLabel="Skip"
+            moment={read.data}
+            onCancel={props.onCancel}
+            onSaved={props.onSaved}
+          />
+        </div>
+      )}
+    </>
   );
+}
+
+function isTemporaryFailure(error: unknown): boolean {
+  if (error instanceof ActionFailureError) {
+    return (
+      error.result.kind === 'unreachable' ||
+      error.result.kind === 'stopped' ||
+      error.result.kind === 'failed'
+    );
+  }
+
+  if (error instanceof ORPCError) {
+    return (
+      error.code === 'STOPPED' ||
+      error.code === 'INTERNAL_SERVER_ERROR' ||
+      error.code === 'SERVICE_UNAVAILABLE' ||
+      error.code === 'GATEWAY_TIMEOUT' ||
+      error.code === 'BAD_GATEWAY'
+    );
+  }
+
+  return error instanceof TypeError || error instanceof NoAnswerError;
 }

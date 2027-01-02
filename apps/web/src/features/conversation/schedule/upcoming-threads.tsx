@@ -13,7 +13,7 @@ export function UpcomingThreads(): ReactNode {
 
   if (query.isError) {
     return (
-      <Link to={SCHEDULED_THREADS_PATH} className={pageStyles.link}>
+      <Link to={SCHEDULED_THREADS_PATH} className={pageStyles.sectionLink}>
         Couldn’t load upcoming threads. Check schedules
       </Link>
     );
@@ -23,15 +23,23 @@ export function UpcomingThreads(): ReactNode {
     query.data?.items
       .filter((item) => item.state === 'scheduled' && item.nextAtMs !== null)
       .toSorted((left, right) => (left.nextAtMs ?? 0) - (right.nextAtMs ?? 0))
-      .slice(0, 3) ?? [];
+      .slice(0, 2) ?? [];
 
-  if (upcoming.length === 0) {
+  // Pages are ordered by creation time. Older schedules can open sooner than this page's.
+  const hasEarlier = query.data !== undefined && query.data.next !== null;
+
+  if (upcoming.length === 0 && !hasEarlier) {
     return null;
   }
 
   return (
-    <section>
-      <h3>Coming up</h3>
+    <section aria-label="Scheduled threads">
+      <div>
+        <h3>{hasEarlier ? 'Recent schedules' : 'Coming up'}</h3>
+        <Link className={pageStyles.sectionLink} to={SCHEDULED_THREADS_PATH}>
+          All schedules
+        </Link>
+      </div>
       {upcoming.map((item) => (
         <Link
           className={css({ display: 'block', paddingBlock: '2', _hover: { color: 'link' } })}
@@ -39,9 +47,34 @@ export function UpcomingThreads(): ReactNode {
           to={SCHEDULED_THREADS_PATH}
           search={{ schedule: item.scheduleID }}
         >
-          <div className={css({ truncate: true })}>{item.message}</div>
-          <div className={pageStyles.muted}>
+          <div
+            className={css({
+              display: 'flex',
+              alignItems: 'center',
+              gap: '2',
+              textStyle: 'noteStrong',
+              color: 'text.muted',
+            })}
+          >
+            <span
+              aria-hidden="true"
+              className={css({
+                width: '10px',
+                height: '10px',
+                borderRadius: '3px',
+                backgroundColor: 'bright.yellow',
+                borderColor: 'border.block',
+                borderWidth: '1px',
+                transform: 'rotate(6deg)',
+              })}
+            />
             {item.nextAtMs === null ? null : <ShownTime atMs={item.nextAtMs} />}
+          </div>
+          <div
+            title={item.message}
+            className={css({ lineClamp: '2', textStyle: 'listWordsPhone', marginTop: '1' })}
+          >
+            {item.message}
           </div>
         </Link>
       ))}

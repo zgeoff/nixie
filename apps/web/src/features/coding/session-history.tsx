@@ -52,19 +52,14 @@ export function SessionHistory(props: SessionHistoryProps): ReactNode {
   const events = (read.data?.pages ?? []).flatMap((page) => page?.history ?? []);
 
   return (
-    <section aria-label="Its history">
-      <ListHeading title="Its history" />
-      {read.isPending ? <p className={pageStyles.muted}>Loading its history…</p> : null}
-      {read.isError ? (
-        <CodingLoadFailure
-          error={read.error}
-          onRetry={() => {
-            void read.refetch();
-          }}
-          sentence="Its history did not load."
-        />
+    <section aria-label="Its history" className={pageStyles.stack}>
+      <ListHeading title="Its history" detail="Newest first" />
+      {read.isPending ? (
+        <p role="status" className={pageStyles.muted}>
+          Loading its history…
+        </p>
       ) : null}
-      {read.isSuccess && events.length === 0 ? (
+      {read.isSuccess && !read.hasNextPage && events.length === 0 ? (
         <p className={pageStyles.muted}>Nothing happened yet.</p>
       ) : null}
       <ul className={pageStyles.list}>
@@ -72,7 +67,22 @@ export function SessionHistory(props: SessionHistoryProps): ReactNode {
           <HistoryRow event={event} key={event.eventID} />
         ))}
       </ul>
-      {read.hasNextPage ? (
+      {read.isError ? (
+        <CodingLoadFailure
+          error={read.error}
+          onRetry={() => {
+            if (read.isFetchNextPageError) {
+              void read.fetchNextPage();
+            } else {
+              void read.refetch();
+            }
+          }}
+          sentence={
+            read.isFetchNextPageError ? 'Earlier events did not load.' : 'Its history did not load.'
+          }
+        />
+      ) : null}
+      {read.hasNextPage && !read.isFetchNextPageError ? (
         <Pressable
           kind="plain"
           size="medium"
@@ -99,7 +109,10 @@ function HistoryRow(props: HistoryRowProps): ReactNode {
   return (
     <li className={pageStyles.row}>
       <span className={pageStyles.muted}>
-        {formatSessionEvent(event.what)} · <ShownTime atMs={event.atMs} />
+        <strong className={css({ color: 'text', textStyle: 'noteStrong' })}>
+          {formatSessionEvent(event.what)}
+        </strong>{' '}
+        · <ShownTime atMs={event.atMs} />
       </span>
       {event.text === null || event.text === '' ? null : (
         <p className={words}>{formatOutsideText(event.text)}</p>

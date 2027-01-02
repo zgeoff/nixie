@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { SkillFile } from './types.ts';
 
@@ -9,7 +11,10 @@ export interface SkillFilesFormProps {
 }
 
 const box = css({
-  borderColor: 'borderStrong',
+  borderColor: 'border.slip',
+  backgroundColor: 'canvas',
+  borderRadius: 'panelField',
+  minWidth: '0',
   borderWidth: '1px',
   fontFamily: 'mono',
   fontSize: { base: 'md', md: 'sm' },
@@ -18,68 +23,174 @@ const box = css({
   width: 'full',
 });
 
-// A box for each file of a skill, with its path, and one more file on a press.
+// Keep all files in one draft, including the files that aren't on screen.
 export function SkillFilesForm(props: SkillFilesFormProps): ReactNode {
-  const change = (index: number, file: SkillFile) => {
-    props.onChange(props.files.map((held, at) => (at === index ? file : held)));
+  const [selected, setSelected] = useState({ path: 'SKILL.md', index: 0 });
+  const [omitting, setOmitting] = useState<SkillFile | null>(null);
+  const path = useRef<HTMLInputElement>(null);
+  const added = useRef(false);
+
+  // Use the slot to distinguish duplicate paths while typing, and the path after a save reorders the files.
+  const index =
+    props.files[selected.index]?.path === selected.path
+      ? selected.index
+      : Math.max(
+          0,
+          props.files.findIndex((item) => item.path === selected.path),
+        );
+
+  const file = props.files[index];
+  const isMain = file?.path === 'SKILL.md';
+  const name = file === undefined || file.path === '' ? `file ${index + 1}` : file.path;
+
+  useLayoutEffect(() => {
+    if (added.current) {
+      path.current?.focus();
+      added.current = false;
+    }
+  }, [props.files]);
+
+  const change = (next: SkillFile) => {
+    setOmitting(null);
+    setSelected({ path: next.path, index });
+
+    props.onChange(props.files.map((held, at) => (at === index ? next : held)));
   };
 
   return (
-    <>
-      <ul aria-label="Files" className={pageStyles.list}>
-        {props.files.map((file, index) => (
-          <li className={pageStyles.row} key={index}>
-            <label className={pageStyles.field}>
-              Path of file {index + 1}{' '}
-              <input
-                className={box}
-                onChange={(event) => {
-                  change(index, { path: event.target.value, text: file.text });
-                }}
-                placeholder="references/seasons.md"
-                value={file.path}
-              />
-            </label>
-            <textarea
-              aria-label={`Text of ${file.path}`}
+    <div
+      className={css({
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0,1fr)',
+        gap: '3',
+        minWidth: '0',
+      })}
+    >
+      <div className={pageStyles.rowHeader}>
+        {props.files.length < 2 ? (
+          <strong className={css({ textStyle: 'menuGroup' })}>{name}</strong>
+        ) : (
+          <label
+            className={css({
+              flex: '1 1 14rem',
+              minWidth: '0',
+              textStyle: 'noteStrong',
+              display: 'grid',
+              gap: '1',
+            })}
+          >
+            File
+            <select
+              aria-label="File"
+              className={pageStyles.select}
+              value={index}
+              onChange={(event) => {
+                setOmitting(null);
+
+                const at = Number(event.target.value);
+
+                setSelected({ path: props.files[at]?.path ?? '', index: at });
+              }}
+            >
+              {props.files.map((entry, at) => (
+                <option key={at} value={at}>
+                  {entry.path || `New file ${at + 1}`}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <Pressable
+          kind="plain"
+          size="small"
+          icon="add"
+          label="Add a file"
+          onClick={() => {
+            added.current = true;
+
+            setOmitting(null);
+            setSelected({ path: '', index: props.files.length });
+
+            props.onChange([...props.files, { path: '', text: '' }]);
+          }}
+        />
+      </div>
+      {file === undefined ? null : (
+        <>
+          <label className={pageStyles.field}>
+            Path of file {index + 1}
+            <input
+              ref={path}
               className={box}
               onChange={(event) => {
-                change(index, { path: file.path, text: event.target.value });
+                change({ path: event.target.value, text: file.text });
               }}
-              placeholder={
-                file.path === 'SKILL.md'
-                  ? 'Describe when to use this skill and the steps to follow.'
-                  : 'Paste the contents of this file.'
-              }
-              rows={file.path === 'SKILL.md' ? 14 : 6}
-              value={file.text}
+              placeholder="references/seasons.md"
+              value={file.path}
             />
-            {props.files.length === 1 ? null : (
-              <div className={pageStyles.actions}>
-                <button
-                  aria-label={`Leave out ${file.path}`}
-                  className={pageStyles.button}
+          </label>
+          <textarea
+            aria-label={`Text of ${name}`}
+            className={box}
+            spellCheck={false}
+            onChange={(event) => {
+              change({ path: file.path, text: event.target.value });
+            }}
+            placeholder={
+              isMain
+                ? '---\nname: planting-calendar\ndescription: Plan what to sow each month.\n---\nCheck the season before choosing seeds.'
+                : 'Paste the contents of this file.'
+            }
+            rows={isMain ? 10 : 6}
+            value={file.text}
+          />
+          {props.files.length < 2 ? null : (
+            <div className={pageStyles.actions}>
+              {omitting === file ? (
+                <>
+                  <p>Leave {name} out of this draft?</p>
+                  <Pressable
+                    kind="plain"
+                    size="small"
+                    label="Keep file"
+                    onClick={() => {
+                      setOmitting(null);
+                    }}
+                  />
+                  <Pressable
+                    kind="pink"
+                    size="small"
+                    label="Leave it out"
+                    onClick={() => {
+                      setOmitting(null);
+
+                      const previous = index === 0 ? 1 : index - 1;
+
+                      setSelected({
+                        path: props.files[previous]?.path ?? '',
+                        index: Math.max(0, index - 1),
+                      });
+
+                      props.onChange(props.files.filter((_held, at) => at !== index));
+                      path.current?.focus();
+                    }}
+                  />
+                </>
+              ) : (
+                <Pressable
+                  kind="plain"
+                  size="small"
+                  label="Leave out"
+                  aria-label={`Leave out ${name}`}
                   onClick={() => {
-                    props.onChange(props.files.filter((_held, at) => at !== index));
+                    setOmitting(file);
                   }}
-                  type="button"
-                >
-                  Leave out
-                </button>
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
-      <button
-        className={pageStyles.button}
-        onClick={() => {
-          props.onChange([...props.files, { path: '', text: '' }]);
-        }}
-        type="button"
-      >
-        Add a file
-      </button>
-    </>
+                />
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </div>
   );
 }

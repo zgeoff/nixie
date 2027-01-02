@@ -1,6 +1,10 @@
 import type { ReactNode } from 'react';
 import { Fragment, createElement, useState } from 'react';
 import { css } from '../../styled-system/css';
+import { ConfirmationDialog } from '../design/confirmation-dialog/confirmation-dialog.tsx';
+import { Pressable } from '../design/pressable/pressable.tsx';
+import { TextField } from '../design/text-field/text-field.tsx';
+import { TickBox } from '../design/tick-box/tick-box.tsx';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
@@ -19,32 +23,14 @@ export interface AddPasskeyDialogProps {
   readonly onEnd: (answer: PasskeyAnswer) => void;
 }
 
-const cover = css({
-  alignItems: 'center',
-  backgroundColor: 'canvas/80',
-  display: 'flex',
-  inset: '0',
-  justifyContent: 'center',
-  padding: '4',
-  position: 'fixed',
-  zIndex: '20',
+const warning = css({
+  backgroundColor: 'bg.needsYou',
+  borderRadius: 'panelField',
+  padding: '3',
+  textStyle: 'noteStrong',
 });
 
-const box = css({
-  backgroundColor: 'bg.card',
-  borderColor: 'border.slip',
-  borderRadius: 'card',
-  maxHeight: 'calc(100dvh - 2rem)',
-  overflowY: 'auto',
-  overflowWrap: 'anywhere',
-  borderWidth: '1px',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '3',
-  maxWidth: 'md',
-  padding: { base: '4', md: '6' },
-  width: 'full',
-});
+const removeLabel = 'Remove my other passkeys';
 
 // Adds a passkey to this browser, with the host's code that signed it in or with one you type.
 export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
@@ -69,24 +55,23 @@ export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
   const [label, setLabel] = useState(props.typed?.label ?? '');
 
   if (notes.length > 0) {
+    const finish = (): void => {
+      props.onEnd('added');
+    };
+
     return (
-      <div className={cover}>
-        <div aria-label="Passkey added" aria-modal="true" className={box} role="dialog">
-          <h2 className={pageStyles.subheading}>Passkey added</h2>
-          {createElement(Fragment, null, ...notes)}
-          <div className={pageStyles.actions}>
-            <button
-              className={pageStyles.button}
-              onClick={() => {
-                props.onEnd('added');
-              }}
-              type="button"
-            >
-              Later
-            </button>
-          </div>
+      <ConfirmationDialog key="added" heading="Passkey added" onDismiss={finish}>
+        {createElement(Fragment, null, ...notes)}
+        <div className={pageStyles.actions}>
+          <Pressable
+            data-dialog-focus=""
+            kind="plain"
+            label="Later"
+            onClick={finish}
+            size="medium"
+          />
         </div>
-      </div>
+      </ConfirmationDialog>
     );
   }
 
@@ -94,84 +79,82 @@ export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
     return null;
   }
 
+  const leave = (): void => {
+    props.onEnd('left');
+  };
+
   return (
-    <div className={cover}>
+    <ConfirmationDialog heading="Add a passkey" onDismiss={adding.isStoring ? null : leave}>
       <form
-        aria-label="Add a passkey"
-        aria-modal="true"
-        className={box}
+        className={pageStyles.stack}
         onSubmit={(event) => {
           event.preventDefault();
           void adding.run({ code: code.trim(), label: label.trim() });
         }}
-        role="dialog"
       >
-        <h2 className={pageStyles.subheading}>Add a passkey</h2>
-        <p>
-          nixie asks for your passkey to open a browser you locked, and before you give it more
-          freedom, so nobody else can do that from a browser you left open.
-        </p>
+        <p>You’ll need your passkey to unlock this browser or give nixie more freedom.</p>
         {adding.step === 'needs-code' ? (
-          <label className={pageStyles.field}>
-            Code from nixie enrol-code, which you run on the host
-            <input
-              autoComplete="one-time-code"
-              onChange={(event) => {
-                setCode(event.target.value);
-              }}
-              required
-              value={code}
+          <TextField
+            autoComplete="one-time-code"
+            label="Code from nixie enrol-code"
+            hint="Run the command on the host."
+            placeholder="Paste the enrolment code"
+            onChange={(event) => {
+              setCode(event.target.value);
+            }}
+            required
+            value={code}
+          />
+        ) : null}
+        <TextField
+          label="Name (optional)"
+          maxLength={64}
+          placeholder="My laptop"
+          onChange={(event) => {
+            setLabel(event.target.value);
+          }}
+          value={label}
+        />
+        {adding.mayHaveOthers ? (
+          <label className={pageStyles.check}>
+            <TickBox
+              disabled={adding.isChoiceFixed}
+              isTicked={adding.endsOthers}
+              label={removeLabel}
+              onTick={adding.updateEndsOthers}
             />
+            {removeLabel}
           </label>
         ) : null}
         {adding.endsOthers ? (
-          <p>Adding one here removes every passkey that nixie holds now.</p>
+          <p className={warning} role="status">
+            Adding one here removes every passkey that nixie holds now.
+          </p>
         ) : null}
-        <label className={pageStyles.field}>
-          Name (optional)
-          <input
-            maxLength={64}
-            onChange={(event) => {
-              setLabel(event.target.value);
-            }}
-            value={label}
-          />
-        </label>
-        {adding.mayHaveOthers ? (
-          <label className={pageStyles.check}>
-            <input
-              checked={adding.endsOthers}
-              disabled={adding.isChoiceFixed}
-              onChange={(event) => {
-                adding.updateEndsOthers(event.target.checked);
-              }}
-              type="checkbox"
-            />
-            Remove my other passkeys
-          </label>
-        ) : null}
-        {adding.message === null ? null : <p role="alert">{adding.message}</p>}
+        {adding.message === null ? null : (
+          <p className={warning} role="alert">
+            {adding.message}
+          </p>
+        )}
         <div className={pageStyles.actions}>
-          <button
-            className={pageStyles.button}
+          <Pressable
             disabled={adding.isPending || adding.step === 'starting' || adding.step === 'blocked'}
+            kind={adding.endsOthers ? 'pink' : 'sky'}
+            label={adding.endsOthers ? 'Remove them and add this one' : 'Add a passkey'}
+            size={adding.endsOthers ? 'small' : 'medium'}
             type="submit"
-          >
-            {adding.endsOthers ? 'Remove them and add this one' : 'Add a passkey'}
-          </button>
-          <button
-            className={pageStyles.button}
+          />
+          <Pressable
+            data-dialog-focus=""
             disabled={adding.isStoring}
-            onClick={() => {
-              props.onEnd('left');
-            }}
-            type="button"
-          >
-            Not now
-          </button>
+            kind="plain"
+            label="Not now"
+            onClick={leave}
+            size="medium"
+          />
         </div>
       </form>
-    </div>
+    </ConfirmationDialog>
   );
 }
 

@@ -294,7 +294,7 @@ test('it says in the conversation which places the assistant blocked and took of
 
   expect(list.getAllByRole('listitem').map((item) => item.textContent)).toStrictEqual([
     expect.stringContaining('No more from the shop.'),
-    'Lowered shop.example to blocked',
+    'Blocked shop.example',
     'Removed sam@example.org',
   ]);
 });
@@ -1190,7 +1190,9 @@ test('it finds a linked held schedule across pages and cancels that schedule', a
     modules: [agentsModule, scheduledThreadsModule],
   });
 
-  const button = await page.findByRole('button', { name: 'Cancel schedule' });
+  const button = await page.findByRole('button', {
+    name: 'Schedule actions for Check the reef survey.',
+  });
 
   const row = page.getByRole('listitem');
 
@@ -1198,9 +1200,11 @@ test('it finds a linked held schedule across pages and cancels that schedule', a
     expect(row).toHaveFocus();
   });
 
-  const source = within(row).getByRole('link', { name: 'Opening message source' });
+  const source = within(row).getByRole('link', { name: 'Source' });
 
-  const details = await within(row).findByText('Opens for Finch · Written by Finch · Set by You');
+  const details = await within(row).findByText('You scheduled this for Finch.');
+
+  const author = within(row).getByText('Written by Finch.');
 
   stub.updateValueByInput('conversation.list-schedules', (input) =>
     pickField(input, 'cursor') === '35'
@@ -1209,15 +1213,21 @@ test('it finds a linked held schedule across pages and cancels that schedule', a
   );
 
   await user.click(button);
-  await page.findByText(/^Cancelled ·/u);
+  await user.click(page.getByRole('menuitem', { name: 'Cancel schedule' }));
+  await user.click(page.getByRole('button', { name: 'Cancel schedule' }));
+  await page.findByText('Nothing scheduled.');
+  await user.click(page.getByRole('checkbox', { name: 'Show all' }));
+  await page.findByText('Cancelled');
 
   expect({
     source: source.getAttribute('href'),
     details: details.textContent,
+    author: author.textContent,
     changes: stub.calls.filter((call) => call.clientActionID !== undefined),
   }).toStrictEqual({
     source: '/',
-    details: 'Opens for Finch · Written by Finch · Set by You',
+    details: 'You scheduled this for Finch.',
+    author: 'Written by Finch.',
     changes: [
       {
         operation: 'conversation.cancel-schedule',

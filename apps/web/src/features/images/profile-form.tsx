@@ -2,7 +2,9 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
+import { ConfirmButtons } from '../../system/design/confirm-buttons/confirm-buttons.tsx';
 import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -13,6 +15,7 @@ import { useImagesChange } from './use-images-change.ts';
 
 export interface ProfileFormProps {
   readonly name: string;
+  readonly missingProfiles: number;
   readonly adding?: boolean;
   readonly profile: ImagesSettings['profiles'][string];
 
@@ -30,19 +33,35 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
   const [removing, setRemoving] = useState(false);
   const duplicate = adding && Object.hasOwn(props.settings.profiles, name.trim());
   const isDefault = props.settings.defaultProfile === props.name;
+  const blocked = props.missingProfiles > 0;
+
+  const canEdit =
+    !blocked ||
+    (props.missingProfiles === 1 &&
+      currentProvider === undefined &&
+      props.settings.providers.length > 0);
+
+  const canSwitchDefault =
+    !blocked &&
+    isDefault &&
+    currentProvider?.isConnected === false &&
+    Object.values(props.settings.profiles).some((other) =>
+      props.settings.providers.some((item) => item.id === other.provider && item.isConnected),
+    );
+
   const [provider, setProvider] = useState(profile.provider);
   const [model, setModel] = useState(profile.model);
   const [references, setReferences] = useState(String(profile.editReferences ?? ''));
-
-  const unlisted =
-    props.settings.providers
-      .find((item) => item.id === provider)
-      ?.models?.some((item) => item.model === model.trim()) !== true;
-
+  const selected = props.settings.providers.find((item) => item.id === provider);
+  const unlisted = selected?.models?.some((item) => item.model === model.trim()) !== true;
   const [isRefused, setRefused] = useState(false);
   const saving = useImagesChange('images.change-settings', props.settings);
 
   const runSave = () => {
+    if (!canEdit || selected === undefined || saving.isPending) {
+      return;
+    }
+
     if (model.trim() === '' || duplicate || name.trim() === '') {
       setRefused(true);
 
@@ -50,6 +69,7 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
     }
 
     saving.run({
+      ...(Object.keys(props.settings.profiles).length === 0 ? { defaultProfile: name.trim() } : {}),
       profiles: {
         ...buildUnpricedProfiles(props.settings.profiles),
         [name.trim()]: {
@@ -64,7 +84,17 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
   return (
     <form
       aria-label={`Profile ${props.name}`}
-      className={pageStyles.stack}
+      className={css({
+        display: 'grid',
+        alignItems: 'start',
+        gap: '2',
+        gridTemplateColumns: { base: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) auto' },
+        paddingBlock: '4',
+        borderBottomWidth: '1px',
+        borderColor: 'border.hairline',
+        '& > *': { minWidth: '0' },
+        '& > :is(details[open], [role], [data-field])': { gridColumn: '1 / -1' },
+      })}
       onChange={() => {
         setRefused(false);
       }}
@@ -78,6 +108,8 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
         <TextField
           label="Profile name"
           placeholder="Draft illustrations"
+          hint="Choose a name you can ask for when you want this model."
+          {...(duplicate ? { error: 'Choose a different profile name.' } : {})}
           maxLength={64}
           required
           value={name}
@@ -97,17 +129,25 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
           <button
             className={css({
               color: isDefault ? 'text.onBright' : 'text',
-              backgroundColor: isDefault ? 'bright.yellow' : 'bg.slip',
+              backgroundColor: isDefault ? 'bright.yellow' : 'bg.raised',
+              borderColor: 'border.press',
+              borderWidth: 'press',
+              boxShadow: isDefault
+                ? 'inset 0 -4px 0 {colors.lip.yellow}'
+                : 'inset 0 -4px 0 {colors.lip.plain}',
+              paddingBottom: '4px',
               borderRadius: 'round',
               flexShrink: 0,
               width: '44px',
               height: '44px',
               fontSize: '20px',
-              _hover: { borderWidth: 'thin', borderColor: 'border.slip' },
+              _enabled: { _hover: { backgroundColor: 'bg.kept' } },
+              _disabled: { opacity: isDefault ? 1 : 0.5 },
             })}
             type="button"
             aria-label={isDefault ? 'Default model' : 'Make it the default'}
-            disabled={isDefault || saving.isPending}
+            title={isDefault ? 'Default model' : `Make ${props.name} the default`}
+            disabled={isDefault || saving.isPending || blocked}
             onClick={() => {
               saving.run({ defaultProfile: props.name });
             }}
@@ -115,7 +155,9 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
             {isDefault ? '★' : '☆'}
           </button>
           <div>
-            <strong>{spec?.name ?? profile.model}</strong>
+            <strong className={css({ textStyle: 'panelTitle' })}>
+              {spec?.name ?? profile.model}
+            </strong>
             <ModelFacts
               model={spec}
               editReferences={profile.editReferences}
@@ -126,11 +168,34 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
               {props.name}
               {isDefault ? ', the default' : ''}
             </p>
+            {currentProvider === undefined ? (
+              <p className={css({ textStyle: 'noteStrong' })}>
+                {profile.provider} is unavailable.{' '}
+                {canEdit ? 'Edit settings to choose a different provider.' : ''}
+              </p>
+            ) : null}
+            {currentProvider?.isConnected === false ? (
+              <p className={css({ textStyle: 'noteStrong' })}>
+                {canSwitchDefault
+                  ? `Connect ${currentProvider.name} to use your default, or star another model.`
+                  : `Connect ${currentProvider.name} to draw with this model.`}
+              </p>
+            ) : null}
           </div>
         </div>
       )}
       <Disclosure open={adding} label={adding ? 'Model details' : 'Edit settings'}>
-        <div className={css({ display: 'grid', gap: '3', marginBottom: '12px' })}>
+        <div
+          className={css({
+            display: 'grid',
+            gridTemplateColumns: {
+              base: 'minmax(0, 1fr)',
+              md: 'repeat(auto-fit,minmax(12rem,1fr))',
+            },
+            gap: '3',
+            marginBottom: '12px',
+          })}
+        >
           <label className={pageStyles.field}>
             Provider
             <select
@@ -139,8 +204,14 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
                 setProvider(event.target.value);
                 setReferences('');
               }}
+              disabled={!canEdit}
               value={provider}
             >
+              {selected === undefined ? (
+                <option value={provider} disabled>
+                  {provider} (unavailable)
+                </option>
+              ) : null}
               {props.settings.providers.map((offered) => (
                 <option key={offered.id} value={offered.id}>
                   {offered.name}
@@ -150,7 +221,10 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
           </label>
           <TextField
             label="Model"
-            placeholder="Model ID"
+            disabled={!canEdit}
+            placeholder={selected?.models?.[0]?.model ?? 'Model ID'}
+            hint="Enter the model ID exactly as the provider lists it."
+            maxLength={200}
             autoComplete="off"
             onChange={(event) => {
               setModel(event.target.value);
@@ -162,6 +236,7 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
               Picture inputs
               <select
                 className={pageStyles.select}
+                disabled={!canEdit}
                 value={references}
                 onChange={(event) => {
                   setReferences(event.target.value);
@@ -178,39 +253,44 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
           ) : null}
         </div>
         <div className={pageStyles.actions}>
-          <button className={pageStyles.button} disabled={saving.isPending} type="submit">
-            Save
-          </button>
+          <Pressable
+            kind="sky"
+            size="medium"
+            label="Save"
+            disabled={
+              !canEdit || saving.isPending || selected === undefined || (removing && !isDefault)
+            }
+            type="submit"
+          />
+          {isDefault && !blocked ? (
+            <p className={pageStyles.muted}>Star another model before removing this one.</p>
+          ) : null}
           {!adding && !isDefault && removing ? (
-            <div className={pageStyles.confirmation}>
+            <div className={pageStyles.actions}>
               Remove {props.name}?
-              <button
-                type="button"
-                disabled={saving.isPending}
-                onClick={() => {
+              <ConfirmButtons
+                disabled={!canEdit || saving.isPending}
+                pending={saving.isPending}
+                confirmLabel="Confirm removal"
+                cancelLabel="Cancel"
+                onConfirm={() => {
                   const profiles = Object.fromEntries(
                     Object.entries(props.settings.profiles).filter(([key]) => key !== props.name),
                   );
 
                   saving.run({ profiles: buildUnpricedProfiles(profiles) });
                 }}
-              >
-                Confirm removal
-              </button>
-              <button
-                type="button"
-                onClick={() => {
+                onCancel={() => {
                   setRemoving(false);
                 }}
-              >
-                Cancel
-              </button>
+              />
             </div>
           ) : null}
           {!adding && !isDefault && !removing ? (
             <button
               type="button"
               className={pageStyles.button}
+              disabled={!canEdit}
               onClick={() => {
                 setRemoving(true);
               }}
@@ -220,7 +300,6 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
           ) : null}
         </div>
       </Disclosure>
-      {duplicate ? <p role="alert">Choose a different profile name.</p> : null}
       {!duplicate && isRefused ? (
         <p role="alert">Enter a model identifier and a profile name.</p>
       ) : null}

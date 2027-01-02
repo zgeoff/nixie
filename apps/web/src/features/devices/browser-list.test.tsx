@@ -39,10 +39,12 @@ test('it shows the kind of each browser, and on your own row what ends when you 
   const rows = rendered.getAllByRole('listitem').map((row) => row.textContent);
 
   expect(rows).toStrictEqual([
-    'PhoneBrowserSign out',
-    'LaptopThis browserOpen the controls at the top of the page and press Sign out. This also signs out “Porch tablet”, signed in from it. It may also sign out “Hall screen”, because the browser that signed it in is gone.',
-    'Porch tabletBrowserSign out',
-    'Hall screenScreenSign out',
+    expect.stringMatching(
+      /^LaptopThis browserSigned in .+Open the controls at the top of the page and press Sign out\. This also signs out “Porch tablet”, signed in from it\. It may also sign out “Hall screen”, because the browser that signed it in is gone\.$/u,
+    ),
+    expect.stringMatching(/^PhoneBrowserSign outLast used .+/u),
+    expect.stringMatching(/^Porch tabletBrowserSign outLast used .+/u),
+    expect.stringMatching(/^Hall screenScreenSign outLast used .+/u),
   ]);
 });
 
@@ -233,6 +235,7 @@ test('it still says what a sign-out ended when the list does not load after it',
 
   expect(alert).toHaveTextContent('The browsers did not load.');
   expect(rendered.getByRole('status')).toHaveTextContent('Signed out “Desk”.');
+  expect(rendered.getByRole('heading', { name: 'Last known devices' })).toBeInTheDocument();
 });
 
 test('it reads the browsers again when they did not load', async () => {
@@ -247,4 +250,35 @@ test('it reads the browsers again when they did not load', async () => {
   await user.click(again);
 
   await expect(rendered.findByRole('listitem', { name: 'Desk' })).resolves.toBeInTheDocument();
+});
+
+test('it puts this browser first and shows when another browser was last used and why it is locked', async () => {
+  const stub = buildStubNixie({
+    'devices.list': [
+      buildMockSession({ sessionID: 'phone', deviceName: 'Phone', lock: 'idle' }),
+      buildMockSession({ sessionID: 'desk', deviceName: 'Desk', isThisOne: true }),
+    ],
+  });
+
+  const rendered = render(<BrowserList />, { nixie: stub.nixie });
+
+  const phone = await rendered.findByRole('listitem', { name: 'Phone' });
+
+  expect(rendered.getAllByRole('listitem')[0]).toHaveTextContent('This browser');
+  expect(phone).toHaveTextContent('Locked automatically');
+  expect(phone).toHaveTextContent('Last used');
+});
+
+test('it returns focus to the same sign-out button on Escape', async () => {
+  const user = userEvent.setup();
+  const stub = buildStubNixie({ 'devices.list': [buildMockSession({ deviceName: 'Phone' })] });
+  const rendered = render(<BrowserList />, { nixie: stub.nixie });
+
+  const trigger = await rendered.findByRole('button', { name: 'Sign out Phone' });
+
+  await user.click(trigger);
+  await user.keyboard('{Escape}');
+
+  expect(rendered.getByRole('button', { name: 'Sign out Phone' })).toHaveFocus();
+  expect(stub.calls).toStrictEqual([{ operation: 'devices.list', input: {} }]);
 });

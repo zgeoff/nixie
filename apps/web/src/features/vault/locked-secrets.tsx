@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { css } from '../../styled-system/css';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { buildPasskeysQuery } from '../../system/passkeys/build-passkeys-query.ts';
@@ -17,6 +19,13 @@ import { writeLockSetUp } from './write-lock-set-up.ts';
 import { writePasskeyAdd } from './write-passkey-add.ts';
 import { writePasskeyCopy } from './write-passkey-copy.ts';
 import { writeRecoveryCode } from './write-recovery-code.ts';
+
+const subheading = css({
+  textStyle: 'panelTitle',
+  borderTopWidth: '1px',
+  borderColor: 'border.hairline',
+  paddingTop: '4',
+});
 
 // Sets up what lets your passkeys alone open a secret, and gives each passkey its copy of the key.
 export function LockedSecrets(): ReactNode {
@@ -44,9 +53,12 @@ export function LockedSecrets(): ReactNode {
         Locked secrets
       </h2>
       <p>
-        nixie can’t open a locked secret without your passkey, and neither can anyone who holds its
-        disk. A backup made before you locked a secret can still open it. Delete older backups.
-        Change the password too if someone else may hold one.
+        Choose Lock on an entry to protect it with your passkey. Without it, neither nixie nor
+        anyone who holds its disk can open a locked secret.
+      </p>
+      <p className={pageStyles.muted}>
+        A backup made before you locked a secret can still open it. Delete older backups. Change the
+        password too if someone else may hold one.
       </p>
       {recoveryCode === null ? null : <RecoveryCode code={recoveryCode} />}
       {change.isError ? <p role="alert">{describeLockError(change.error)}</p> : null}
@@ -54,9 +66,9 @@ export function LockedSecrets(): ReactNode {
         <p role="status">Waiting for your passkey…</p>
       ) : null}
       {openSheet === null ? null : (
-        <button className={pageStyles.button} onClick={openSheet} type="button">
-          Use your passkey
-        </button>
+        <div>
+          <Pressable kind="pink" size="medium" label="Use your passkey" onClick={openSheet} />
+        </div>
       )}
       {failure === null ? null : (
         <p role="alert">Your locks did not load. {describeRequestError(failure)}</p>
@@ -99,11 +111,17 @@ export function LockedSecrets(): ReactNode {
               view={lock.data.lock}
             />
           )}
-          <h3 className={pageStyles.subheading}>Another passkey</h3>
-          <p>A passkey on a second device keeps your secrets open when you lose the first.</p>
+          {passkeys.length === 0 ? null : (
+            <>
+              <h3 className={subheading}>Another passkey</h3>
+              <p>A passkey on a second device keeps your secrets open when you lose the first.</p>
+            </>
+          )}
           <div className={pageStyles.actions}>
-            <button
-              className={pageStyles.button}
+            <Pressable
+              kind={passkeys.length === 0 ? 'sky' : 'plain'}
+              size="medium"
+              label={passkeys.length === 0 ? 'Add a passkey' : 'Add another passkey'}
               disabled={change.isPending}
               onClick={() => {
                 change.mutate(async () => {
@@ -114,10 +132,7 @@ export function LockedSecrets(): ReactNode {
                   return null;
                 });
               }}
-              type="button"
-            >
-              Add another passkey
-            </button>
+            />
           </div>
         </>
       )}
@@ -136,23 +151,42 @@ interface SetUpProps {
   readonly onSetUp: (passkeyID: string) => void;
 }
 
+const lockForm = css({
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: '3',
+  alignItems: 'flex-end',
+  padding: '3',
+  borderRadius: 'panelField',
+  backgroundColor: 'bg.slip',
+  '& > label, & > [data-field]': { flex: '1 1 15rem' },
+  '& > p': { flexBasis: 'full' },
+});
+
 function SetUp(props: SetUpProps): ReactNode {
   const [chosen, setChosen] = useState<string | null>(null);
-  const passkeyID = chosen ?? props.passkeys.at(-1)?.passkeyID;
 
-  if (passkeyID === undefined) {
+  const selected =
+    props.passkeys.find((passkey) => passkey.passkeyID === chosen) ?? props.passkeys.at(-1);
+
+  if (selected === undefined) {
     return <p>Add a passkey first. It is what will open your locked secrets.</p>;
   }
 
   return (
     <form
       aria-label="Set up locks"
-      className={pageStyles.form}
+      className={lockForm}
       onSubmit={(event) => {
         event.preventDefault();
-        props.onSetUp(passkeyID);
+        props.onSetUp(selected.passkeyID);
       }}
     >
+      <p>
+        Set up locks with{' '}
+        {props.passkeys.length === 1 ? <strong>{selected.name}</strong> : 'a passkey'}. Have
+        somewhere safe to write down the recovery code.
+      </p>
       {props.passkeys.length > 1 ? (
         <label className={pageStyles.field}>
           Passkey{' '}
@@ -161,7 +195,7 @@ function SetUp(props: SetUpProps): ReactNode {
             onChange={(event) => {
               setChosen(event.target.value);
             }}
-            value={passkeyID}
+            value={selected.passkeyID}
           >
             {props.passkeys.map((passkey) => (
               <option key={passkey.passkeyID} value={passkey.passkeyID}>
@@ -171,9 +205,13 @@ function SetUp(props: SetUpProps): ReactNode {
           </select>
         </label>
       ) : null}
-      <button className={pageStyles.button} disabled={props.isPending} type="submit">
-        Set up locks
-      </button>
+      <Pressable
+        kind="sky"
+        size="medium"
+        label="Set up locks"
+        disabled={props.isPending}
+        type="submit"
+      />
     </form>
   );
 }
@@ -199,7 +237,7 @@ function Holders(props: HoldersProps): ReactNode {
 
   return (
     <>
-      <p>
+      <p className={css({ textStyle: 'panelTitle' })}>
         {view.locked === 1 ? '1 secret is locked.' : `${String(view.locked)} secrets are locked.`}
       </p>
       {props.isCurrent && without.length === 0 && props.passkeys.length > 0 ? (
@@ -217,22 +255,29 @@ function Holders(props: HoldersProps): ReactNode {
           onWrongCode={props.onWrongCode}
         />
       ))}
-      <h3 className={pageStyles.subheading}>Recovery code</h3>
+      <h3 className={subheading}>Recovery code</h3>
       <p>
         A new code replaces the one you have. A backup made before that still opens with the old
         one. Delete older backups.
       </p>
+      {holderIDs.size === 0 ? (
+        <p id="vault-recovery-help" className={pageStyles.muted}>
+          {props.passkeys.length === 0
+            ? 'Add a passkey, then give it access with your current recovery code.'
+            : 'Use your current recovery code to give a passkey access first.'}
+        </p>
+      ) : null}
       <div className={pageStyles.actions}>
-        <button
-          className={pageStyles.button}
+        <Pressable
+          kind="plain"
+          size="medium"
+          label="Make a new recovery code"
+          aria-describedby={holderIDs.size === 0 ? 'vault-recovery-help' : undefined}
           disabled={props.isPending || holderIDs.size === 0}
           onClick={() => {
             props.onReplaceCode(view);
           }}
-          type="button"
-        >
-          Make a new recovery code
-        </button>
+        />
       </div>
     </>
   );
@@ -252,7 +297,7 @@ function CopyForm(props: CopyFormProps): ReactNode {
   return (
     <form
       aria-label={`Let ${props.name} open locked secrets`}
-      className={pageStyles.form}
+      className={lockForm}
       onSubmit={(event) => {
         event.preventDefault();
 
@@ -273,16 +318,15 @@ function CopyForm(props: CopyFormProps): ReactNode {
     >
       <p>{props.name} opens no locked secret yet.</p>
       {props.hasHolder ? (
-        <button
-          className={pageStyles.button}
+        <Pressable
+          kind="plain"
+          size="medium"
+          label="Use a passkey that does"
           disabled={props.isPending}
           onClick={() => {
             props.onCopy({ kind: 'passkey' });
           }}
-          type="button"
-        >
-          Use a passkey that does
-        </button>
+        />
       ) : null}
       <TextField
         label="Recovery code"
@@ -292,9 +336,13 @@ function CopyForm(props: CopyFormProps): ReactNode {
         name="recovery-code"
         spellCheck={false}
       />
-      <button className={pageStyles.button} disabled={props.isPending} type="submit">
-        Use the recovery code
-      </button>
+      <Pressable
+        kind="plain"
+        size="medium"
+        label="Use the recovery code"
+        disabled={props.isPending}
+        type="submit"
+      />
     </form>
   );
 }

@@ -10,15 +10,17 @@ export function useFileOrigins(file: ListedFile): readonly Origin[] {
   const read = useReadAct();
 
   return useQueries({
-    queries: modules.map((module) => ({
-      queryKey: [
-        ...buildSubjectNameKey(module.subjects?.types[0] ?? module.name),
-        'file',
-        module.name,
-        file.file,
-      ],
-      queryFn: () => module.describeFile?.(file, read) ?? Promise.resolve(null),
-    })),
+    queries: modules
+      .filter((module) => module.describeFile !== undefined)
+      .map((module) => ({
+        queryKey: [
+          ...buildSubjectNameKey(module.subjects?.types[0] ?? module.name),
+          'file',
+          module.name,
+          file.file,
+        ],
+        queryFn: () => module.describeFile?.(file, read) ?? Promise.resolve(null),
+      })),
     combine: (answers) => answers.flatMap((answer) => answer.data ?? []),
   });
 }

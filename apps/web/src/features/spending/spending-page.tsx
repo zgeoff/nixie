@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -8,6 +9,7 @@ import { formatDate } from './format-date.ts';
 import { ModelCosts } from './model-costs.tsx';
 import { PaidTool } from './paid-tool.tsx';
 import { pickDayReadInterval } from './pick-day-read-interval.ts';
+import { ToolCosts } from './tool-costs.tsx';
 
 // What nixie spent: each paid tool, then each model.
 export function SpendingPage(): ReactNode {
@@ -23,8 +25,22 @@ export function SpendingPage(): ReactNode {
 
   return (
     <main className={pageStyles.page}>
-      <h1 className={pageStyles.heading}>Spending</h1>
-      {read.isPending ? <p className={pageStyles.muted}>Loading what nixie spent…</p> : null}
+      <header className={pageStyles.rowHeader}>
+        <h1 className={pageStyles.heading}>Spending</h1>
+        {spending ? (
+          <time
+            className={css({ textStyle: 'panelTitle', color: 'text.muted' })}
+            dateTime={spending.day}
+          >
+            {formatDate(spending.day, spending.day)}
+          </time>
+        ) : null}
+      </header>
+      {read.isPending ? (
+        <p role="status" className={pageStyles.muted}>
+          Loading what nixie spent…
+        </p>
+      ) : null}
       {read.isError ? (
         <p role="alert">
           The spending did not load. {describeRequestError(read.error)}{' '}
@@ -46,28 +62,52 @@ export function SpendingPage(): ReactNode {
               {issue}
             </p>
           ))}
-          {rate === null ? null : (
-            <p className={pageStyles.muted}>
-              Amounts in {spending.shown?.currency} are at the rate of{' '}
-              {formatDate(rate.date, spending.day)}.
-            </p>
-          )}
-          {spending.tools.length === 0 ? null : (
-            <section aria-labelledby="spending-tools" className={pageStyles.stack}>
-              <h2 className={pageStyles.subheading} id="spending-tools">
-                Paid tools
-              </h2>
-              <p className={pageStyles.muted}>
-                Each use of these tools costs money. nixie shows the cost and never stops a tool for
-                it. To cap what a tool may cost, set a cap at its provider.
-              </p>
-              <ul className={pageStyles.list}>
-                {spending.tools.map((tool) => (
-                  <PaidTool day={spending.day} key={tool.tool} shown={spending.shown} tool={tool} />
-                ))}
-              </ul>
-            </section>
-          )}
+          <p className={pageStyles.muted}>
+            Prices are in US dollars.{' '}
+            {rate ? (
+              <>
+                On {formatDate(rate.date, spending.day)}, 1 {spending.shown?.currency} was worth{' '}
+                {`$${rate.dollars}`}.
+              </>
+            ) : null}
+            {spending.shown?.rate === null ? (
+              <>nixie has no exchange rate for {spending.shown.currency} yet.</>
+            ) : null}
+          </p>
+          <section aria-labelledby="spending-tools" className={pageStyles.stack}>
+            <h2 className={pageStyles.subheading} id="spending-tools">
+              Paid tools
+            </h2>
+            {spending.tools.length === 0 ? (
+              <p>You have no paid tools.</p>
+            ) : (
+              <>
+                <p className={pageStyles.muted}>
+                  Weeks start on Monday. Totals leave out credited charges. Set any spending cap
+                  with your provider. nixie won’t stop a tool because of its cost.
+                </p>
+                {spending.tools.length > 1 ? (
+                  <ToolCosts
+                    tools={spending.tools}
+                    label="All paid tools"
+                    shown={spending.shown}
+                    total
+                  />
+                ) : null}
+                <ul className={pageStyles.list}>
+                  {spending.tools.map((tool) => (
+                    <PaidTool
+                      onlyTool={spending.tools.length === 1}
+                      day={spending.day}
+                      key={tool.tool}
+                      shown={spending.shown}
+                      tool={tool}
+                    />
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
           <ModelCosts models={spending.models} shown={spending.shown} />
         </>
       )}

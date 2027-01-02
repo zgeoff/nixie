@@ -66,8 +66,11 @@ test('it says that a passkey added with a host code opens no locked secret, whil
 
   const note = await rendered.findByRole('dialog', { name: 'Passkey added' });
 
-  expect(note).toHaveTextContent('This passkey opens no locked secret yet.');
-  expect(rendered.getByRole('link', { name: 'Vault' })).toHaveAttribute('href', '/vault');
+  expect(note).toHaveTextContent(
+    'Use your recovery code in Vault to open locked secrets with this passkey.',
+  );
+
+  expect(rendered.getByRole('link', { name: 'Open Vault' })).toHaveAttribute('href', '/vault');
 
   await userEvent.click(rendered.getByRole('button', { name: 'Later' }));
 

@@ -57,6 +57,10 @@ export const threadsModule: WebModule<'conversation' | 'threads'> = {
       operations: ['conversation.read-thread'],
     },
     {
+      eventKindPrefix: 'conversation.thread-renamed',
+      operations: ['conversation.read-thread'],
+    },
+    {
       eventKindPrefix: 'conversation.message-posted',
       operations: ['conversation.list', 'conversation.find'],
     },

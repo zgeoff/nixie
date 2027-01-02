@@ -1,9 +1,11 @@
-import { expect, test } from 'bun:test';
-import { within } from '@testing-library/react';
+import { expect, jest, onTestFinished, test } from 'bun:test';
+import { waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { renderLivePages } from '../../system/test-utils/render-live-pages.tsx';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { pickField } from '../../system/utils/pick-field.ts';
+import { buildNotebookModule } from './build-notebook-module.tsx';
 import { NotebookPage } from './notebook-page.tsx';
 import type { NotebookSearch } from './types.ts';
 
@@ -290,4 +292,84 @@ test('it refuses a search of more than 10 tags without sending it', async () => 
 
   expect(rendered.getByRole('alert')).toHaveTextContent('Search by at most 10 tags.');
   expect(searches).toStrictEqual([]);
+});
+
+test('it waits for the last tag before sending a pending word search', async () => {
+  const ctx = setupTest();
+  const searches: NotebookSearch[] = [];
+
+  const rendered = renderWithRouter(
+    <NotebookPage
+      onSearch={(search) => {
+        searches.push(search);
+      }}
+      search={{}}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  const words = await rendered.findByRole('searchbox', { name: 'Words' });
+
+  jest.useFakeTimers();
+
+  onTestFinished(() => {
+    jest.useRealTimers();
+  });
+
+  const user = userEvent.setup({ delay: null });
+
+  await user.type(words, 'stone');
+
+  jest.advanceTimersByTime(120);
+
+  await user.type(rendered.getByRole('textbox', { name: 'Tags' }), 'wall');
+
+  jest.advanceTimersByTime(100);
+
+  const early = [...searches];
+
+  jest.advanceTimersByTime(100);
+
+  expect({ early, searches }).toStrictEqual({
+    early: [],
+    searches: [{ query: 'stone', tags: 'wall' }],
+  });
+});
+
+test('it keeps notes visible while waiting for matches from the first search', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  const rendered = renderLivePages({
+    module: buildNotebookModule({ linkedRecords: [] }),
+    path: '/notebook',
+    stub: ctx,
+  });
+
+  const link = await rendered.findByRole('link', { name: 'Shed plan' });
+
+  const search = rendered.getByRole('searchbox', { name: 'Words' });
+  const gate = ctx.hold('notebook.find');
+
+  ctx.updateValue('notebook.find', {
+    notes: [],
+    next: null,
+    searchedBy: 'words',
+    isMeaningPartial: false,
+  });
+
+  await user.type(search, 'lanterns{Enter}');
+
+  await waitFor(() => {
+    expect(ctx.calls.some((call) => call.operation === 'notebook.find')).toBe(true);
+  });
+
+  expect(link).toBeVisible();
+  expect(search).toHaveFocus();
+
+  gate.resolve();
+
+  await rendered.findByText('No note matches.');
+
+  expect(link).not.toBeInTheDocument();
 });

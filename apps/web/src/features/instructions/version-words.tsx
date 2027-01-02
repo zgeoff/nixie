@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -51,7 +52,25 @@ export function VersionWords(props: VersionWordsProps): ReactNode {
   const error = now.error ?? earlier.error;
 
   if (error !== null) {
-    return <p role="alert">The version did not load. {describeRequestError(error)}</p>;
+    return (
+      <p role="alert">
+        The version did not load. {describeRequestError(error)}{' '}
+        <Pressable
+          kind="plain"
+          size="small"
+          label="Try again"
+          onClick={() => {
+            if (now.isError) {
+              void now.refetch();
+            }
+
+            if (before !== null && earlier.isError) {
+              void earlier.refetch();
+            }
+          }}
+        />
+      </p>
+    );
   }
 
   if (now.data === undefined || (before !== null && earlier.data === undefined)) {
@@ -63,8 +82,10 @@ export function VersionWords(props: VersionWordsProps): ReactNode {
 
   return (
     <>
+      {changes.length === 0 ? <p className={pageStyles.muted}>The text is unchanged.</p> : null}
       {changes.map((change) => (
         <div className={pageStyles.stack} key={change.part}>
+          <strong>{change.label}</strong>
           <TextDifference
             after={change.after}
             before={change.before}
@@ -77,16 +98,18 @@ export function VersionWords(props: VersionWordsProps): ReactNode {
                   Save or cancel your edit of this text to use these words.
                 </p>
               ) : (
-                <button
-                  aria-label={`Use this text of ${change.label}`}
-                  className={pageStyles.button}
-                  onClick={() => {
-                    props.onUse(change);
-                  }}
-                  type="button"
-                >
-                  Use this text
-                </button>
+                <div className={pageStyles.actions}>
+                  <Pressable
+                    aria-label={`Use this text of ${change.label}`}
+                    label="Use this text"
+                    size="small"
+                    kind="sky"
+                    onClick={() => {
+                      props.onUse(change);
+                    }}
+                    type="button"
+                  />
+                </div>
               ),
             )
             .with('built-in', () => (

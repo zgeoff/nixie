@@ -830,12 +830,18 @@ test('it keeps its buttons off from a hide until it has read the new and the for
   const buttons = ['Start fresh', 'Forget', 'Retry', 'Interrupt'];
 
   const readOff = () =>
-    buttons.filter(
-      (name) => rendered.queryByRole('button', { name })?.hasAttribute('disabled') === true,
-    );
+    buttons.filter((name) => {
+      const role = name === 'Forget' ? 'menuitem' : 'button';
+
+      return rendered.queryByRole(role, { name })?.hasAttribute('disabled') === true;
+    });
 
   await rendered.findByText('The key is under the blue pot.');
   await rendered.findByRole('button', { name: 'Retry' });
+
+  const user = userEvent.setup();
+
+  await user.click(rendered.getByRole('button', { name: 'Message actions' }));
 
   streams.opened[0]?.push({
     kind: 'preview',
@@ -1038,6 +1044,10 @@ test('it keeps its buttons off while the read of what another tab forgot fails, 
 
   await rendered.findByText('The spare key is in the shed.');
 
+  const user = userEvent.setup();
+
+  await user.click(rendered.getByRole('button', { name: 'Message actions' }));
+
   const failing = stub.hold('conversation.read-thread');
 
   page.show();
@@ -1062,7 +1072,7 @@ test('it keeps its buttons off while the read of what another tab forgot fails, 
   await rendered.findByText('The conversation did not load.', { exact: false });
 
   const isOffAfterFailure = rendered
-    .getByRole('button', { name: 'Forget' })
+    .getByRole('menuitem', { name: 'Forget' })
     .hasAttribute('disabled');
 
   stub.release('conversation.read-thread');

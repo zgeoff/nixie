@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -73,10 +74,36 @@ export function PromptSection(props: PromptSectionProps): ReactNode {
         borderColor: 'border.hairline',
       })}
     >
-      <h2 className={css({ textStyle: 'panelTitle' })}>{name}</h2>
+      <div className={pageStyles.rowHeader}>
+        <h2 className={css({ textStyle: 'panelTitle' })}>{name}</h2>
+        {props.isHere ? (
+          <span
+            className={css({
+              textStyle: 'noteStrong',
+              backgroundColor: 'bg.slip',
+              borderRadius: 'round',
+              paddingInline: '3',
+              paddingBlock: '1',
+            })}
+          >
+            Every agent
+          </span>
+        ) : null}
+      </div>
       {read.isPending ? <p className={pageStyles.muted}>Loading the prompt…</p> : null}
       {read.isError ? (
-        <p role="alert">The prompt did not load. {describeRequestError(read.error)}</p>
+        <p role="alert">
+          The prompt did not load. {describeRequestError(read.error)}{' '}
+          <Pressable
+            type="button"
+            label="Try again"
+            kind="plain"
+            size="small"
+            onClick={() => {
+              void read.refetch();
+            }}
+          />
+        </p>
       ) : null}
       {shown === null ? null : (
         <>
@@ -173,6 +200,13 @@ function UnusedNote(props: UnusedNoteProps): ReactNode {
   );
 }
 
+const warning = css({
+  borderInlineStartWidth: '4px',
+  borderColor: 'bright.yellow',
+  paddingInlineStart: '3',
+  textStyle: 'listDetail',
+});
+
 interface SafetyNoteProps {
   readonly safety: PromptRead['safety'];
 }
@@ -180,13 +214,13 @@ interface SafetyNoteProps {
 function SafetyNote(props: SafetyNoteProps): ReactNode {
   return match(props.safety)
     .with('replaced', () => (
-      <p role="note">
+      <p role="note" className={warning}>
         Your words stand in for the safety part, which keeps text from outside from steering the
         assistant.
       </p>
     ))
     .with('left-out', () => (
-      <p role="note">
+      <p role="note" className={warning}>
         Your changes leave out the safety part, which keeps text from outside from steering the
         assistant.
       </p>

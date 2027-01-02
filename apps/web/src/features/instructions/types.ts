@@ -9,7 +9,11 @@ export type PreviewDraft = Extract<
   { readonly prompt: string }
 >;
 
-export type OnPromptPreview = (draft: PreviewDraft, action: 'show' | 'clear') => void;
+export type OnPromptPreview = (
+  editor: HTMLTextAreaElement,
+  draft: PreviewDraft | null,
+  agentID?: string,
+) => void;
 
 // One text of a prompt as the page shows it: a part, the layout, or the persona.
 export interface ShownText {

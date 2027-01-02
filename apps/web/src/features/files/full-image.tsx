@@ -9,6 +9,7 @@ import type { NamedFile } from './types.ts';
 
 export interface FullImageProps {
   readonly file: NamedFile;
+  readonly isVisible: boolean;
   readonly onClose: () => void;
 }
 
@@ -26,19 +27,25 @@ export function FullImage(props: FullImageProps): ReactNode {
   });
 
   const opened = read.data?.kind === 'opened' ? read.data.file : undefined;
-  const url = useBlobURL(opened);
+  const displayed = props.isVisible ? opened : undefined;
+  const url = useBlobURL(displayed);
   const refused = read.data !== undefined && read.data.kind !== 'opened' ? read.data : null;
   const failure = read.error ?? refused;
+
+  // A modal dialog would open over the search even inside a hidden row.
+  if (!props.isVisible) {
+    return null;
+  }
 
   if (failure !== null) {
     return <FileFailure failure={failure} sentence="The image did not open." />;
   }
 
-  return url === null ? (
+  return url === null || opened === undefined ? (
     <span className={pageStyles.muted} role="status">
       Opening…
     </span>
   ) : (
-    <ImageViewer alt={props.file.name} onClose={props.onClose} source={url} />
+    <ImageViewer file={opened} alt={props.file.name} onClose={props.onClose} source={url} />
   );
 }

@@ -4,6 +4,9 @@ Some features of nixie need something from outside before they work, such as a k
 or a machine. Find the feature in the table, open its page in Tinker, and follow its guide. A
 feature that isn't here works as soon as the assistant does.
 
+In Tinker, type a page or group name in "Find a setting or service". You can combine words. For
+example, type `connections mail` to find "Mailbox settings" under "Connections".
+
 You can also ask the assistant to set up a connection. Approve the card when it asks. For a model
 provider that signs in with a pairing code, the assistant can tell you the short-lived code. The
 code can appear in the log.
@@ -40,6 +43,11 @@ code can appear in the log.
 Follow the setup steps on nixie's "Google" page. In your Google Cloud project, enable the Google
 Docs API to edit Docs. Enable the Google Sheets API to read or edit spreadsheet ranges.
 
+After you connect an account, open "Account details" to check its permissions.
+
+To replace the secret, press "Change client". Your accounts stay connected if the client ID stays
+the same.
+
 When you connect a new Gmail account, nixie starts checking for new mail from its first successful
 poll. If a message arrives between sign-in and that poll, nixie may miss it when checking waits for
 new mail. You can still find the message in Gmail.
@@ -61,8 +69,8 @@ needs a key from Kagi, and Kagi charges for each search.
 3. Make an API key. Kagi shows it once, so copy it now.
 4. On nixie's "Web search" page, paste it in "Key" and press "Save the key".
 
-Expect: "nixie searches the web through Kagi, with the key", then a short mark that stands for the
-key. The assistant has its search tool from the next turn.
+Look for "Key fingerprint" and a short mark that identifies the key. The assistant has its search
+tool from the next turn. To change keys, press "Replace the key".
 
 ## Drawing
 

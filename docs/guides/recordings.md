@@ -13,8 +13,8 @@ question.
 2. Set up billing for the key's Google Cloud project. Without billing, Google may use your
    recordings to improve its products, and people at Google may listen to them. See
    [Google's terms](https://aistudio.google.com/docs/terms) for how your country changes this.
-3. On nixie's "Recordings" page, paste the key in "Key" and press the "Save" beside it. Expect:
-   "nixie has the key." nixie tries the key with the first question, so a wrong key shows only then.
+3. On nixie's "Recordings" page, paste the key in "Key" and press "Save the key". Expect: "nixie has
+   the key." nixie tries the key with the first question, so a wrong key shows only then.
 4. Keep the default model and prices. For the estimate on "Spending", nixie rounds the full
    recording length up to whole seconds, multiplies by the price per second and adds the price per
    question.
@@ -25,7 +25,7 @@ at most 500 output tokens per answer.
 To update the prices, multiply each token count by
 [Google's rate](https://aistudio.google.com/docs/pricing) per million tokens and divide by one
 million. Enter the audio cost per second and the combined prompt and answer cost per question in
-dollars. Press "Save" below the prices.
+dollars. Press "Save changes" below the prices.
 
 ## Ask about a recording
 

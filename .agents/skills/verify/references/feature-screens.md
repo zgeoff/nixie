@@ -6,15 +6,17 @@ out. Each browser the user is signed in to is a screen too.
 
 ## Sub-features
 
-- screens-page: `/screens` lists each screen by its name. The user's own says "This browser", and
-  each other one has "Remove".
+- screens-page: on `/screens`, check whether each display is connected and what it shows. After a
+  display changes size, refresh the list. Before removing another display, check which saved layouts
+  the user will lose.
 - add: "Get a code" shows a code that signs a wall screen in, once.
 - wall: `/screen` in a browser signed in with that code fills the window. It starts off, with
   "Switch on screen". Every other address shows the same page there.
-- buttons: after a touch or a pointer move, "Full screen", "Switch off screen" and "Sign out" show
-  for 4 seconds. In the user's own browser "Close" shows too.
-- own-screen: "Screen" in the main navigation, at `/my-screen`, draws the user's own screen inside
-  the app.
+- buttons: on an active display, tap, move the pointer or press Tab to reach "Switch off screen" and
+  "Sign out". If the browser allows full screen, "Full screen" appears too. The controls stay
+  visible while they have keyboard focus. The user's own browser also has "Close".
+- own-screen: on `/my-screen`, check what the browser displays. If the screen is empty, look for
+  nixie's suggestions about what to ask for.
 - show: a text or a picture covers the screen for its minutes, then what was there comes back.
 - offline: when an enabled screen reconnects, nixie shows its pending layout changes and starts the
   timer for a timed placement.
@@ -23,11 +25,13 @@ out. Each browser the user is signed in to is a screen too.
 
 ## How a user reaches it
 
-- Open "Screens" in the main navigation, press "Get a code", and type the code at nixie's address in
-  the browser on the wall.
-- Open "Screen" in the main navigation, or go to `/screen` to fill the window.
+- In Tinker, open "Screens". Press "Get a code" to add a wall display.
+- To see the user's screen, press "Open my screen". To fill the window, press "Full window".
 
 ## How to drive it
+
+On `/screens`, press "Full window". On an active screen, press Tab to reveal the controls. Press
+"Close" to return to the conversation. Return to `/screens` to add a wall display.
 
 The browser holds one session at a time, so use it as the user first, and then as the wall screen.
 Get a code and read it:

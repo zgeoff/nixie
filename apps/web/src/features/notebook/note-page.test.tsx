@@ -784,3 +784,183 @@ test('it marks the note system at its newest version', async () => {
     });
   });
 });
+
+test('it compares a selected version with its predecessor and offers the latest version', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValueByInput('notebook.read', (input) => {
+    const earlier = pickField(input, 'version') === 1;
+
+    return buildMockReadNote({
+      version: earlier ? 1 : 2,
+      newestVersion: 3,
+      versionCount: 3,
+      body: earlier ? 'At dawn.' : 'At dusk.',
+    });
+  });
+
+  const rendered = renderWithRouter(
+    <NotePage linkedRecords={[]} noteID="note-1" search={{ version: 2 }} />,
+    { nixie: ctx.nixie },
+  );
+
+  const compare = await rendered.findByRole('button', { name: 'Compare with version 1' });
+
+  await user.click(compare);
+
+  const inserted = await rendered.findByRole('insertion');
+
+  expect(inserted).toHaveTextContent('dusk.');
+  expect(rendered.getByRole('deletion')).toHaveTextContent('dawn.');
+
+  expect(rendered.getByRole('link', { name: 'Latest version' })).toHaveAttribute(
+    'href',
+    '/notebook/note-1',
+  );
+});
+
+test('it offers the latest note if the requested version is missing', async () => {
+  const ctx = setupTest();
+
+  ctx.updateResult('notebook.read', {
+    kind: 'refused',
+    actionID: 'action-8',
+    refusal: { kind: 'no-version', version: 2 },
+  });
+
+  const rendered = renderWithRouter(
+    <NotePage linkedRecords={[]} noteID="note-1" search={{ version: 6 }} />,
+    { nixie: ctx.nixie },
+  );
+
+  await rendered.findByRole('alert');
+
+  expect(rendered.getByRole('link', { name: 'Latest version' })).toHaveAttribute(
+    'href',
+    '/notebook/note-1',
+  );
+});
+
+test('it reloads the history independently after a failure', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateResult('notebook.versions', { kind: 'unreachable', operation: 'notebook.versions' });
+
+  const rendered = renderWithRouter(<NotePage linkedRecords={[]} noteID="note-1" search={{}} />, {
+    nixie: ctx.nixie,
+  });
+
+  await rendered.findByRole('alert');
+
+  ctx.updateValue('notebook.versions', {
+    kind: 'versions',
+    noteID: 'note-1',
+    agentID: 'agent-1',
+    isSystem: false,
+    isPrivate: false,
+    next: null,
+    versions: [
+      {
+        version: 1,
+        atMs: 1_800_000_000_000,
+        actorID: 'actor-you',
+        writer: null,
+        model: null,
+        characters: 25,
+      },
+    ],
+  });
+
+  await user.click(rendered.getByRole('button', { name: 'Retry history' }));
+
+  const version = await rendered.findByRole('link', { name: 'Version 1' });
+
+  expect(version).toBeVisible();
+  expect(ctx.calls.filter((call) => call.operation === 'notebook.read')).toHaveLength(1);
+});
+
+test('it hides the note if the preceding version reveals that it was forgotten', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue(
+    'notebook.read',
+    buildMockReadNote({ version: 2, newestVersion: 2, versionCount: 2 }),
+  );
+
+  const rendered = renderWithRouter(<NotePage linkedRecords={[]} noteID="note-1" search={{}} />, {
+    nixie: ctx.nixie,
+  });
+
+  const compare = await rendered.findByRole('button', { name: 'Compare with version 1' });
+
+  ctx.updateResult('notebook.read', {
+    kind: 'refused',
+    actionID: 'action-8',
+    refusal: { kind: 'not-found' },
+  });
+
+  await user.click(compare);
+  await rendered.findByText('No note has this ID. It may be forgotten.');
+
+  expect(rendered.queryByText(/blue pot|Spare key/u)).toBeNull();
+  expect(rendered.queryByRole('button', { name: 'Forget this note' })).toBeNull();
+});
+
+test('it hides the note if retrying the comparison finds access denied', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue(
+    'notebook.read',
+    buildMockReadNote({ version: 2, newestVersion: 2, versionCount: 2 }),
+  );
+
+  const rendered = renderWithRouter(<NotePage linkedRecords={[]} noteID="note-1" search={{}} />, {
+    nixie: ctx.nixie,
+  });
+
+  const compare = await rendered.findByRole('button', { name: 'Compare with version 1' });
+
+  ctx.updateResult('notebook.read', { kind: 'unreachable', operation: 'notebook.read' });
+
+  await user.click(compare);
+
+  const retry = await rendered.findByRole('button', { name: 'Retry comparison' });
+
+  ctx.updateResult('notebook.read', {
+    kind: 'denied',
+    actionID: 'action-9',
+    reason: { text: 'No access', credits: [] },
+  });
+
+  await user.click(retry);
+  await rendered.findByText(/The note did not load/u);
+
+  expect(rendered.queryByText(/blue pot|Spare key/u)).toBeNull();
+  expect(rendered.queryByRole('button', { name: 'Forget this note' })).toBeNull();
+});
+
+test('it distinguishes current links and access from the old text', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue(
+    'notebook.read',
+    buildMockReadNote({ version: 1, newestVersion: 2, versionCount: 2 }),
+  );
+
+  const rendered = renderWithRouter(
+    <NotePage linkedRecords={[]} noteID="note-1" search={{ version: 1 }} />,
+    { nixie: ctx.nixie },
+  );
+
+  await rendered.findByRole('article');
+
+  expect(rendered.getByText('You’re seeing the current links in both directions.')).toBeVisible();
+
+  expect(
+    rendered.getByText('System applies to every version, including the latest one.'),
+  ).toBeVisible();
+});

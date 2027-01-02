@@ -1,8 +1,7 @@
 # triggers
 
-A trigger belongs to a thread. A matching event or time wakes every agent there, or the one agent
-the trigger names. A trigger with a note posts the note in the thread when it fires. The user sees
-and stops triggers on the Triggers page.
+The user can ask an agent to watch for an event or a time. When it happens, nixie posts any note in
+that thread and wakes the chosen agent or everyone there.
 
 ## Sub-features
 
@@ -11,21 +10,20 @@ and stops triggers on the Triggers page.
   the [health map](feature-health.md#how-to-drive-it) says.
 - list: get the trigger's ID and state from `triggers_list`.
 - stop: use `triggers_stop` to end future deliveries.
-- To see a trigger's note and who set it, open "Options" in its thread and tick "Show transcript
+- To see a trigger's note and who set it, open "Options" in its thread and turn on "Transcript
   records". nixie sends no phone notification.
-- recipient: with no `agentID`, every agent in the thread receives the news, one that joined later
-  too. With `agentID`, only that agent does, and removing it stops the trigger. Before you confirm a
-  removal in the thread's "Options", or a retirement on the Agents page, read the triggers it would
-  stop. Read the words of an outside event in the model input, and check that they are marked as
-  outside content.
-- triggers-page: `/triggers` shows each trigger with its note, its thread, whom it wakes, what it
-  waits for, its next time and whether it can fire. "Stop" ends it at the first press. With none,
-  the page says "No trigger is set."
+- recipient: without `agentID`, every agent in the thread receives the news, including agents who
+  joined later. With `agentID`, only the chosen agent does. Removing that agent stops the trigger.
+- Before removing an agent in "Options" or retiring one on Agents, check which triggers would stop.
+- In the model input, check that nixie marks the words of an outside event as outside content.
+- triggers-page: on `/triggers`, check what each trigger waits for, its next time and whom it wakes.
+  Follow the thread link to its conversation. If a trigger can't wake anyone, look for the reason in
+  its row. With several triggers, search by note, agent or condition.
 
 ## How a user reaches it
 
 - Ask an agent to watch for an event or a time, or to list or stop triggers.
-- Open "Triggers" in the main navigation.
+- Open Yap, then Triggers.
 
 ## How to drive it
 
@@ -39,10 +37,12 @@ For an event, use the [mail map](feature-mail.md#how-to-drive-it) or the
 for the agent to set the trigger, then queue the reply and deliver the event. Open the trigger's
 thread to see the reply. Read `bun verify model input` before another turn takes its place.
 
-To check "Stop", let a `time.repeats` trigger with a note fire once. Press "Stop" on the Triggers
-page, or queue `triggers_stop` with the `triggerID` from `triggers_set` or `triggers_list` and send
-a message. Wait for the trigger to leave the list before advancing past the next occurrence. Check
-that only the earlier note remains in the transcript.
+Let a `time.repeats` trigger with a note fire once. On Triggers, open the menu beside its note and
+choose "Stop trigger". Press Escape and check the trigger remains. Open the menu again, choose "Stop
+trigger" and confirm. To stop it through the agent instead, queue `triggers_stop` with the
+`triggerID` from `triggers_set` or `triggers_list` and send a message. Wait for the trigger to leave
+the list before advancing past the next occurrence. Check that only the earlier note remains in the
+transcript.
 
 ## Gotchas
 

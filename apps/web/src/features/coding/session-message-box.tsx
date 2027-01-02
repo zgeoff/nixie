@@ -19,8 +19,9 @@ const box = css({
   borderRadius: 'panel',
   backgroundColor: 'bg.raised',
   borderColor: 'borderStrong',
-  borderWidth: '1px',
-  padding: '2',
+  borderWidth: '1.5px',
+  _focusVisible: { outline: '3px solid {colors.border.focus}', outlineOffset: '2px' },
+  padding: '3',
   width: 'full',
 });
 
@@ -47,18 +48,23 @@ export function SessionMessageBox(props: SessionMessageBoxProps): ReactNode {
         send.mutate();
       }}
     >
-      <textarea
-        aria-label="Message to the session"
-        placeholder="Message this session"
-        className={box}
-        disabled={send.isPending}
-        onChange={(event) => {
-          setText(event.target.value);
-        }}
-        rows={3}
-        value={text}
-      />
-      <div>
+      <label className={css({ display: 'grid', gap: '2', textStyle: 'menuGroup' })}>
+        Message to the session
+        <textarea
+          aria-label="Message to the session"
+          placeholder="Write an answer or give the next instruction…"
+          className={box}
+          disabled={send.isPending}
+          onChange={(event) => {
+            send.reset();
+
+            setText(event.target.value);
+          }}
+          rows={3}
+          value={text}
+        />
+      </label>
+      <div className={css({ display: 'flex', justifyContent: 'flex-end' })}>
         <Pressable
           kind="pink"
           size="medium"

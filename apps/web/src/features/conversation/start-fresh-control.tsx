@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
@@ -22,32 +22,22 @@ export interface StartFreshControlProps {
 
   // reads the line that the press left, and settles once the read ends
   readonly onStarted: () => Promise<void>;
-
-  // what else stands in the row
-  readonly children?: ReactNode;
 }
 
 const row = css({
-  fontSize: 'sm',
-  paddingBlock: '1',
-
-  // The button stands last, because a press of it can't be undone.
-  '& > p': {
-    alignItems: 'center',
-    display: 'flex',
-    flexWrap: 'wrap',
-    gap: '3',
-    marginInline: 'auto',
-    maxWidth: '3xl',
-    paddingInline: '4',
-    width: 'full',
-  },
+  alignItems: 'center',
+  display: 'grid',
+  gap: '3',
+  gridTemplateColumns: 'minmax(0, 1fr) auto',
+  textStyle: 'note',
+  color: 'text.muted',
 });
 
 // Starts the thread fresh, from a row of its own above the messages. After a press that went
 // through, the button stays off until the page shows a newer message, even when the read that should
 // bring the line fails, so a second press can't leave another line.
 export function StartFreshControl(props: StartFreshControlProps): ReactNode {
+  const hintID = useId();
   const newest = props.messages.at(-1);
   const press = usePress('conversation.start-fresh', newest?.messageID);
   const isCatchingUp = useConversationCatchingUp();
@@ -61,29 +51,32 @@ export function StartFreshControl(props: StartFreshControlProps): ReactNode {
   const isFresh = newest === undefined || newest.state === 'fresh-start';
   const isLineMissing = start.isSuccess && pressedBelowID === newest?.messageID;
 
-  return (
-    <div className={row}>
-      <p>
-        {props.children}
-        {props.isShown ? (
-          <Pressable
-            label="Start fresh"
-            kind="plain"
-            size="small"
-            disabled={isCatchingUp || start.isPending || isLineMissing || isFresh || props.hasTurn}
-            onClick={() => {
-              setPressedBelowID(newest?.messageID);
+  if (!props.isShown) {
+    return null;
+  }
 
-              start.mutate();
-            }}
-          />
-        ) : null}
-        {start.isError ? (
-          <span role="status">
-            {describePressError('The fresh start did not go through.', start.error)}
-          </span>
-        ) : null}
-      </p>
+  return (
+    <div>
+      <div className={row}>
+        <p id={hintID}>Agents keep memories and skip earlier messages. You can still read them.</p>
+        <Pressable
+          aria-describedby={hintID}
+          label="Start fresh"
+          kind="plain"
+          size="small"
+          disabled={isCatchingUp || start.isPending || isLineMissing || isFresh || props.hasTurn}
+          onClick={() => {
+            setPressedBelowID(newest?.messageID);
+
+            start.mutate();
+          }}
+        />
+      </div>
+      {start.isError ? (
+        <span role="status">
+          {describePressError('The fresh start did not go through.', start.error)}
+        </span>
+      ) : null}
       <PressWait press={press} />
     </div>
   );

@@ -202,7 +202,7 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
       await waitForSelector('input[autocomplete=one-time-code]');
       await enrol(code);
       await clickButton('Add a passkey');
-      await waitForSelector('body:not(:has([role=dialog]))');
+      await waitForSelector('body:not(:has(dialog[open][aria-label="Add a passkey"]))');
       await continueToPage();
     },
 
@@ -281,19 +281,22 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
         const code = await readCode();
 
         await enrol(code);
-        await waitForSelector('[role=dialog][aria-label="Add a passkey"]');
-
-        await view.click('[role=dialog] button[type=button]');
+        await clickButton('Not now');
       }
 
       await continueToPage();
       await waitForSelector('textarea');
     },
     send: async (text: string) => {
-      await waitForSelector('form:has(textarea[aria-label="Message"]) button[type=submit]:enabled');
+      const field = 'textarea[aria-label="Message"]';
 
-      await view.click('textarea');
+      await waitForSelector(`${field}:enabled`);
+
+      await view.click(field);
       await view.type(text);
+
+      await waitForSelector(`form:has(${field}) button[type=submit]:enabled`);
+
       await view.press('Enter');
     },
 

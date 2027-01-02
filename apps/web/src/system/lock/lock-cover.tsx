@@ -3,8 +3,10 @@ import { CatchBoundary } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
+import { Pressable } from '../design/pressable/pressable.tsx';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import type { WebModule } from '../modules/types.ts';
+import { AccessPanel } from '../session/access-panel.tsx';
 import { pickSessionFailure } from '../session/pick-session-failure.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import type { NixieClient } from '../types.ts';
@@ -57,19 +59,49 @@ export function LockCover(props: LockCoverProps): ReactNode {
 
   return (
     <main className={cover}>
-      <div
-        className={css({
-          display: 'grid',
-          gridTemplateColumns: 'minmax(0,1fr)',
-          maxWidth: '34rem',
-          paddingInline: '5',
-          paddingBlock: 'clamp(1rem,8dvh,6rem)',
-          marginInline: 'auto',
-          gap: '5',
-          overflowWrap: 'anywhere',
-        })}
+      <AccessPanel
+        heading="This browser is locked"
+        besideWordmark={
+          <svg aria-hidden="true" width="40" height="44" viewBox="0 0 40 44">
+            <path
+              d="M10 21V13a10 10 0 0 1 20 0v8"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="4"
+            />
+            <rect
+              x="3"
+              y="16"
+              width="34"
+              height="25"
+              rx="7"
+              className={css({ fill: 'bright.yellow', stroke: 'border.block' })}
+              strokeWidth="2.5"
+            />
+            <path
+              d="M20 26v6"
+              className={css({ stroke: 'text.onBright' })}
+              strokeWidth="5"
+              strokeLinecap="round"
+            />
+          </svg>
+        }
+        below={
+          <QueryClientProvider client={queryClient}>
+            <NixieClientContext value={nixie}>
+              {parts.map((part) => (
+                <CatchBoundary
+                  errorComponent={() => null}
+                  getResetKey={() => part.name}
+                  key={part.name}
+                >
+                  <part.OnCover />
+                </CatchBoundary>
+              ))}
+            </NixieClientContext>
+          </QueryClientProvider>
+        }
       >
-        <h1 className={pageStyles.heading}>This browser is locked</h1>
         <LockProgress state={state} />
         <CoverActions
           lock={props.lock}
@@ -77,20 +109,7 @@ export function LockCover(props: LockCoverProps): ReactNode {
           onSignedOut={props.onSignedOut}
           state={state}
         />
-        <QueryClientProvider client={queryClient}>
-          <NixieClientContext value={nixie}>
-            {parts.map((part) => (
-              <CatchBoundary
-                errorComponent={() => null}
-                getResetKey={() => part.name}
-                key={part.name}
-              >
-                <part.OnCover />
-              </CatchBoundary>
-            ))}
-          </NixieClientContext>
-        </QueryClientProvider>
-      </div>
+      </AccessPanel>
     </main>
   );
 }
@@ -182,20 +201,36 @@ function CoverActions(props: CoverActionsProps): ReactNode {
 
   return (
     <>
-      <div className={pageStyles.actions}>
+      <div className={css({ display: 'flex', flexWrap: 'wrap', gap: '3', alignItems: 'center' })}>
         {canOpen ? (
-          <button
-            className={pageStyles.button}
+          <Pressable
+            label="Open with your passkey"
+            size="medium"
+            kind="sky"
+            aria-busy={isOpening}
             disabled={isOpening || isSigningOut}
             onClick={() => {
               void open();
             }}
-            type="button"
+          />
+        ) : null}
+        {isAsking ? (
+          <p
+            id="lock-sign-out-warning"
+            role="status"
+            className={css({
+              textStyle: 'noteStrong',
+              padding: '3',
+              backgroundColor: 'bg.needsYou',
+              borderRadius: 'panelField',
+            })}
           >
-            Open with your passkey
-          </button>
+            {describeLostMessages(lost)}
+          </p>
         ) : null}
         <button
+          aria-busy={isSigningOut}
+          aria-describedby={isAsking ? 'lock-sign-out-warning' : undefined}
           className={pageStyles.button}
           disabled={isSigningOut}
           onClick={() => {
@@ -213,7 +248,6 @@ function CoverActions(props: CoverActionsProps): ReactNode {
       <p className={pageStyles.muted}>
         Lost your passkey? Sign out and enrol this browser again with a new code.
       </p>
-      {isAsking ? <p role="status">{describeLostMessages(lost)}</p> : null}
       {message === null ? null : <p role="alert">{message}</p>}
     </>
   );

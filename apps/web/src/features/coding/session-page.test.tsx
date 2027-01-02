@@ -672,3 +672,50 @@ test('it leaves a released session’s last question in history only', async () 
     copies: rendered.getAllByText(/Oak or pine/u).length,
   }).toStrictEqual({ current: null, question: null, copies: 1 });
 });
+
+test('it names an unnamed session just as the session list does', async () => {
+  const ctx = setupTest(buildMockSession({ name: '' }));
+  const rendered = ctx.render();
+
+  const heading = await rendered.findByRole('heading', { level: 1 });
+
+  expect(heading).toHaveTextContent('Unnamed session');
+});
+
+test('it retries the missing page of earlier events and keeps recent events in view', async () => {
+  const ctx = setupTest(
+    buildMockSession({
+      next: 5,
+      history: [{ eventID: 'newer', what: 'progress', atMs: 2000, text: 'Set the latch.' }],
+    }),
+  );
+
+  const rendered = ctx.render();
+
+  const earlier = await rendered.findByRole('button', { name: 'Show earlier' });
+
+  ctx.stub.updateResult('coding.open', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
+  await ctx.user.click(earlier);
+
+  const retry = await rendered.findByRole('button', { name: 'Load it again' });
+
+  expect(rendered.getByRole('alert')).toHaveTextContent('Earlier events did not load.');
+
+  ctx.stub.updateValue(
+    'coding.open',
+    buildMockSession({
+      history: [{ eventID: 'older', what: 'progress', atMs: 1000, text: 'Fit the frame.' }],
+    }),
+  );
+
+  await ctx.user.click(retry);
+  await rendered.findByText('Fit the frame.');
+
+  expect(rendered.getByText('Set the latch.')).toBeVisible();
+  expect(ctx.stub.calls.at(-1)?.input).toStrictEqual({ codingID: 'session-1', before: 5 });
+});

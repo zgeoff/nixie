@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { css } from '../../styled-system/css';
 import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -32,21 +33,26 @@ export interface TextSectionProps {
 export function TextSection(props: TextSectionProps): ReactNode {
   const text = props.text;
   const shown = text.yours ?? text.builtIn ?? '';
+  const words = <pre className={textBox}>{shown}</pre>;
+
+  const body =
+    text.yours === null && shown.length > 600 ? (
+      <Disclosure label="Read built-in text">{words}</Disclosure>
+    ) : (
+      words
+    );
+
   const isGone = text.part !== null && text.builtIn === null;
 
   return (
     <section aria-label={props.name} className={pageStyles.stack}>
       {text.part === null ? null : (
-        <>
-          <h3 className={pageStyles.subheading}>{text.label}</h3>
+        <div className={pageStyles.rowHeader}>
+          <h3 className={css({ textStyle: 'menuGroup' })}>{text.label}</h3>
           <p className={pageStyles.muted}>{describeSource(text)}</p>
-        </>
+        </div>
       )}
-      {shown === '' ? (
-        <p className={pageStyles.muted}>Empty.</p>
-      ) : (
-        <pre className={textBox}>{shown}</pre>
-      )}
+      {shown === '' ? <p className={pageStyles.muted}>Empty.</p> : body}
       {text.yours === null || text.builtIn === null ? null : (
         <Disclosure label="What differs from the built-in text">
           <TextDifference
@@ -60,7 +66,7 @@ export function TextSection(props: TextSectionProps): ReactNode {
         <div className={pageStyles.actions}>
           {isGone ? null : (
             <Pressable
-              size="medium"
+              size="small"
               kind="plain"
               label="Edit"
               aria-label={`Edit ${props.name}`}

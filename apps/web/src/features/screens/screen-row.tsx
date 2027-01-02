@@ -1,86 +1,225 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { ConfirmButtons } from '../../system/design/confirm-buttons/confirm-buttons.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { TextAction } from '../../system/design/text-action/text-action.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import type { ListedScreen } from './types.ts';
+import { ScreenDrawing } from './screen-drawing.tsx';
+import type { ListedScreen, ListedWidget } from './types.ts';
 
 export interface ScreenRowProps {
+  readonly widgets: readonly ListedWidget[];
   readonly screen: ListedScreen;
 
   // whether it is the screen of this browser, or null while nobody knows yet
   readonly isOwn: boolean | null;
 
-  // whether another screen has the same name
-  readonly hasTwin: boolean;
+  readonly shownID: string | null;
 }
 
 // One screen by its name, and the way to take it away.
 export function ScreenRow(props: ScreenRowProps): ReactNode {
   const screen = props.screen;
-  const [isRemoving, setRemoving] = useState(false);
-  const label = props.hasTwin ? `${screen.name} (${screen.screenID})` : screen.name;
+  const [removal, setRemoval] = useState<'closed' | 'asking' | 'kept'>('closed');
+  const label = props.shownID === null ? screen.name : `${screen.name} (${screen.screenID})`;
   const kind = screen.kind === 'screen' ? 'Screen' : 'Browser';
 
   return (
     <li
       className={css({
         display: 'grid',
-        gridTemplateColumns: 'minmax(0,1fr) auto',
-        columnGap: '3',
+        gridTemplateColumns: {
+          base: 'auto minmax(0,1fr) auto',
+          lg: 'auto minmax(0,1fr) minmax(0,1.1fr) 6rem',
+        },
+        columnGap: { base: '2', md: '4' },
         rowGap: '1',
         paddingBlock: '4',
-        borderBottomWidth: '1px',
+        borderTopWidth: '1px',
+        borderColor: 'border.hairline',
         alignItems: 'center',
-        '& > :is([role=group],p)': { gridColumn: '1 / -1' },
+        '& > [role=group]': { gridColumn: '1 / -1', marginTop: '2' },
       })}
     >
       <strong
         className={css({
           textStyle: 'panelTitle',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '3',
-          minWidth: '0',
+          gridColumn: '2',
+          gridRow: '1',
+          alignSelf: 'end',
         })}
       >
-        {label}
+        {screen.name}
       </strong>
-      <span className={css({ gridColumn: '1', textStyle: 'note', color: 'text.muted' })}>
-        {props.isOwn === true ? 'This browser' : kind}
+      <span
+        className={css({
+          gridColumn: '2',
+          gridRow: '2',
+          textStyle: 'note',
+          color: 'text.muted',
+          overflowWrap: 'anywhere',
+          alignSelf: 'start',
+        })}
+      >
+        <span>{props.isOwn === true ? 'This browser' : kind}</span>
+        {props.shownID === null ? null : (
+          <>
+            {' '}
+            {props.shownID === screen.screenID ? (
+              `(${screen.screenID})`
+            ) : (
+              <ScreenID prefix={props.shownID} screen={screen} />
+            )}
+          </>
+        )}
       </span>
-      {props.isOwn === false && !isRemoving ? (
-        <div className={css({ gridColumn: '2', gridRow: '1 / 3' })}>
+      <div className={css({ gridColumn: '1', gridRow: '1 / 3' })}>
+        <ScreenDrawing screen={screen} />
+      </div>
+      <div
+        className={css({
+          gridColumn: { base: '1 / -1', lg: '3' },
+          gridRow: { base: '3', lg: '1 / 3' },
+          display: 'grid',
+          gap: '1',
+          textStyle: 'note',
+        })}
+      >
+        <span className={css({ color: 'text.muted' })}>
+          {formatConnection(screen)}
+          {screen.size === null ? null : (
+            <>
+              {' '}
+              {screen.size.width} × {screen.size.height}
+            </>
+          )}
+        </span>
+        {screen.isSignedIn && screen.isOnline ? formatShowing(screen, props.widgets) : null}
+      </div>
+      {props.isOwn === false && removal !== 'asking' ? (
+        <div className={css({ gridColumn: '-2', gridRow: '1 / 3', justifySelf: 'end' })}>
           <Pressable
+            autoFocus={removal === 'kept'}
             aria-label={`Remove ${label}`}
             kind="plain"
             size="small"
             onClick={() => {
-              setRemoving(true);
+              setRemoval('asking');
             }}
             label="Remove"
           />
         </div>
       ) : null}
-      {isRemoving ? (
+      {removal === 'asking' ? (
         <ScreenRemoval
           label={label}
           onKeep={() => {
-            setRemoving(false);
+            setRemoval('kept');
           }}
           screen={screen}
         />
       ) : null}
     </li>
   );
+}
+
+interface ScreenIDProps {
+  readonly prefix: string;
+  readonly screen: ListedScreen;
+}
+
+function ScreenID(props: ScreenIDProps): ReactNode {
+  const [expanded, setExpanded] = useState(false);
+  const label = `${props.screen.name} (${props.prefix})`;
+
+  return (
+    <>
+      <TextAction
+        aria-expanded={expanded}
+        aria-label={`${expanded ? 'Hide' : 'Show'} full ID for ${label}`}
+        onClick={() => {
+          setExpanded(!expanded);
+        }}
+        size="note"
+      >
+        ({props.prefix})
+      </TextAction>
+      {expanded ? (
+        <code className={css({ display: 'block', marginTop: '3', userSelect: 'all' })}>
+          {props.screen.screenID}
+        </code>
+      ) : null}
+    </>
+  );
+}
+
+function formatConnection(screen: ListedScreen): ReactNode {
+  if (!screen.isSignedIn) {
+    return 'Signed out';
+  }
+
+  if (screen.isOnline) {
+    return 'Online';
+  }
+
+  return screen.offlineSince === null ? (
+    'Offline'
+  ) : (
+    <>
+      Offline since <ShownTime atMs={screen.offlineSince} />
+    </>
+  );
+}
+
+function formatShowing(screen: ListedScreen, widgets: readonly ListedWidget[]): ReactNode {
+  if (!screen.isOn) {
+    return <strong>Screen off</strong>;
+  }
+
+  return match(screen.showing)
+    .with(null, () => <strong>Blank</strong>)
+    .with({ kind: 'idle' }, () => <strong>Idle</strong>)
+    .with({ kind: 'show' }, (show) => (
+      <span>
+        <strong>{show.fileID === null ? 'Text' : 'Picture'}</strong>
+        {show.until === null ? null : (
+          <>
+            {' '}
+            until <ShownTime atMs={show.until} />
+          </>
+        )}
+      </span>
+    ))
+    .with({ kind: 'layout' }, () => {
+      const placements = widgets.flatMap((widget) =>
+        widget.instances.flatMap((instance) =>
+          instance.placements
+            .filter((place) => place.screenID === screen.screenID && place.layout === null)
+            .map((place) => ({ region: place.region, name: instance.name })),
+        ),
+      );
+
+      const regions = new Set(placements.map((place) => place.region));
+
+      if (regions.size === 0 || regions.size !== placements.length) {
+        return <strong>Layout</strong>;
+      }
+
+      return (
+        <strong>{placements.map((place) => `${place.name} (${place.region})`).join(', ')}</strong>
+      );
+    })
+    .exhaustive();
 }
 
 interface ScreenRemovalProps {
@@ -101,6 +240,8 @@ function ScreenRemoval(props: ScreenRemovalProps): ReactNode {
     buildOperationQuery(nixie, 'screens.list-layouts', { screenID: screen.screenID }),
   );
 
+  const ready = layouts.isSuccess && layouts.fetchStatus === 'idle';
+
   const removal = useMutation({
     mutationFn: async () => {
       await (screen.sessionID === null
@@ -110,28 +251,48 @@ function ScreenRemoval(props: ScreenRemovalProps): ReactNode {
   });
 
   return (
-    <div aria-label={`Remove ${props.label}`} className={pageStyles.confirmation} role="group">
+    <div
+      aria-label={`Remove ${props.label}`}
+      className={css({
+        display: 'grid',
+        gap: '3',
+        padding: '4',
+        borderRadius: 'panel',
+        backgroundColor: 'bg.needsYou',
+      })}
+      role="group"
+    >
       <span>
-        {screen.isSignedIn ? `This signs ${props.label} out. ` : null}
-        {layouts.data === undefined
-          ? null
-          : formatLayouts(layouts.data.map((layout) => layout.name))}
+        {screen.isSignedIn ? `This signs ${props.label} out. ` : `Remove ${props.label}? `}
+        {ready ? formatLayouts(layouts.data.map((layout) => layout.name)) : null}
       </span>
-      {layouts.isError ? (
-        <p role="alert">The saved layouts did not load. {describeRequestError(layouts.error)}</p>
+      {layouts.isPaused ? (
+        <p role="status">Waiting for a connection to check saved layouts…</p>
       ) : null}
-      <button
-        disabled={removal.isPending || layouts.data === undefined}
-        onClick={() => {
+      {layouts.isFetching ? <p role="status">Checking saved layouts…</p> : null}
+      {layouts.isError && layouts.fetchStatus === 'idle' ? (
+        <p role="alert">
+          The saved layouts did not load. {describeRequestError(layouts.error)}{' '}
+          <Pressable
+            label="Retry layouts"
+            size="small"
+            kind="plain"
+            onClick={() => {
+              void layouts.refetch();
+            }}
+          />
+        </p>
+      ) : null}
+      <ConfirmButtons
+        disabled={removal.isPending || !ready}
+        pending={removal.isPending}
+        onConfirm={() => {
           removal.mutate();
         }}
-        type="button"
-      >
-        Remove it
-      </button>
-      <button disabled={removal.isPending} onClick={props.onKeep} type="button">
-        Keep it
-      </button>
+        onCancel={props.onKeep}
+        confirmLabel="Remove it"
+        cancelLabel="Keep it"
+      />
       <PressWait press={screen.sessionID === null ? remove : revoke} />
       {removal.isError ? (
         <p role="alert">{describePressError(`${props.label} is still there.`, removal.error)}</p>

@@ -71,3 +71,11 @@ test('it says that the screen of this browser is off, and switches it on', async
     ],
   });
 });
+
+test('it explains how to put something on a blank browser screen', () => {
+  const ctx = setupTest();
+  const rendered = ctx.show({ connection: 'open', scene: buildMockScene() });
+
+  expect(rendered.getByRole('heading')).toHaveTextContent('Nothing on this screen yet');
+  expect(rendered.getByText(/Ask nixie/u)).toHaveTextContent('Hall tablet');
+});

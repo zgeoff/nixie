@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
+import { ConfirmationDialog } from '../design/confirmation-dialog/confirmation-dialog.tsx';
 import { Icon } from '../design/icon/icon.tsx';
 import { Pressable } from '../design/pressable/pressable.tsx';
 import { Wordmark } from '../design/wordmark/wordmark.tsx';
@@ -20,6 +21,7 @@ import { AgentWindow } from './agent-window.tsx';
 import { AreaTabs } from './area-tabs.tsx';
 import { buildNavigation } from './build-navigation.ts';
 import { CatchUpNotice } from './catch-up-notice.tsx';
+import { pageStyles } from './page-styles.ts';
 import { PauseBanner } from './pause-banner.tsx';
 import { PauseControl } from './pause-control.tsx';
 import { pickPause } from './pick-pause.ts';
@@ -238,6 +240,24 @@ export function AppShell(props: AppShellProps): ReactNode {
     }
   };
 
+  const staySignedIn = (): void => {
+    setAsking(false);
+  };
+
+  const isConfirming = isAsking && lost > 0;
+
+  // A retry or another tab can clear the queue while the warning is open.
+  if (isAsking && lost === 0) {
+    setAsking(false);
+  }
+
+  const failure = signOut.isError ? (
+    <p className={isConfirming ? undefined : alert} role="alert">
+      Sign-out did not finish, so this browser stays signed in.{' '}
+      {describeRequestError(signOut.error)}
+    </p>
+  ) : null;
+
   const handleOpen = (): void => {
     dialogRef.current?.showModal();
     setIsOpen(true);
@@ -295,7 +315,7 @@ export function AppShell(props: AppShellProps): ReactNode {
         )}
         {hasWindow && isStatusSettled ? <AgentWindow /> : null}
         <CatchUpNotice />
-        {holds === undefined ? null : (
+        {grouped || holds === undefined ? null : (
           <div className={css({ display: { base: 'none', lg: 'block' }, flexShrink: '0' })}>
             <PauseControl holds={holds} />
           </div>
@@ -411,36 +431,38 @@ export function AppShell(props: AppShellProps): ReactNode {
         <ModuleNotices />
         <RetryNotice />
         <LockNotice className={alert} />
-        {isAsking && lost > 0 ? (
-          <div aria-label="Sign out" className={alert} role="group">
-            <p>{describeLostMessages(lost)}</p>
-            <button
-              className={menuButton}
-              disabled={signOut.isPending}
-              onClick={() => {
-                signOut.mutate();
-              }}
-              type="button"
-            >
-              Sign out and remove {lost === 1 ? 'it' : 'them'}
-            </button>{' '}
-            <button
-              className={menuButton}
-              onClick={() => {
-                setAsking(false);
-              }}
-              type="button"
-            >
-              Stay signed in
-            </button>
-          </div>
-        ) : null}
-        {signOut.isError ? (
-          <p className={alert} role="alert">
-            Sign-out did not finish, so this browser stays signed in.{' '}
-            {describeRequestError(signOut.error)}
-          </p>
-        ) : null}
+        {isConfirming ? (
+          <ConfirmationDialog
+            heading="Sign out"
+            onDismiss={signOut.isPending ? null : staySignedIn}
+          >
+            <div aria-label="Sign out" className={pageStyles.stack} role="group">
+              <p>{describeLostMessages(lost)}</p>
+              {failure}
+              <div className={pageStyles.actions}>
+                <Pressable
+                  data-dialog-focus=""
+                  disabled={signOut.isPending}
+                  kind="plain"
+                  label="Stay signed in"
+                  onClick={staySignedIn}
+                  size="medium"
+                />
+                <Pressable
+                  disabled={signOut.isPending}
+                  kind="pink"
+                  label={`Sign out and remove ${lost === 1 ? 'it' : 'them'}`}
+                  onClick={() => {
+                    signOut.mutate();
+                  }}
+                  size="medium"
+                />
+              </div>
+            </div>
+          </ConfirmationDialog>
+        ) : (
+          failure
+        )}
       </div>
       {/* nothing written while you sign out could be asked about */}
       <div className={over} inert={signOut.isPending}>

@@ -30,6 +30,22 @@ const faceStyles = css({
     minHeight: 'calc(52px - 2 * {borderWidths.press})',
     paddingLeft: 'calc(16px - {borderWidths.press})',
     paddingRight: 'calc(7px - {borderWidths.press})',
+
+    // Give the opening message a line of its own when the action has a text label.
+    '&[data-labelled]': {
+      display: 'grid',
+      gridTemplateColumns: '1fr auto',
+      rowGap: '2',
+      paddingBlockStart: '3',
+      paddingBlockEnd: '1',
+      '& > textarea': {
+        gridRow: '1',
+        gridColumn: '1 / -1',
+        width: 'full',
+        paddingInlineEnd: '2',
+      },
+      '& > details': { justifySelf: 'start' },
+    },
   },
   alignItems: 'center',
   backgroundColor: 'bg.raised',
@@ -109,7 +125,7 @@ export function MessageBox(props: MessageBoxProps): ReactNode {
 
   return (
     <div className={formStyles}>
-      <div className={faceStyles}>
+      <div className={faceStyles} data-labelled={sendLabel === undefined ? undefined : ''}>
         <details className={css({ position: 'relative' })} ref={menuRef}>
           <summary aria-label="Attach or dictate" className={buttonStyles}>
             <span className={holderStyles}>

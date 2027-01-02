@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { useEffect } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import type { ThreadModelPickerProps } from '../../system/modules/types.ts';
@@ -16,21 +17,37 @@ export function ThreadModelPicker(props: ThreadModelPickerProps): ReactNode {
   const input = props.agentID === undefined ? {} : { agentID: props.agentID };
   const models = useQuery(buildOperationQuery(nixie, 'models.list', input));
   const choices = models.data?.models ?? [];
+  const busy = props.disabled || (props.inline && models.isPending);
+  const chosen = props.model !== '';
+  const found = choices.some((model) => model.name === props.model);
+  const checked = models.isSuccess && !models.isFetching;
+  const onAvailabilityChange = props.onAvailabilityChange;
+  const unavailable = onAvailabilityChange !== undefined && chosen && checked && !found;
+
+  useEffect(() => {
+    onAvailabilityChange?.(!chosen || (checked && found));
+  }, [checked, chosen, found, onAvailabilityChange]);
 
   return (
     <div>
       <label className={pageStyles.check}>
-        <span className={name}>{props.label ?? 'Model'}</span>
+        <span className={props.inline ? css({ srOnly: true }) : name}>
+          {props.label ?? 'Model'}
+        </span>
         <select
-          className={select}
+          className={props.inline ? pageStyles.select : select}
+          disabled={busy}
+          aria-busy={busy}
           value={props.model}
           onChange={(event) => {
             props.onChange(event.currentTarget.value);
           }}
         >
           <option value="">{props.emptyLabel ?? 'Agent’s default'}</option>
-          {props.model === '' || choices.some((model) => model.name === props.model) ? null : (
-            <option value={props.model}>{props.model}</option>
+          {!chosen || found ? null : (
+            <option value={props.model} disabled={unavailable}>
+              {props.model}
+            </option>
           )}
           {choices.map((model) => (
             <option key={model.name} value={model.name}>
@@ -39,6 +56,14 @@ export function ThreadModelPicker(props: ThreadModelPickerProps): ReactNode {
           ))}
         </select>
       </label>
+      {unavailable ? (
+        <p role="alert">
+          {props.model} is no longer available. Choose another model to start the thread.
+        </p>
+      ) : null}
+      {onAvailabilityChange !== undefined && chosen && models.isFetching ? (
+        <p role="status">Checking the selected model…</p>
+      ) : null}
       {models.isError ? (
         <button
           className={pageStyles.button}

@@ -124,3 +124,24 @@ test('it stays hidden when the passkeys did not load', async () => {
 
   expect(rendered.queryByRole('button', { name: 'Lock now' })).toBeNull();
 });
+
+test('it keeps the call open when you press Enter on the lock warning', async () => {
+  const user = userEvent.setup();
+  const stub = buildStubNixie({ 'devices.list-passkeys': [buildMockPasskey()] });
+  const lock = buildStubLock();
+
+  const rendered = render(<LockNow />, {
+    nixie: stub.nixie,
+    lock: lock.lock,
+    modules: [{ name: 'calls', describeLock: () => Promise.resolve('Your call ends.') }],
+  });
+
+  const lockNow = await rendered.findByRole('button', { name: 'Lock now' });
+
+  await user.click(lockNow);
+  await rendered.findByRole('dialog', { name: 'Lock this browser' });
+  await user.keyboard('{Enter}');
+
+  expect(rendered.queryByRole('dialog')).toBeNull();
+  expect(lock.counts.presses).toBe(0);
+});

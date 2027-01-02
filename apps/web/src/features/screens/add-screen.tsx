@@ -14,7 +14,9 @@ const codeStyle = css({
   fontWeight: 'bold',
   letterSpacing: '0.12em',
   display: 'inline-block',
-  backgroundColor: 'slip',
+  backgroundColor: 'bright.yellow',
+  color: 'text.onBright',
+  overflowWrap: 'anywhere',
   borderRadius: 'block',
   paddingInline: '3',
   paddingBlock: '1',
@@ -43,19 +45,21 @@ export function AddScreen(): ReactNode {
       aria-label="Add a screen"
       className={css({
         display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'flex-start',
+        flexWrap: 'wrap',
+        alignItems: 'center',
         gap: '3',
-        backgroundColor: 'surface',
+        backgroundColor: 'bg.waiting',
         borderRadius: 'panel',
         padding: '4',
       })}
     >
-      <h2 className={pageStyles.subheading}>Add a screen</h2>
-      <p>
-        Open nixie in the browser on the wall, and type the code there. That browser can show what
-        the assistant puts on it and pass on a tap, and nothing else.
-      </p>
+      <div className={css({ flex: '1 1 19rem', minWidth: '0', display: 'grid', gap: '1' })}>
+        <h2 className={pageStyles.subheading}>Add a screen</h2>
+        <p>
+          Open nixie on the wall display and enter the code there. You can only view what nixie
+          shows, tap it and control that screen.
+        </p>
+      </div>
       <Pressable
         icon="add"
         kind="sky"
@@ -67,7 +71,16 @@ export function AddScreen(): ReactNode {
         }}
       />
       {issued === null ? null : (
-        <p>
+        <p
+          role="status"
+          className={css({
+            width: 'full',
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '3',
+            alignItems: 'center',
+          })}
+        >
           <span aria-label="Code" className={codeStyle}>
             {issued.code}
           </span>{' '}

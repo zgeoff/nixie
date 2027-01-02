@@ -11,19 +11,21 @@ export interface CardFieldListProps<Field extends Pick<QuestionField, 'label'>> 
 }
 
 const fieldList = css({
-  backgroundColor: 'surface',
-  borderRadius: 'md',
-  display: 'grid',
-  fontSize: 'sm',
-  gap: '2',
-  padding: '3',
+  backgroundColor: 'bg.raised',
+  borderRadius: 'panelField',
+  minWidth: '0',
+  textStyle: 'listWords',
+  paddingInline: '3',
   '& > div': {
     display: 'grid',
-    gridTemplateColumns: 'clamp(6rem, 28%, 8rem) minmax(0, 1fr)',
-    gap: '2',
+    minWidth: '0',
+    paddingBlock: '2.5',
+    gridTemplateColumns: { base: 'minmax(0, 1fr)', md: 'clamp(6rem, 26%, 9rem) minmax(0, 1fr)' },
+    gap: { base: '1', md: '3' },
+    '& + div': { borderTopWidth: '1px', borderColor: 'border.hairline' },
   },
-  '& dt': { color: 'textMuted', fontWeight: 'medium' },
-  '& dd': { gridColumn: '2', overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' },
+  '& dt': { color: 'text.muted', textStyle: 'noteStrong' },
+  '& dd': { minWidth: '0', overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' },
 });
 
 // The lines of a card, each with its label.

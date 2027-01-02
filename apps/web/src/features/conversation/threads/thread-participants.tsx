@@ -3,6 +3,7 @@ import { pageStyles } from '../../../system/shell/page-styles.ts';
 import type { Participant } from './types.ts';
 
 interface ThreadParticipantsProps {
+  readonly id: string;
   readonly participants: readonly Participant[];
   readonly names: ReadonlyMap<string, string>;
 }
@@ -13,7 +14,7 @@ export function ThreadParticipants(props: ThreadParticipantsProps): ReactNode {
   }
 
   return (
-    <span className={pageStyles.muted}>
+    <span id={props.id} className={pageStyles.muted}>
       {props.participants
         .map((participant) => {
           const name = props.names.get(participant.agentID) ?? 'Agent';

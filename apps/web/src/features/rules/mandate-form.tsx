@@ -100,12 +100,25 @@ export function MandateForm(props: MandateFormProps): ReactNode {
         />
       </div>
       {draft.rules.map((rule, index) => (
-        <section className={pageStyles.stack} key={index}>
+        <section
+          className={css({
+            display: 'grid',
+            gridTemplateColumns: 'minmax(0,1fr)',
+            gap: '12px',
+            borderRadius: 'panel',
+            borderWidth: '1px',
+            borderColor: 'border.hairline',
+            padding: { base: '12px', md: '18px' },
+          })}
+          key={index}
+        >
           <h3 className={pageStyles.subheading}>Rule {index + 1}</h3>
           <p className={pageStyles.muted}>
-            Choose what nixie may do while this mandate is in force.
+            Allow an action while the mandate lasts. Set at least one limit, such as a place or
+            action.
           </p>
           <RuleForm
+            canBrowseActions
             agents={choices.agents}
             draft={rule}
             isDisabled={start.isPending}

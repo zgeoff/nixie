@@ -18,7 +18,6 @@ const select = css({
   minHeight: '44px',
   borderWidth: '1px',
   color: 'text',
-  paddingInline: '3',
 });
 
 export function ThemePicker(): ReactNode {

@@ -222,7 +222,8 @@ test('it shows what a page on a wall screen sent without the marks for the model
   expect(rendered.getByText(/^The page/u).textContent).toBe('The page Harbour sent refresh.');
 });
 
-test('it shows the caption of a file that nixie sent under the file, and the forget above both', () => {
+test('it puts the message actions after the file and its caption', async () => {
+  const user = userEvent.setup();
   const stub = buildStubNixie({});
 
   const rendered = render(
@@ -241,7 +242,9 @@ test('it shows the caption of a file that nixie sent under the file, and the for
     { nixie: stub.nixie, modules: [{ name: 'files', FileView: () => <p>plan.png</p> }] },
   );
 
-  expect(rendered.getByRole('listitem')).toHaveTextContent(/Forget\s*plan\.png\s*The bed plan\.$/u);
+  await user.click(rendered.getByRole('button', { name: 'Message actions' }));
+
+  expect(rendered.getByRole('listitem')).toHaveTextContent(/plan\.png\s*The bed plan\..*Forget$/u);
 });
 
 test('it shows the caption of a file that nixie sent as plain text, with its line breaks', () => {
@@ -272,7 +275,8 @@ test('it shows the caption of a file that nixie sent as plain text, with its lin
   }).toStrictEqual({ text, keepsLines: true });
 });
 
-test("it puts your message's forget above its files, which can grow as they load", () => {
+test("it puts your message's forget above its files, which can grow as they load", async () => {
+  const user = userEvent.setup();
   const stub = buildStubNixie({});
 
   const rendered = render(
@@ -291,13 +295,134 @@ test("it puts your message's forget above its files, which can grow as they load
     { nixie: stub.nixie, modules: [{ name: 'files', FileView: () => <p>plan.png</p> }] },
   );
 
-  expect(rendered.getByRole('listitem')).toHaveTextContent(/The bed plan\.\s*Forget\s*plan\.png$/u);
+  await user.click(rendered.getByRole('button', { name: 'Message actions' }));
+
+  expect(rendered.getByRole('listitem')).toHaveTextContent(/The bed plan\..*plan\.png.*Forget$/u);
+});
+
+test('it renders your own Markdown and lets you read the original exactly as sent', async () => {
+  const user = userEvent.setup();
+  const text = '**Paper**\nUse `linen` today.\n\n> Send two copies.';
+
+  const rendered = render(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map() }}
+      message={{
+        messageID: 'print-1',
+        atMs: 1_800_000_000_000,
+        author: { kind: 'actor', actorID: 'actor-you' },
+        state: 'present',
+        text,
+      }}
+      onForgotten={() => {}}
+    />,
+    { nixie: buildStubNixie({}).nixie },
+  );
+
+  expect(rendered.getByText('Paper').tagName).toBe('STRONG');
+  expect(rendered.getByText('linen').tagName).toBe('CODE');
+
+  await user.click(rendered.getByRole('button', { name: 'Message actions' }));
+  await user.click(rendered.getByRole('menuitem', { name: 'Show original' }));
+
+  expect(rendered.getByText(text, { normalizer: (value) => value })).toBeVisible();
+
+  await user.click(rendered.getByRole('button', { name: 'Message actions' }));
+  await user.click(rendered.getByRole('menuitem', { name: 'Show formatted' }));
+
+  expect(rendered.getByText('Paper').tagName).toBe('STRONG');
+});
+
+test('it keeps the time beside the menu and returns focus to the dots on Escape', async () => {
+  const user = userEvent.setup();
+  const atMs = 1_800_000_000_000;
+
+  const rendered = render(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map() }}
+      message={{
+        messageID: 'msg-2',
+        atMs,
+        author: { kind: 'actor', actorID: 'actor-you' },
+        state: 'present',
+        text: 'The garden gate is open.',
+      }}
+      onForgotten={() => {}}
+    />,
+    { nixie: buildStubNixie({}).nixie },
+  );
+
+  const actions = rendered.getByRole('button', { name: 'Message actions' });
+  const before = rendered.queryByRole('menu');
+  const time = rendered.getByRole('time');
+
+  expect(time).toHaveAttribute('datetime', new Date(atMs).toISOString());
+  expect(time).toBeVisible();
+  expect(actions).toHaveAttribute('aria-haspopup', 'menu');
+
+  await user.tab();
+  await user.keyboard('{ArrowDown}');
+
+  const menu = rendered.getByRole('menu', { name: 'Message actions' });
+
+  expect(menu).not.toContainElement(time);
+  expect(rendered.getByRole('menuitem', { name: 'Show original' })).toHaveFocus();
+
+  await user.keyboard('{ArrowDown}');
+
+  expect(rendered.getByRole('menuitem', { name: 'Forget' })).toHaveFocus();
+
+  await user.keyboard('{Escape}');
+
+  expect(before).toBeNull();
+  expect(actions).toHaveFocus();
+  expect(actions).toHaveAttribute('aria-expanded', 'false');
+  expect(rendered.queryByRole('menu')).toBeNull();
+});
+
+test('it puts Keep first in a separate dialog and cancels back to the same message', async () => {
+  const user = userEvent.setup();
+  const stub = buildStubNixie({});
+
+  const rendered = render(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map() }}
+      message={{
+        messageID: 'msg-7',
+        atMs: 1_800_000_000_000,
+        author: { kind: 'actor', actorID: 'actor-you' },
+        state: 'present',
+        text: 'The workshop opens on Monday.',
+      }}
+      onForgotten={() => {}}
+    />,
+    { nixie: stub.nixie },
+  );
+
+  const actions = rendered.getByRole('button', { name: 'Message actions' });
+
+  await user.click(actions);
+  await user.keyboard('{End}{Enter}');
+
+  const dialog = rendered.getByRole('dialog', { name: 'Forget this message?' });
+
+  expect(dialog).toHaveAttribute('open');
+  expect(rendered.getByRole('button', { name: 'Keep' })).toHaveFocus();
+  expect(rendered.queryByRole('menu')).toBeNull();
+  expect(dialog).toHaveTextContent('Other records and past conversations stay.');
+
+  await user.keyboard('{Escape}');
+
+  expect(actions).toHaveFocus();
+  expect(rendered.queryByRole('dialog')).toBeNull();
+  expect(stub.calls.filter((call) => call.clientActionID !== undefined)).toHaveLength(0);
 });
 
 test.each([
   { late: 'agent.transcript', isOff: false },
   { late: 'conversation.read-thread', isOff: true },
-] as const)('it keeps Forget off only while the messages may be old: $late', (row) => {
+] as const)('it keeps Forget off only while the messages may be old: $late', async (row) => {
+  const user = userEvent.setup();
   const stub = buildStubNixie({});
 
   const rendered = render(
@@ -317,7 +442,11 @@ test.each([
     { nixie: stub.nixie },
   );
 
-  expect(rendered.getByRole('button', { name: 'Forget' }).hasAttribute('disabled')).toBe(row.isOff);
+  await user.click(rendered.getByRole('button', { name: 'Message actions' }));
+
+  expect(rendered.getByRole('menuitem', { name: 'Forget' }).hasAttribute('disabled')).toBe(
+    row.isOff,
+  );
 });
 
 test('it forgets only the selected message', async () => {
@@ -343,7 +472,8 @@ test('it forgets only the selected message', async () => {
     { nixie: stub.nixie, modules: [conversationModule] },
   );
 
-  await user.click(rendered.getByRole('button', { name: 'Forget' }));
+  await user.click(rendered.getByRole('button', { name: 'Message actions' }));
+  await user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
   await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
 
   expect(stub.calls.filter((call) => call.clientActionID !== undefined)).toMatchObject([
@@ -377,9 +507,10 @@ test('it warns of older backups once a message is forgotten, and not before', as
     },
   );
 
-  await user.click(rendered.getByRole('button', { name: 'Forget' }));
+  await user.click(rendered.getByRole('button', { name: 'Message actions' }));
+  await user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
 
-  expect(rendered.getByRole('group', { name: 'Forget this reply' })).toBeVisible();
+  expect(rendered.getByRole('dialog', { name: 'Forget this reply?' })).toBeVisible();
 
   const early = rendered.queryByText(
     'Restoring an older backup can bring it back. Delete older backups to prevent that.',

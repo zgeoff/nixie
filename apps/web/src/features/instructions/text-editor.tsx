@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useEffect, useRef } from 'react';
 import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
@@ -33,6 +34,10 @@ const draftBox = css({
   backgroundColor: 'canvas',
   padding: '14px',
   resize: 'vertical',
+  minHeight: '9rem',
+  height: 'clamp(9rem, 36dvh, 25rem)',
+  minWidth: '0',
+  overflowWrap: 'anywhere',
   width: 'full',
 });
 
@@ -46,8 +51,22 @@ export function TextEditor(props: TextEditorProps): ReactNode {
     body: props.draft.text,
   };
 
+  const field = useRef<HTMLTextAreaElement>(null);
+  const onPreview = props.onPreview;
+
+  useEffect(() => {
+    const editor = field.current;
+
+    editor?.focus();
+
+    return () => {
+      if (editor !== null) {
+        onPreview?.(editor, null);
+      }
+    };
+  }, [onPreview]);
+
   const change = useInstructionsEdit(props.draft.base, (version) => {
-    props.onPreview?.(draft, 'clear');
     props.onSaved(version);
   });
 
@@ -79,10 +98,19 @@ export function TextEditor(props: TextEditorProps): ReactNode {
           minWidth: '0',
         })}
       >
+        <div className={pageStyles.rowHeader}>
+          <strong className={css({ textStyle: 'menuGroup' })}>Editing {props.label}</strong>
+          {props.draft.source === undefined ? null : (
+            <span className={pageStyles.muted}>From version {props.draft.source.version}</span>
+          )}
+        </div>
         <textarea
+          ref={field}
+          readOnly={edit.isPending}
           aria-label={`New text of ${props.label}`}
           className={draftBox}
           onChange={(event) => {
+            onPreview?.(event.currentTarget, null);
             props.onChange({ ...props.draft, text: event.target.value });
           }}
           placeholder={`Write the new text for ${props.label}`}
@@ -91,7 +119,7 @@ export function TextEditor(props: TextEditorProps): ReactNode {
         />
         {props.values.length === 0 ? null : (
           <p className={pageStyles.muted}>
-            nixie fills in these names: {props.values.map((value) => `{{ ${value} }}`).join(', ')}
+            You can use {props.values.map((value) => `{{ ${value} }}`).join(', ')}
           </p>
         )}
         <div className={pageStyles.actions}>
@@ -101,7 +129,9 @@ export function TextEditor(props: TextEditorProps): ReactNode {
               kind="plain"
               label="Preview edit"
               onClick={() => {
-                props.onPreview?.(draft, 'show');
+                if (field.current !== null) {
+                  onPreview?.(field.current, draft, props.agentID);
+                }
               }}
               type="button"
             />
@@ -122,7 +152,6 @@ export function TextEditor(props: TextEditorProps): ReactNode {
             label="Cancel"
             disabled={edit.isPending}
             onClick={() => {
-              props.onPreview?.(draft, 'clear');
               props.onClosed();
             }}
             type="button"
@@ -133,12 +162,15 @@ export function TextEditor(props: TextEditorProps): ReactNode {
           <p role="alert">{describePressError('The text was not saved.', edit.error)}</p>
         ) : null}
         {stale === null ? null : (
-          <div className={pageStyles.confirmation} role="alert">
+          <div className={pageStyles.stack} role="alert">
             <span>
               This text changed while you edited it, so nothing was saved. Your draft is kept. Read
               what changed in the history, then save your draft over it.
             </span>
-            <button
+            <Pressable
+              kind="pink"
+              size="medium"
+              label="Save over it"
               disabled={isSavingBlocked}
               onClick={() => {
                 props.onChange({ ...props.draft, start: null, base: stale.current });
@@ -146,9 +178,7 @@ export function TextEditor(props: TextEditorProps): ReactNode {
                 writeDraft(stale.current);
               }}
               type="button"
-            >
-              Save over it
-            </button>
+            />
           </div>
         )}
       </div>

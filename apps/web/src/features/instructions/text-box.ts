@@ -11,8 +11,9 @@ export const textBox = css({
   scrollbarWidth: 'thin',
   fontFamily: 'mono',
   fontSize: 'sm',
-  maxHeight: '24rem',
+  maxHeight: 'min(45dvh, 24rem)',
+  maxWidth: 'full',
   overflowY: 'auto',
-  padding: '16px',
+  padding: { base: '12px', md: '16px' },
   whiteSpace: 'pre-wrap',
 });

@@ -114,11 +114,15 @@ export interface ThreadAgent {
 
 export interface ThreadAgentsRead {
   readonly agents: readonly ThreadAgent[] | undefined;
+  readonly defaultAgentID?: string | null | undefined;
   readonly isError: boolean;
   readonly refetch: () => void;
 }
 
 export interface ThreadModelPickerProps {
+  readonly inline?: boolean;
+  readonly disabled?: boolean;
+
   // what the field is called, "Model" when left out
   readonly label?: string;
 
@@ -127,6 +131,9 @@ export interface ThreadModelPickerProps {
   readonly agentID?: string | undefined;
   readonly model: string;
   readonly onChange: (model: string) => void;
+
+  // A new thread needs a current choice. An existing one can still show a retired model.
+  readonly onAvailabilityChange?: (available: boolean) => void;
 }
 
 export type OperationCall = {
@@ -275,6 +282,9 @@ export interface WebModule<Feature extends string> {
   readonly group?: string;
   readonly Sidebar?: ComponentType;
   readonly Glance?: ComponentType;
+
+  // Lower numbers appear first in the work window. Ties keep the module order.
+  readonly glanceOrder?: number;
   readonly nav?: readonly NavEntry[];
 
   // Left out of the bar and the routes when the session holds none of these operations.
@@ -347,6 +357,12 @@ export interface WebModule<Feature extends string> {
   // The operations of this module's feature that run a program. The card that asks about one keeps
   // the program out of its fields and shows it in a closed part, "What nixie will run".
   readonly programOperations?: readonly OperationOf<Feature>[];
+
+  // A script may run only for an agent, so its operation need not be callable by the browser.
+  readonly javascriptInput?: {
+    readonly operation: `${Feature}.${string}`;
+    readonly field: string;
+  };
 
   // The line of a card that says what the words of its action do, which the user can change there.
   readonly followedLine?: FollowedLine<Feature>;

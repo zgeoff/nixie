@@ -9,8 +9,12 @@ import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 
+interface ConnectFormProps {
+  readonly isDisabled: boolean;
+}
+
 // Takes the address of a mailbox and a token of it. The page drops the token once nixie has it.
-export function ConnectForm(): ReactNode {
+export function ConnectForm(props: ConnectFormProps): ReactNode {
   const queryClient = useQueryClient();
   const [address, setAddress] = useState('');
 
@@ -19,23 +23,39 @@ export function ConnectForm(): ReactNode {
       queryClient.invalidateQueries({ queryKey: buildOperationKey('mail.read-mailbox') }),
   });
 
+  const canConnect =
+    !props.isDisabled &&
+    !connect.isPending &&
+    address.trim() !== '' &&
+    connect.secret.trim() !== '';
+
   return (
     <form
       aria-label="Connect a mailbox"
       className={pageStyles.stack}
       onSubmit={(event) => {
         event.preventDefault();
-        connect.mutate({ address: address.trim(), token: connect.secret.trim() });
+
+        if (canConnect) {
+          connect.mutate({ address: address.trim(), token: connect.secret.trim() });
+        }
       }}
     >
-      <p>
-        Give the assistant a mailbox of its own at Fastmail, and never yours. In that account, make
-        an API token under Settings, Privacy &amp; Security, that can read and send mail. nixie then
-        reads the mail that arrives from now on.
-      </p>
+      <div>
+        <h2 className={pageStyles.subheading}>A mailbox of nixie’s own</h2>
+        <p>
+          Use a separate Fastmail account. Anyone who can use its token can read and send mail as
+          that account.
+        </p>
+        <p className={pageStyles.muted}>
+          Once connected, nixie picks up new mail. It leaves older messages at Fastmail.
+        </p>
+      </div>
       <div className={pageStyles.stack}>
         <TextField
           label="Address"
+          hint="Use the address you set up for nixie. Keep your personal inbox separate."
+          required
           autoCapitalize="none"
           autoComplete="off"
           id="mailbox-address"
@@ -49,6 +69,8 @@ export function ConnectForm(): ReactNode {
         />
         <TextField
           label="API token"
+          hint="In that Fastmail account, open Settings, then Privacy & Security. Create an API token with permission to read and send mail. Paste it here and keep it out of chat."
+          required
           placeholder="Paste the Fastmail API token"
           autoComplete="off"
           id="mailbox-token"
@@ -62,7 +84,7 @@ export function ConnectForm(): ReactNode {
           kind="sky"
           size="medium"
           type="submit"
-          disabled={connect.isPending || address.trim() === '' || connect.secret.trim() === ''}
+          disabled={!canConnect}
           label={connect.isPending ? 'Connecting…' : 'Connect'}
         />
       </div>

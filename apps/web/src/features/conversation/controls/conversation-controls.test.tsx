@@ -50,10 +50,13 @@ function setupTest() {
       inboxIDs: readonly string[] = ['conversation'],
       threadID = 'conversation',
     ) =>
-      render(<ConversationControls hasTurn={hasTurn} inboxIDs={inboxIDs} threadID={threadID} />, {
-        nixie: stub.nixie,
-        modules: [{ name: 'garden', timerTriggers: ['garden.dawn', 'garden.dusk'] }],
-      }),
+      render(
+        <ConversationControls isOpen hasTurn={hasTurn} inboxIDs={inboxIDs} threadID={threadID} />,
+        {
+          nixie: stub.nixie,
+          modules: [{ name: 'garden', timerTriggers: ['garden.dawn', 'garden.dusk'] }],
+        },
+      ),
 
     // each press that changed something, in order
     readPresses: () =>
@@ -69,6 +72,7 @@ test('it stops the turn and lets you cancel a queued send and a timer separately
   ctx.updateActivity([
     buildMockActionRecord({
       id: 'queued-action',
+      summary: { sentence: 'Send the weather report', fields: [] },
       operation: 'mail.send',
       cause: [ctx.conversation],
       sends: [{ sendID: 'queued-post', outcome: 'pending', state: 'queued' }],
@@ -97,20 +101,20 @@ test('it stops the turn and lets you cancel a queued send and a timer separately
       lastWakeAtMs: null,
       canFire: true,
       broken: null,
-      note: null,
+      note: 'Open the greenhouse',
       agentID: null,
       setBy: 'Robin',
-      waitsFor: null,
+      waitsFor: 'at sunrise',
       nextAt: null,
     },
   ]);
 
   const rendered = ctx.render(true);
 
-  const stop = await rendered.findByRole('button', { name: 'Stop' });
+  const stop = await rendered.findByRole('button', { name: 'Stop now' });
 
   await ctx.user.click(stop);
-  await ctx.user.click(rendered.getByRole('button', { name: 'Stop the conversation' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Stop thread' }));
 
   await waitFor(() => {
     expect(ctx.readPresses()).toStrictEqual([
@@ -120,13 +124,16 @@ test('it stops the turn and lets you cancel a queued send and a timer separately
     ]);
   });
 
-  await ctx.user.click(rendered.getByText('Queued sends and timers'));
-
-  const cancelSend = await rendered.findByRole('button', { name: 'Cancel queued send' });
+  const cancelSend = await rendered.findByRole('button', {
+    name: 'Cancel outgoing send, Send the weather report',
+  });
 
   await ctx.user.click(cancelSend);
   await rendered.findByText('Send cancellation recorded.');
-  await ctx.user.click(rendered.getByRole('button', { name: 'Cancel timer' }));
+
+  expect(rendered.getByText('Set by Robin · at sunrise')).toBeVisible();
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Cancel timer, Open the greenhouse' }));
   await rendered.findByText('Timer cancelled.');
 
   expect(ctx.readPresses()).toStrictEqual([
@@ -161,11 +168,7 @@ test('it lists the queued send of each agent once, and cancels the one you pick'
 
   const rendered = ctx.render(false, ['conversation', 'second-inbox']);
 
-  const panel = await rendered.findByText('Queued sends and timers');
-
-  await ctx.user.click(panel);
-
-  const cancels = await rendered.findAllByRole('button', { name: 'Cancel queued send' });
+  const cancels = await rendered.findAllByRole('button', { name: /Cancel outgoing send/u });
 
   const [, second] = cancels;
 
@@ -189,18 +192,18 @@ test('it pauses and resumes every agent of the conversation', async () => {
   const ctx = setupTest();
   const rendered = ctx.render();
 
-  const pause = await rendered.findByRole('button', { name: 'Pause' });
+  const pause = await rendered.findByRole('button', { name: 'Pause thread' });
 
   ctx.updateHolds([{ subject: ctx.conversation, reason: 'kernel.paused', sinceMs: 1000 }]);
 
   await ctx.user.click(pause);
 
-  const resume = await rendered.findByRole('button', { name: 'Resume' });
+  const resume = await rendered.findByRole('button', { name: 'Resume thread' });
 
   ctx.updateHolds([]);
 
   await ctx.user.click(resume);
-  await rendered.findByRole('button', { name: 'Pause' });
+  await rendered.findByRole('button', { name: 'Pause thread' });
 
   expect(ctx.readPresses()).toStrictEqual([
     { operation: 'kernel.pause', input: { only: ctx.wholeThread } },
@@ -214,11 +217,11 @@ test('it offers Pause and Stop while nothing holds the conversation', async () =
   const ctx = setupTest();
   const rendered = ctx.render();
 
-  await rendered.findByRole('button', { name: 'Pause' });
+  await rendered.findByRole('button', { name: 'Pause thread' });
 
   expect(rendered.getAllByRole('button').map((button) => button.textContent)).toStrictEqual([
-    'Pause',
-    'Stop',
+    'Pause thread',
+    'Stop now',
   ]);
 });
 
@@ -226,21 +229,21 @@ test('it says Paused and offers Resume once a stop holds the conversation', asyn
   const ctx = setupTest();
   const rendered = ctx.render();
 
-  const stop = await rendered.findByRole('button', { name: 'Stop' });
+  const stop = await rendered.findByRole('button', { name: 'Stop now' });
 
   ctx.updateHolds([{ subject: ctx.wholeThread, reason: 'kernel.paused', sinceMs: 1000 }]);
 
   await ctx.user.click(stop);
-  await ctx.user.click(rendered.getByRole('button', { name: 'Stop the conversation' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Stop thread' }));
 
   const status = await rendered.findByRole('status');
 
-  await rendered.findByRole('button', { name: 'Resume' });
+  await rendered.findByRole('button', { name: 'Resume thread' });
 
   expect({
     status: status.textContent,
     buttons: rendered.getAllByRole('button').map((button) => button.textContent),
-  }).toStrictEqual({ status: 'Paused', buttons: ['Resume', 'Stop'] });
+  }).toStrictEqual({ status: 'Paused', buttons: ['Resume thread', 'Stop now'] });
 });
 
 test.each([
@@ -258,7 +261,7 @@ test.each([
   expect({
     status: status.textContent,
     buttons: rendered.getAllByRole('button').map((button) => button.textContent),
-  }).toStrictEqual({ status: words, buttons: ['Resume', 'Stop'] });
+  }).toStrictEqual({ status: words, buttons: ['Resume thread', 'Stop now'] });
 });
 
 test('it offers no Resume in a restored store that is paused too', async () => {
@@ -272,9 +275,9 @@ test('it offers no Resume in a restored store that is paused too', async () => {
 
   const rendered = ctx.render();
 
-  await rendered.findByRole('button', { name: 'Stop' });
+  await rendered.findByRole('button', { name: 'Stop now' });
 
-  expect(rendered.queryByRole('button', { name: 'Resume' })).toBeNull();
+  expect(rendered.queryByRole('button', { name: 'Resume thread' })).toBeNull();
 });
 
 test('it lets the conversation through a pause of all of nixie with its own Resume', async () => {
@@ -290,7 +293,7 @@ test('it lets the conversation through a pause of all of nixie with its own Resu
 
   const rendered = ctx.render();
 
-  const resume = await rendered.findByRole('button', { name: 'Resume' });
+  const resume = await rendered.findByRole('button', { name: 'Resume thread' });
 
   // nixie keeps the pause, and its record tells that the conversation was let through
   ctx.updateActivity([
@@ -304,8 +307,8 @@ test('it lets the conversation through a pause of all of nixie with its own Resu
 
   await waitFor(() => {
     expect(rendered.getAllByRole('button').map((button) => button.textContent)).toStrictEqual([
-      'Pause',
-      'Stop',
+      'Pause thread',
+      'Stop now',
     ]);
   });
 
@@ -326,7 +329,7 @@ test('it says that a control did not finish', async () => {
 
   const rendered = ctx.render();
 
-  const pause = await rendered.findByRole('button', { name: 'Pause' });
+  const pause = await rendered.findByRole('button', { name: 'Pause thread' });
 
   await ctx.user.click(pause);
 
@@ -339,15 +342,17 @@ test('it keeps the conversation running when you turn the stop down', async () =
   const ctx = setupTest();
   const rendered = ctx.render();
 
-  const stop = await rendered.findByRole('button', { name: 'Stop' });
+  const stop = await rendered.findByRole('button', { name: 'Stop now' });
 
   await ctx.user.click(stop);
 
-  const keep = await rendered.findByRole('button', { name: 'Keep it running' });
+  const keep = await rendered.findByRole('button', { name: 'Cancel' });
+
+  expect(keep).toHaveFocus();
 
   await ctx.user.click(keep);
 
-  expect(rendered.queryByRole('group', { name: 'Stop the conversation' })).toBeNull();
+  expect(rendered.queryByRole('dialog', { name: 'Stop this thread?' })).toBeNull();
   expect(ctx.readPresses()).toStrictEqual([]);
 });
 
@@ -394,23 +399,20 @@ test('it pauses, stops, cancels and resumes the thread on the page alone', async
 
   const rendered = ctx.render(false, ['orchard-inbox'], 'orchard');
 
-  const stop = await rendered.findByRole('button', { name: 'Stop' });
+  const stop = await rendered.findByRole('button', { name: 'Stop now' });
 
   ctx.updateHolds([{ subject: orchard, reason: 'kernel.paused', sinceMs: 1000 }]);
 
   await ctx.user.click(stop);
-  await ctx.user.click(rendered.getByRole('button', { name: 'Stop the conversation' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Stop thread' }));
 
-  const resume = await rendered.findByRole('button', { name: 'Resume' });
-
-  await ctx.user.click(rendered.getByText('Queued sends and timers'));
-
-  const cancels = await rendered.findAllByRole('button', { name: 'Cancel timer' });
+  const resume = await rendered.findByRole('button', { name: 'Resume thread' });
+  const cancels = await rendered.findAllByRole('button', { name: /Cancel timer/u });
 
   ctx.updateHolds([]);
 
   await ctx.user.click(resume);
-  await rendered.findByRole('button', { name: 'Pause' });
+  await rendered.findByRole('button', { name: 'Pause thread' });
 
   expect({ timers: cancels.length, presses: ctx.readPresses() }).toStrictEqual({
     timers: 1,
@@ -442,10 +444,78 @@ test('it counts an ordinary thread as let through once you resumed it past a pau
 
   const rendered = ctx.render(false, ['orchard-inbox'], 'orchard');
 
-  await rendered.findByRole('button', { name: 'Pause' });
+  await rendered.findByRole('button', { name: 'Pause thread' });
 
   expect(rendered.getAllByRole('button').map((button) => button.textContent)).toStrictEqual([
-    'Pause',
-    'Stop',
+    'Pause thread',
+    'Stop now',
   ]);
+});
+
+test('it shows empty outgoing sends and timers without another press', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.render();
+
+  await rendered.findByText('No outgoing sends waiting.');
+
+  expect(rendered.getByText('No timers set by agents.')).toBeVisible();
+});
+
+test('it lets you retry reading timers without hiding outgoing sends', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('threads.list-waits', { kind: 'invalid', issues: [] });
+
+  const rendered = ctx.render();
+
+  const retry = await rendered.findByRole('button', { name: 'Retry timers' });
+
+  ctx.stub.updateValue('threads.list-waits', []);
+
+  await ctx.user.click(retry);
+
+  const empty = await rendered.findByText('No timers set by agents.');
+
+  expect(empty).toBeVisible();
+  expect(rendered.getByText('No outgoing sends waiting.')).toBeVisible();
+});
+
+test('it leaves outgoing sends and timers unread while options are closed', async () => {
+  const ctx = setupTest();
+
+  const rendered = render(
+    <ConversationControls
+      threadID="conversation"
+      hasTurn={false}
+      inboxIDs={['conversation']}
+      isOpen={false}
+    />,
+    { nixie: ctx.stub.nixie },
+  );
+
+  await rendered.findByRole('button', { name: 'Pause thread' });
+
+  expect(ctx.stub.calls.map((call) => call.operation)).not.toIncludeAnyMembers([
+    'threads.list-waits',
+    'kernel.activity',
+  ]);
+});
+
+test('it shows outgoing sends after a failed read without losing the timer list', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('kernel.activity', { kind: 'invalid', issues: [] });
+
+  const rendered = ctx.render();
+
+  const retry = await rendered.findByRole('button', { name: 'Retry outgoing sends' });
+
+  ctx.updateActivity([]);
+
+  await ctx.user.click(retry);
+
+  const empty = await rendered.findByText('No outgoing sends waiting.');
+
+  expect(empty).toBeVisible();
+  expect(rendered.getByText('No timers set by agents.')).toBeVisible();
 });

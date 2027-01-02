@@ -210,6 +210,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
     'kernel.status',
     'rules.change',
     'rules.list',
+    'rules.list-effects',
     'rules.history',
     'rules.read-later-times',
     'rules.test',
@@ -480,6 +481,40 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
       }),
   };
 }
+
+test('it lists the effects a rule can match even when you cannot run the operation', async () => {
+  const ctx = await setupTest();
+  const before = await ctx.owner.act('rules.list-effects', {});
+
+  invariant(before.kind === 'done', 'the effect list loaded');
+
+  await ctx.openStall('stall', ['wave']);
+
+  const after = await ctx.owner.act('rules.list-effects', {});
+
+  invariant(after.kind === 'done', 'the effect list loaded after the stall opened');
+
+  const wanted = new Set([
+    'mail.poll',
+    'notebook.publish',
+    'notebook.share',
+    'notebook.write',
+    'stall.wave',
+  ]);
+
+  expect({
+    previous: before.value.some((entry) => entry.effect === 'stall.wave'),
+    current: after.value.filter((entry) => wanted.has(entry.effect)),
+  }).toStrictEqual({
+    previous: false,
+    current: [
+      { effect: 'mail.poll', operations: [] },
+      { effect: 'notebook.publish', operations: ['notebook.share'] },
+      { effect: 'notebook.write', operations: ['notebook.write'] },
+      { effect: 'stall.wave', operations: ['stall.wave'] },
+    ],
+  });
+});
 
 test('it registers neither task grant operation', async () => {
   const ctx = await setupTest();

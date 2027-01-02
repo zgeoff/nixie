@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { TopicList } from '../../system/design/topic-list/topic-list.tsx';
@@ -10,6 +11,7 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { useMemoryReadGate } from './use-memory-read-gate.ts';
 
+const overviewLimit = 14;
 const firstPage: string | null = null;
 
 export interface MemoryTopicsProps {
@@ -38,14 +40,30 @@ export function MemoryTopics(props: MemoryTopicsProps): ReactNode {
     getNextPageParam: (last) => last.after ?? undefined,
   });
 
-  const topics = (pages.data?.pages ?? []).flatMap((page) => page.topics);
+  const [isExpanded, setExpanded] = useState(false);
+  const loaded = (pages.data?.pages ?? []).flatMap((page) => page.topics);
+  const isShort = !isExpanded && loaded.length > overviewLimit;
+  const topics = isShort ? loaded.slice(0, overviewLimit) : loaded;
 
   return (
     <section aria-label="Topics" className={pageStyles.stack}>
       <h2 className={pageStyles.subheading}>Topics</h2>
       {pages.isPending ? <p className={pageStyles.muted}>Loading the topics…</p> : null}
       {pages.isError ? (
-        <p role="alert">The topics did not load. {describeRequestError(pages.error)}</p>
+        <div className={pageStyles.actions}>
+          <p role="alert">The topics did not load. {describeRequestError(pages.error)}</p>
+          {pages.isFetchNextPageError ? null : (
+            <button
+              type="button"
+              className={pageStyles.button}
+              onClick={() => {
+                void pages.refetch();
+              }}
+            >
+              Reload topics
+            </button>
+          )}
+        </div>
       ) : null}
       {pages.isSuccess && topics.length === 0 ? (
         <p className={pageStyles.muted}>nixie remembers nothing about you yet.</p>
@@ -68,12 +86,16 @@ export function MemoryTopics(props: MemoryTopicsProps): ReactNode {
           ),
         }))}
       />
-      {pages.hasNextPage ? (
+      {isShort || pages.hasNextPage ? (
         <button
           className={pageStyles.button}
           disabled={pages.isFetchingNextPage}
           onClick={() => {
-            void pages.fetchNextPage();
+            setExpanded(true);
+
+            if (!isShort) {
+              void pages.fetchNextPage();
+            }
           }}
           type="button"
         >

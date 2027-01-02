@@ -71,6 +71,14 @@ async function setupTest() {
     clock,
     store,
     runtime,
+
+    // The closed drawer keeps its buttons mounted. Wait for the status read to enable Pause,
+    // then check what a person sees with the drawer closed.
+    waitForRunningPage: async (page: Awaited<ReturnType<typeof openBrowserPage>>) => {
+      await page.waitForButton('Pause nixie');
+
+      return page.waitForText('Yap');
+    },
     copiesFolder: join(folder, 'request-copies'),
     writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns, running),
 
@@ -318,20 +326,27 @@ async function setupTest() {
   };
 }
 
-test('it pauses nixie from the banner, says who paused it, and resumes it', async () => {
+test('it pauses nixie from session controls and offers resume on the page', async () => {
   const ctx = await setupTest();
   const model = await ctx.writeModel([]);
   const served = await ctx.start(model);
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
+
+  const running = await ctx.waitForRunningPage(page);
+
+  expect(running).not.toInclude('Pause nixie');
+
+  await page.view.click('button[aria-label="Session controls"]');
   await page.clickButton('Pause nixie');
+  await page.waitForSelector('button[aria-label="Session controls"][aria-expanded=false]');
 
   const paused = await page.waitForText('nixie is paused since');
 
   await page.clickButton('Resume nixie');
 
-  const resumed = await page.waitForText('Pause nixie');
+  const resumed = await ctx.waitForRunningPage(page);
 
   expect({
     paused: /nixie is paused since .+\./u.test(paused),
@@ -347,7 +362,7 @@ test('it shows a pause and a resume that another device makes while the window i
   const page = await ctx.openHTTP2Page(served);
 
   await page.signIn();
-  await page.waitForText('Pause nixie');
+  await page.waitForButton('Pause nixie');
 
   const enrolled = await served.enrol('Laptop');
 
@@ -360,7 +375,7 @@ test('it shows a pause and a resume that another device makes while the window i
 
   await laptop.act('kernel.resume', {});
 
-  const resumed = await page.waitForText('Pause nixie');
+  const resumed = await ctx.waitForRunningPage(page);
 
   await page.show();
 
@@ -385,7 +400,7 @@ test('it says a restore paused nixie, that approvals will be asked again, and re
 
   await page.clickButton('Resume nixie');
 
-  const resumed = await page.waitForText('Pause nixie');
+  const resumed = await ctx.waitForRunningPage(page);
 
   expect({
     paused: /nixie is paused by a restore since .+\./u.test(paused),
@@ -414,7 +429,7 @@ test('it offers only the resume of all of nixie in a restored store that was pau
 
   await page.clickButton('Resume nixie');
 
-  const resumed = await page.waitForText('Pause nixie');
+  const resumed = await ctx.waitForRunningPage(page);
 
   expect({
     resumes: shown.split('\n').filter((line) => line.startsWith('Resume')),
@@ -422,46 +437,44 @@ test('it offers only the resume of all of nixie in a restored store that was pau
   }).toStrictEqual({ resumes: ['Resume nixie'], isBannerGone: true });
 });
 
-test.each([
-  {
-    name: 'pause',
-    before: [],
-    button: 'Pause nixie',
-    after: 'Resume nixie',
-  },
-  {
-    name: 'resume',
-    before: ['kernel.pause'] as const,
-    button: 'Resume nixie',
-    after: 'Pause nixie',
-  },
-])(
-  'it keeps trying the $name while nixie is stopped, and finishes it once nixie is back',
-  async (row) => {
-    const ctx = await setupTest();
-    const model = await ctx.writeModel([]);
-    const served = await ctx.start(model);
-    const page = await openBrowserPage(served.url, served.issueCode);
-    const enrolled = await served.enrol('Laptop');
+test('it keeps trying the pause while nixie is stopped, and finishes it once nixie is back', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
 
-    const laptop = served.client(enrolled.token);
+  await page.signIn();
+  await page.view.click('button[aria-label="Session controls"]');
+  await page.waitForText('Pause nixie');
+  await served.stop();
+  await page.clickButton('Pause nixie');
+  await page.waitForText('nixie has not answered. Trying again…');
+  await ctx.restart(served);
 
-    for (const operation of row.before) {
-      await laptop.act(operation, {});
-    }
+  const shown = await page.waitForText('Resume nixie');
 
-    await page.signIn();
-    await page.waitForText(row.button);
-    await served.stop();
-    await page.clickButton(row.button);
-    await page.waitForText('nixie has not answered. Trying again…');
-    await ctx.restart(served);
+  expect(shown).not.toInclude('nixie has not answered.');
+});
 
-    const shown = await page.waitForText(row.after);
+test('it keeps trying the resume while nixie is stopped, and finishes it once nixie is back', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const enrolled = await served.enrol('Laptop');
 
-    expect(shown).not.toInclude('nixie has not answered.');
-  },
-);
+  await served.client(enrolled.token).act('kernel.pause', {});
+  await page.signIn();
+  await page.waitForText('Resume nixie');
+  await served.stop();
+  await page.clickButton('Resume nixie');
+  await page.waitForText('nixie has not answered. Trying again…');
+  await ctx.restart(served);
+
+  const shown = await ctx.waitForRunningPage(page);
+
+  expect(shown).not.toInclude('nixie has not answered.');
+});
 
 test('it shows you, in Chrome on the served web client, the reply the model gives after its tool call', async () => {
   const ctx = await setupTest();
@@ -505,6 +518,104 @@ test('it shows you, in Chrome on the served web client, the reply the model give
   });
 });
 
+test('it switches between the formatted script and its exact input without changing the result', async () => {
+  const ctx = await setupTest();
+
+  const code = 'const copies=await Promise.resolve(6);return copies*2';
+
+  const model = await ctx.writeModel([
+    () => ({
+      blocks: [{ type: 'tool_use', id: 'toolu_print', name: 'execute', input: { code } }],
+      stopReason: 'tool_use',
+    }),
+    () => ({
+      blocks: [{ type: 'text', text: 'You need twelve sheets.' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.send('How many sheets for six two-page proofs?');
+  await page.waitForText('You need twelve sheets.');
+  await page.view.click('[aria-label="Conversation"] button[aria-label^="How "]');
+  await page.clickButton('1 tool call');
+  await page.waitForText('Run a script → done');
+
+  const input = 'dialog[open] section[aria-label="Input"]';
+
+  const readCode = (): Promise<unknown> =>
+    page.view.evaluate(`document.querySelector('${input} pre').textContent`);
+
+  const readResult = (): Promise<unknown> =>
+    page.view.evaluate(
+      `document.querySelector('dialog[open] section[aria-label="Result"]').innerText`,
+    );
+
+  // The formatter can load before the next browser call.
+  await page.view.evaluate(`(() => {
+    const observer = new MutationObserver(() => {
+      const shown = document.querySelector('${input} pre');
+      if (shown !== null) {
+        globalThis.firstScript = shown.textContent;
+        observer.disconnect();
+      }
+    });
+    observer.observe(document.querySelector('dialog[open]'), { childList: true, subtree: true });
+  })()`);
+
+  await page.clickButton('Run a script → done');
+  await page.waitForSelector(`${input} pre`);
+
+  const result = await readResult();
+  const firstScript: unknown = await page.view.evaluate('globalThis.firstScript');
+
+  expect(firstScript).toBe(code);
+
+  await page.waitForText('Show original');
+
+  const words: unknown = await page.view.evaluate(`document.querySelector('${input}').innerText`);
+  const formatted = await readCode();
+
+  const layout = await page.view.evaluate(`(() => {
+    const source = document.querySelector('${input} pre');
+    const inputTitle = document.querySelector('${input} > p');
+    const result = document.querySelector('dialog[open] section[aria-label="Result"] pre');
+    const hasGap = (label, value) =>
+      value.getBoundingClientRect().top > label.getBoundingClientRect().bottom;
+    return {
+      fits: source.scrollWidth <= source.clientWidth,
+      afterInput: hasGap(inputTitle, inputTitle.nextElementSibling),
+      afterResultLabel: hasGap(result.previousElementSibling, result),
+    };
+  })()`);
+
+  expect(words).toInclude('Show original');
+
+  expect(formatted).toMatch(
+    /const copies =\s+await Promise\.resolve\(\s*6,?\s*\);\nreturn copies \* 2;/u,
+  );
+
+  expect(layout).toStrictEqual({ fits: true, afterInput: true, afterResultLabel: true });
+
+  await page.clickButton('Show original');
+  await page.waitForText('Show formatted');
+
+  const original = { code: await readCode(), result: await readResult() };
+
+  await page.clickButton('Show formatted');
+  await page.waitForText('Show original');
+
+  const restored = { code: await readCode(), result: await readResult() };
+
+  expect({ original, restored }).toStrictEqual({
+    original: { code, result },
+    restored: { code: formatted, result },
+  });
+});
+
 test('it shows the exact saved model request beside the reply in a served ordinary thread', async () => {
   const ctx = await setupTest();
 
@@ -528,7 +639,7 @@ test('it shows the exact saved model request beside the reply in a served ordina
 
   await page.signIn();
   await page.openSummary('Options');
-  await page.clickButton('Show what the model was sent');
+  await page.view.click('input[aria-label="Model input"]');
   await page.waitForText('Choose a reply or a turn.');
   await page.send('Where is the wheelbarrow?');
   await page.waitForText('The wheelbarrow is by the gate.');
@@ -568,7 +679,7 @@ test('it opens the work window without moving the conversation or its model inpu
 
   await page.signIn();
   await page.openSummary('Options');
-  await page.clickButton('Show what the model was sent');
+  await page.view.click('input[aria-label="Model input"]');
   await page.waitForText('Choose a reply or a turn.');
 
   const readLayout = (): Promise<unknown> =>
@@ -600,7 +711,7 @@ test('it opens the work window without moving the conversation or its model inpu
   expect([during, await readLayout()]).toStrictEqual([before, before]);
 });
 
-test('it keeps the thread beside the reply details at 1280x860, and gives back its width once they close', async () => {
+test('it keeps the thread beside the reply details at 1280x860, without moving the conversation', async () => {
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
@@ -632,15 +743,23 @@ test('it keeps the thread beside the reply details at 1280x860, and gives back i
   await page.view.click(reply);
   await page.waitForSelector('dialog[open] button[aria-label="Close reply details"]');
 
-  const beside: unknown = await page.view.evaluate(
-    `document.querySelector('dialog[open]').getBoundingClientRect().left >= document.querySelector('ol[aria-label="Conversation"]').getBoundingClientRect().right`,
-  );
+  const during = await readThread();
+
+  const beside: unknown = await page.view.evaluate(`(() => {
+    const panel = document.querySelector('dialog[open]').getBoundingClientRect();
+    const thread = document.querySelector('ol[aria-label="Conversation"]').getBoundingClientRect();
+    return panel.right <= thread.left || panel.left >= thread.right;
+  })()`);
 
   await page.view.click('button[aria-label="Close reply details"]');
   await page.waitForSelector('body:not(:has(dialog[open]))');
   await page.waitForPaint();
 
-  expect({ beside, after: await readThread() }).toStrictEqual({ beside: true, after: before });
+  expect({ beside, during, after: await readThread() }).toStrictEqual({
+    beside: true,
+    during: before,
+    after: before,
+  });
 });
 
 test('it marks pasted text for the model and sends a BMP as a file', async () => {
@@ -677,14 +796,35 @@ test('it marks pasted text for the model and sends a BMP as a file', async () =>
   await page.view.press('Enter');
   await page.waitForText('Saturday it is.');
 
-  const separated = await page.view.evaluate<boolean>(`(() => {
-    const forget = [...document.querySelectorAll('ol[aria-label="Conversation"] button')]
-      .find((button) => button.textContent === 'Forget' && button.nextElementSibling);
-    return forget !== undefined &&
-      forget.getBoundingClientRect().bottom <= forget.nextElementSibling.getBoundingClientRect().top;
+  await page.waitForSelector(
+    'li[id^="message-"] img[alt="seed-swap.bmp"],li[id^="message-"] button[aria-label^="Download seed-swap.bmp"]',
+  );
+
+  const button = 'button[aria-label="Message actions"]';
+
+  const readLayout = () =>
+    page.view.evaluate(`(() => {
+    const first = document.querySelector('ol[aria-label="Conversation"] li[id^="message-"]');
+    const file = first.querySelector('[aria-label="File seed-swap.bmp"]').getBoundingClientRect();
+    const actions = first.querySelector('${button}').getBoundingClientRect();
+    return { x: actions.left, y: actions.top, below: actions.top >= file.bottom };
   })()`);
 
-  expect(separated).toBe(true);
+  await page.waitForPaint();
+
+  const before = await readLayout();
+
+  await page.view.click(button);
+  await page.waitForButton('Forget');
+  await page.waitForPaint();
+
+  const layout = await readLayout();
+
+  expect(layout).toMatchObject({ below: true });
+  expect(layout).toStrictEqual(before);
+
+  await page.view.press('Escape');
+  await page.waitForSelector('button[aria-label="Message actions"]:focus');
 
   const laptop = await served.enrol('Laptop');
 
@@ -756,7 +896,15 @@ test.each([
       const scroller = document.querySelector('ol[aria-label="Conversation"]').parentElement;
       const box = message.getBoundingClientRect();
       const view = scroller.getBoundingClientRect();
+      let hasOuterScroll = document.documentElement.scrollHeight > innerHeight;
+      for (let ancestor = scroller.parentElement; ancestor; ancestor = ancestor.parentElement) {
+        const overflow = getComputedStyle(ancestor).overflowY;
+        if ((overflow === 'auto' || overflow === 'scroll') && ancestor.scrollHeight > ancestor.clientHeight) {
+          hasOuterScroll = true;
+        }
+      }
       return {
+        hasOuterScroll,
         isInView: box.top >= view.top && box.top < view.bottom,
         isScrollable: scroller.scrollHeight > scroller.clientHeight,
         isScrolledSideways: scroller.scrollWidth > scroller.clientWidth,
@@ -765,11 +913,21 @@ test.each([
     })()`);
 
     expect(layout).toStrictEqual({
+      hasOuterScroll: false,
       isInView: true,
       isScrollable: true,
       isScrolledSideways: false,
       doesPageOverflow: false,
     });
+
+    await page.clickButton('Back to latest');
+
+    const atEnd = await page.view.evaluate<boolean>(`(() => {
+      const scroller = document.querySelector('ol[aria-label="Conversation"]').parentElement;
+      return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 1;
+    })()`);
+
+    expect(atEnd).toBe(true);
   },
 );
 
@@ -782,8 +940,7 @@ test('it keeps the message you read in place on a phone while older ones load ab
 
   await you.act('conversation.post', { text: 'The first bed' });
 
-  // A message of one line takes the same height in whatever order they arrive, and a paused nixie
-  // starts no turn whose line would move the messages, so one scroll comes near enough to the start.
+  // A new turn would move the messages independently of the history load.
   await you.act('kernel.pause', {});
 
   await Promise.all(
@@ -808,9 +965,14 @@ test('it keeps the message you read in place on a phone while older ones load ab
 
   const before: unknown = await page.view.evaluate(`(() => {
     const list = document.querySelector('ol[aria-label="Conversation"]');
-    const read = list.querySelectorAll('li[id^=message-]')[2];
+    const scroller = list.parentElement;
+    scroller.scrollTop = 80;
+    const bounds = scroller.getBoundingClientRect();
+    const read = [...list.querySelectorAll('li[id^=message-]')].find((line) => {
+      const box = line.getBoundingClientRect();
+      return box.top >= bounds.top && box.bottom <= bounds.bottom;
+    });
     const readTop = () => read.getBoundingClientRect().top;
-    list.parentElement.scrollTop += readTop() - list.parentElement.getBoundingClientRect().top - 40;
     globalThis.readTop = readTop;
     return Math.round(readTop());
   })()`);
@@ -824,6 +986,80 @@ test('it keeps the message you read in place on a phone while older ones load ab
   const after: unknown = await page.view.evaluate('Math.round(globalThis.readTop())');
 
   expect(after).toBe(before);
+});
+
+test('it keeps the Vault sections in reach on a phone and lands below the links on a laptop', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  const nav = 'nav[aria-label="Vault sections"]';
+  const issues: string[] = [];
+
+  await page.signIn();
+
+  for (const width of [320, 1024]) {
+    await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+      width,
+      height: 700,
+      deviceScaleFactor: 1,
+      mobile: width === 320,
+    });
+
+    await page.view.navigate(`${served.url}/vault`);
+    await page.waitForSelector(nav);
+    await page.waitForPaint();
+
+    const clipped = await page.view
+      .evaluate(`[...document.querySelectorAll('${nav} a')].filter(link => {
+      const box = link.getBoundingClientRect();
+      const ground = link.closest('nav').lastElementChild.getBoundingClientRect().top;
+      const floats = link.querySelector('svg') && Math.abs(box.bottom - ground) > 1;
+      return box.left < 0 || box.right > innerWidth || box.height < 44 || floats;
+    }).map(link => link.textContent).join(', ')`);
+
+    if (clipped !== '') {
+      issues.push(`${String(width)}px, clipped, short or floating links: ${String(clipped)}`);
+    }
+
+    for (const id of [
+      'vault-add-heading',
+      'vault-add-card-heading',
+      'vault-groups-heading',
+      'locked-secrets-heading',
+      'vault-entries-heading',
+    ]) {
+      const selector = `${nav} a[href="#${id}"]`;
+
+      await page.view.evaluate(
+        `document.querySelector('${selector}').scrollIntoView({block:'center'})`,
+      );
+
+      await page.waitForPaint();
+      await page.view.click(selector);
+      await page.waitForPaint();
+      await page.waitForSelector(`#${id}:focus`);
+      await page.waitForPaint();
+
+      const exposed = await page.view.evaluate(`(() => {
+        const heading = document.activeElement;
+        const box = heading.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.x+5,box.y+box.height/2);
+        return heading.contains(hit) && location.hash === '#${id}';
+      })()`);
+
+      if (exposed !== true) {
+        issues.push(`${String(width)}px, hidden heading or wrong location: ${id}`);
+      }
+    }
+  }
+
+  await page.view.navigate(served.url);
+  await page.waitForSelector('textarea');
+  await page.view.navigate(`${served.url}/vault#vault-groups-heading`);
+  await page.waitForSelector('#vault-groups-heading:focus');
+
+  expect(issues).toStrictEqual([]);
 });
 
 test('it shows the password of a locked account after one tap of the passkey that locked it', async () => {
@@ -865,13 +1101,59 @@ test('it tells you that other records stay before you forget a message', async (
   await page.signIn();
   await page.send('The spare key is under the blue pot.');
   await page.waitForText('Noted.');
+  await page.view.click('button[aria-label="Message actions"]');
   await page.clickButton('Forget');
 
   const asked = await page.waitForText('Forget for good');
 
-  expect(asked).toInclude(
-    'Forget this message for good? nixie erases its text. Other records and past conversations stay.',
-  );
+  expect(asked).toInclude('Nixie erases the text. Other records and past conversations stay.');
+});
+
+test('it keeps a narrow notebook search focused and opens a long title without side scrolling', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeNote({ title: `Trail map ${'Cedar'.repeat(22)}`, body: 'Start by the bridge.' });
+
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await page.view.navigate(`${served.url}/notebook`);
+
+  const search = 'main input[type=search]';
+
+  await page.waitForSelector(search);
+  await page.writeField(search, 'trail');
+
+  await waitFor(async () => {
+    const words = await page.view.evaluate('new URL(location.href).searchParams.get("query")');
+
+    expect(words).toBe('trail');
+  });
+
+  await page.waitForSelector('ul[aria-label="Notes"] a');
+
+  const list: unknown = await page.view.evaluate(`({
+    focused: document.activeElement === document.querySelector('main input[type=search]'),
+    fits: document.documentElement.scrollWidth <= innerWidth,
+  })`);
+
+  await page.view.click('ul[aria-label="Notes"] a');
+  await page.waitForText('Start by the bridge.');
+  await page.waitForPaint();
+
+  const fits = await page.view.evaluate('document.documentElement.scrollWidth <= innerWidth');
+
+  expect({ list, fits }).toStrictEqual({ list: { focused: true, fits: true }, fits: true });
 });
 
 test('it keeps the forget button of a note in place when the history loads', async () => {
@@ -884,7 +1166,7 @@ test('it keeps the forget button of a note in place when the history loads', asy
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
-  await page.waitForText('Pause nixie');
+  await page.waitForButton('Pause nixie');
   await page.holdReplies('notebook.versions');
   await page.watchButton('Forget this note');
   await page.view.click('header nav a[href="/files"]');
@@ -913,7 +1195,7 @@ test('it keeps the buttons of a page in place when the banner above them loads',
   await page.waitForSelector('button[aria-label="Session controls"]');
   await page.waitForPaint();
   await page.releaseReplies();
-  await page.waitForText('Pause nixie');
+  await page.waitForButton('Pause nixie');
   await page.waitForSelector('form[role="search"] button');
 
   const tops = await page.readButtonTops();
@@ -980,13 +1262,21 @@ test('it brings why an approval was refused into view, on a card taller than a p
   const shown: unknown = await page.view.evaluate(`(() => {
     const notice = document.querySelector('[aria-label="What changed"]').getBoundingClientRect();
     const card = document.querySelector('main section').getBoundingClientRect();
+    const field = document.querySelector('main section dl dt');
     return {
+      isValueBelowLabel: field.nextElementSibling.getBoundingClientRect().top >= field.getBoundingClientRect().bottom,
+      fits: document.documentElement.scrollWidth <= innerWidth,
       isCardTallerThanScreen: card.height > innerHeight,
       isNoticeInView: notice.top >= 0 && notice.bottom <= innerHeight,
     };
   })()`);
 
-  expect(shown).toStrictEqual({ isCardTallerThanScreen: true, isNoticeInView: true });
+  expect(shown).toStrictEqual({
+    isValueBelowLabel: true,
+    fits: true,
+    isCardTallerThanScreen: true,
+    isNoticeInView: true,
+  });
 });
 
 test('it scrolls a show that is longer than a phone to its last line, below the bar', async () => {
@@ -1050,6 +1340,49 @@ test('it scrolls a show that is longer than a phone to its last line, below the 
   });
 });
 
+test('it opens the current display from Screens and reveals its controls from a keyboard on a phone', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 740,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await page.view.navigate(`${served.url}/screens`);
+  await page.waitForText('Your displays');
+  await page.view.click('main a[href="/my-screen"]');
+  await page.waitForText('Nothing on this screen yet');
+  await page.view.navigate(`${served.url}/screens`);
+  await page.waitForText('Full window');
+  await page.view.click('main a[href="/screen"]');
+  await page.waitForSelector('main[aria-label=Screen]');
+  await page.view.press('Tab');
+  await page.waitForSelector('button:focus');
+  await page.waitForPaint();
+
+  const controls = await page.view.evaluate(`(() => {
+    const buttons = [...document.querySelectorAll('button')].filter(button => button.checkVisibility({ visibilityProperty: true }));
+    return {
+      focused: document.activeElement.textContent,
+      fits: buttons.every(button => {
+        const box = button.getBoundingClientRect();
+        return box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;
+      }),
+    };
+  })()`);
+
+  expect(controls).toStrictEqual({ focused: 'Close', fits: true });
+
+  await page.view.press('Enter');
+  await page.waitForSelector('textarea');
+});
+
 test('it leaves full screen for the conversation when you close the screen', async () => {
   const ctx = await setupTest();
   const model = await ctx.writeModel([]);
@@ -1072,6 +1405,92 @@ test('it leaves full screen for the conversation when you close the screen', asy
   );
 
   expect(left).toStrictEqual(['/', true]);
+});
+
+test('it opens the Google client fields directly from the setup instructions on a phone', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 740,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await page.view.navigate(`${served.url}/google`);
+  await page.waitForText('Set up your Google client');
+  await page.clickButton('I have a client');
+  await page.waitForSelector('main form input:focus');
+  await page.waitForPaint();
+
+  const setup = await page.view.evaluate(`(() => {
+    const steps = document.querySelector('main ol[aria-label="Setup steps"]');
+    const id = document.activeElement;
+    const box = id.getBoundingClientRect();
+    return {
+      steps: steps.children.length,
+      focused: id.labels[0].textContent.trim(),
+      visible: document.elementFromPoint(box.x+box.width/2,box.y+box.height/2) === id,
+      fits: steps.scrollWidth <= steps.clientWidth && steps.getBoundingClientRect().right <= innerWidth,
+    };
+  })()`);
+
+  await page.view.press('Tab');
+  await page.waitForSelector('main input[type=password]:focus');
+
+  expect(setup).toStrictEqual({ steps: 6, focused: 'Client ID', visible: true, fits: true });
+});
+
+test('it finds a setting by group after scrolling Tinker and gets home from a missing page', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  const search = 'main input[type=search]';
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 700,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await page.signIn();
+  await page.view.navigate(`${served.url}/tinker`);
+  await page.waitForSelector(search);
+  await page.view.evaluate("[...document.querySelectorAll('main a')].at(-1).scrollIntoView()");
+  await page.waitForPaint();
+
+  const stayed = await page.view.evaluate(`(() => {
+    const field = document.querySelector('${search}');
+    const box = field.getBoundingClientRect();
+    return document.elementFromPoint(box.x + 16, box.y + box.height / 2) === field;
+  })()`);
+
+  expect(stayed).toBe(true);
+
+  await page.writeField(search, 'access vau');
+  await page.waitForText('1 match');
+  await page.waitForPaint();
+
+  const result = await page.view.evaluate(`[...document.querySelectorAll('main a')].map(link => {
+    const box = link.getBoundingClientRect();
+    return { path: link.pathname, visible: link.contains(document.elementFromPoint(box.x + 10, box.y + box.height / 2)) };
+  })`);
+
+  expect(result).toStrictEqual([{ path: '/vault', visible: true }]);
+
+  await page.clickButton('Clear the search');
+  await page.waitForSelector('main input[type=search]:focus');
+  await page.waitForSelector('main a[href="/passkeys"]');
+  await page.view.navigate(`${served.url}/lost-garden`);
+  await page.waitForText('Page not found');
+  await page.view.click('main a[href="/"]');
+  await page.waitForSelector('textarea');
 });
 
 test('it keeps all six areas within reach on a phone and finds a setting without scrolling sideways', async () => {
@@ -1139,6 +1558,88 @@ test('it keeps all six areas within reach on a phone and finds a setting without
     visible: ['Yap', 'Gossip', 'Brain', 'Stuff', 'Friends', 'Tinker'],
     matches: ['/passkeys'],
   });
+});
+
+test('it finds and pins an older thread on a phone and can reopen it after a reload', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const laptop = await served.enrol('Laptop');
+
+  const you = served.client(laptop.token);
+
+  await you.act('kernel.pause', {});
+
+  const first = await you.act('conversation.create-thread', { message: 'Plan the orchard' });
+
+  invariant(first.kind === 'done', 'could not open the first thread');
+
+  // More than one page separates the oldest thread from the recent ones.
+  await Promise.all(
+    Array.from({ length: 32 }, (_, index) =>
+      you.act('conversation.create-thread', { message: `Walk number ${index}` }),
+    ),
+  );
+
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await page.signIn();
+  await page.view.navigate(`${served.url}/threads`);
+  await page.waitForText('Walk number 31');
+
+  const oldest = 'main a[aria-label="Plan the orchard"]';
+
+  const hidden = await page.view.evaluate<boolean>(`document.querySelector('${oldest}') === null`);
+
+  expect(hidden).toBe(true);
+
+  await page.writeField('main input[aria-label="Thread subject"]', 'orchard');
+  await page.waitForSelector(oldest);
+  await page.view.click('main button[aria-label="Pin Plan the orchard"]');
+  await page.waitForSelector('main button[aria-label="Unpin Plan the orchard"]');
+  await page.view.navigate(`${served.url}/threads`);
+  await page.clickButton('Pinned');
+  await page.waitForSelector('main ul[aria-label="Pinned threads"] a');
+  await page.view.click(oldest);
+  await page.waitForText('Plan the orchard');
+
+  const path = await page.view.evaluate<string>('location.pathname');
+
+  expect(path).toBe(`/threads/${first.value.threadID}`);
+});
+
+test('it returns focus to Images when you dismiss a missing picture opened by its address', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await page.view.navigate(`${served.url}/images?all=true&image=missing`);
+  await page.waitForSelector('dialog[open] button[aria-label="Close"]:focus');
+  await page.view.press('Escape');
+  await page.waitForSelector('main h1:focus');
+
+  const result: unknown = await page.view.evaluate(`({
+    fits: document.documentElement.scrollWidth <= innerWidth,
+    all: new URL(location.href).searchParams.get('all'),
+    image: new URL(location.href).searchParams.get('image'),
+  })`);
+
+  expect(result).toStrictEqual({ fits: true, all: 'true', image: null });
 });
 
 test('it opens the thread list over a phone, and gives the focus back on Escape, a tap beside it or a link', async () => {
@@ -1401,77 +1902,87 @@ test('it runs a read that a rule asks about once you approve its card', async ()
   expect(told).toInclude('Water the ferns');
 });
 
-test('it keeps the second question in place when the first is refused as stale and still waits', async () => {
-  const ctx = await setupTest();
+test.each([390, 1280])(
+  'it keeps the second question in place when the first is refused as stale and still waits at %ipx',
+  async (width) => {
+    const ctx = await setupTest();
 
-  const model = await ctx.writeModel([
-    () => ({
-      blocks: ['Tomatoes', 'Beans'].map((title) => ({
-        type: 'tool_use',
-        id: `toolu_${title}`,
-        name: 'notebook_write',
-        input: { title, body: 'Water at dusk.' },
-      })),
-      stopReason: 'tool_use',
-    }),
-    () => ({ blocks: [{ type: 'text', text: 'Two notes wait.' }], stopReason: 'end_turn' }),
-  ]);
+    const model = await ctx.writeModel([
+      () => ({
+        blocks: ['Tomatoes', 'Beans'].map((title) => ({
+          type: 'tool_use',
+          id: `toolu_${title}`,
+          name: 'notebook_write',
+          input: { title, body: 'Water at dusk.' },
+        })),
+        stopReason: 'tool_use',
+      }),
+      () => ({ blocks: [{ type: 'text', text: 'Two notes wait.' }], stopReason: 'end_turn' }),
+    ]);
 
-  const served = await ctx.start(model);
-  const page = await openBrowserPage(served.url, served.issueCode);
-  const enrolled = await served.enrol('Laptop');
+    const served = await ctx.start(model);
+    const page = await openBrowserPage(served.url, served.issueCode);
+    const enrolled = await served.enrol('Laptop');
 
-  const laptop = served.client(enrolled.token);
+    const laptop = served.client(enrolled.token);
 
-  await laptop.act('rules.change', {
-    kind: 'write',
-    body: { name: 'ask me', ruling: 'ask', effects: ['notebook.write'] },
-  });
+    await laptop.act('rules.change', {
+      kind: 'write',
+      body: { name: 'ask me', ruling: 'ask', effects: ['notebook.write'] },
+    });
 
-  await laptop.act('conversation.post', { text: 'Note when to water each bed.' });
+    await laptop.act('conversation.post', { text: 'Note when to water each bed.' });
 
-  await waitFor(async () => {
-    const open = await laptop.act('kernel.questions', { state: 'open' });
+    await waitFor(async () => {
+      const open = await laptop.act('kernel.questions', { state: 'open' });
 
-    invariant(open.kind === 'done' && open.value.length === 2, 'both questions do not wait yet');
-  });
+      invariant(open.kind === 'done' && open.value.length === 2, 'both questions do not wait yet');
+    });
 
-  await page.signIn();
-  await page.view.navigate(`${served.url}/approvals`);
-  await page.openCards();
+    await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+      width,
+      height: 860,
+      mobile: false,
+      deviceScaleFactor: 1,
+    });
 
-  await waitFor(async () => {
-    const readyCount: unknown = await page.view.evaluate(
-      'document.querySelectorAll(\'section[aria-label^="Question "] button[name=approve]:enabled\').length',
+    await page.signIn();
+    await page.view.navigate(`${served.url}/approvals`);
+    await page.openCards();
+
+    await waitFor(async () => {
+      const readyCount: unknown = await page.view.evaluate(
+        'document.querySelectorAll(\'section[aria-label^="Question "] button[name=approve]:enabled\').length',
+      );
+
+      invariant(readyCount === 2, 'the two cards do not take an answer yet');
+    });
+
+    await page.replaceReplies('kernel.answer', {
+      kind: 'stale',
+      current: { sentence: 'Write a note', fields: [] },
+    });
+
+    const readTop = (): Promise<unknown> =>
+      page.view.evaluate(
+        "document.querySelectorAll('section[aria-label^=\"Question \"]')[1].querySelector('button[name=approve]').getBoundingClientRect().top",
+      );
+
+    const before = await readTop();
+
+    await page.view.evaluate(
+      "document.querySelectorAll('section[aria-label^=\"Question \"]')[0].querySelector('button[name=approve]').click()",
     );
 
-    invariant(readyCount === 2, 'the two cards do not take an answer yet');
-  });
+    await page.waitForText('This changed after you opened it.');
+    await page.waitForPaint();
 
-  await page.replaceReplies('kernel.answer', {
-    kind: 'stale',
-    current: { sentence: 'Write a note', fields: [] },
-  });
+    const after = await readTop();
 
-  const readTop = (): Promise<unknown> =>
-    page.view.evaluate(
-      "document.querySelectorAll('section[aria-label^=\"Question \"]')[1].querySelector('button[name=approve]').getBoundingClientRect().top",
-    );
-
-  const before = await readTop();
-
-  await page.view.evaluate(
-    "document.querySelectorAll('section[aria-label^=\"Question \"]')[0].querySelector('button[name=approve]').click()",
-  );
-
-  await page.waitForText('This changed after you opened it.');
-  await page.waitForPaint();
-
-  const after = await readTop();
-
-  expect(before).toBeNumber();
-  expect(after).toBe(before);
-});
+    expect(before).toBeNumber();
+    expect(after).toBe(before);
+  },
+);
 
 test('it forgets the selected file and keeps the message that delivered it', async () => {
   const ctx = await setupTest();
@@ -1537,6 +2048,8 @@ test('it forgets the selected file and keeps the message that delivered it', asy
 
   await page.waitForSelector(reply);
   await page.view.click(reply);
+  await page.waitForSelector('dialog[open] button[aria-label*=" tool call"]');
+  await page.view.click('dialog[open] button[aria-label*=" tool call"]');
   await page.waitForText('Send you a file');
 
   const conversation = await page.view.evaluate<string>(
@@ -1600,7 +2113,14 @@ test('it forgets an action from the conversation and keeps the program’s files
   const reply = '[aria-label="Conversation"] button[aria-haspopup="dialog"][aria-label^="How "]';
 
   await page.waitForSelector(reply);
+
+  const before = await page.view.evaluate(
+    `document.querySelector('${reply}').getBoundingClientRect().toJSON()`,
+  );
+
   await page.view.click(reply);
+  await page.waitForSelector('dialog[open] button[aria-label*=" tool call"]');
+  await page.view.click('dialog[open] button[aria-label*=" tool call"]');
   await page.waitForSelector('dialog[open] [aria-label="Tools"]');
 
   const layout: unknown = await page.view.evaluate(`(() => {
@@ -1609,12 +2129,14 @@ test('it forgets an action from the conversation and keeps the program’s files
     const label = document.createRange();
     label.selectNodeContents(panel.querySelector('button[aria-label="Close reply details"]'));
     return {
-      beside: panel.getBoundingClientRect().left >= thread.getBoundingClientRect().right,
+      beside: panel.getBoundingClientRect().left >= thread.getBoundingClientRect().right ||
+        panel.getBoundingClientRect().right <= thread.getBoundingClientRect().left,
+      after: document.querySelector('${reply}').getBoundingClientRect().toJSON(),
       closeLines: label.getClientRects().length,
     };
   })()`);
 
-  expect(layout).toStrictEqual({ beside: true, closeLines: 1 });
+  expect(layout).toStrictEqual({ beside: true, closeLines: 1, after: before });
 
   await page.clickButton('Run a bash program in a sandbox with no network → done');
   await page.waitForText('exitCode');
@@ -1706,6 +2228,31 @@ test('it loads the older files as you scroll, marks the one it sent you, and dow
   await page.waitForSelector('main ul[aria-label="Files"]:not(:has(button:disabled))');
   await page.view.evaluate("document.querySelector('main').scrollIntoView({ block: 'end' })");
   await page.waitForText('row-32.csv');
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  const search = 'main input[type=search]';
+
+  await page.waitForSelector(search);
+  await page.writeField(search, 'row-32');
+  await page.waitForSelector('li[aria-label="row-32.csv"]');
+  await page.waitForPaint();
+
+  const filtered: unknown = await page.view.evaluate(`({
+    shown: [...document.querySelectorAll('ul[aria-label="Files"] > li')]
+      .filter((row) => row.checkVisibility()).map((row) => row.ariaLabel),
+    fits: document.documentElement.scrollWidth <= innerWidth,
+  })`);
+
+  expect(filtered).toStrictEqual({ shown: ['row-32.csv'], fits: true });
+
+  await page.view.click('main button[aria-label="Clear the search"]');
+  await page.waitForText('row-01.csv');
 
   // Holds back the save, so the test leaves no file on the disk, and keeps what it would save. The
   // page's policy lets no script fetch a blob URL, so it keeps the blob itself.
@@ -1823,6 +2370,8 @@ test('it shows on the open failures page what keeps failing, and that it recover
 
   const failing = await page.waitForText('nixie keeps trying.');
 
+  await page.waitForSelector('main li time[datetime]');
+
   ctx.runtime.refusesDestroys = false;
 
   ctx.clock.advance(10_000);
@@ -1831,7 +2380,7 @@ test('it shows on the open failures page what keeps failing, and that it recover
 
   expect({ failing, isGone: !recovered.includes('sandboxes.clean-up') }).toStrictEqual({
     failing: expect.stringMatching(
-      /sandboxes\.clean-up keeps failing since .+: the sandbox runtime would not destroy 1 sandboxes\. nixie keeps trying\./u,
+      /sandboxes\.clean-up\s+Retrying\s+the sandbox runtime would not destroy 1 sandboxes\s+nixie keeps trying\.\s+Since .+ · 2 failures/u,
     ),
     isGone: true,
   });
@@ -1942,6 +2491,15 @@ test('it lets you press an old approval or forget old words only after a tab you
       'ol[aria-label="Conversation"] li[id^="message-"] ~ li[id^="message-"] button:enabled',
     ),
   ]);
+
+  await chat.waitForButton('Dismiss');
+  await chat.clickButton('Dismiss');
+
+  await chat.view.click(
+    'li[id^="message-"] ~ li[id^="message-"] button[aria-label="Message actions"]',
+  );
+
+  await chat.waitForButton('Forget');
 
   // The HTTPS proxy shares the session cookie with chat but has its own local storage.
   await approvals.clickButton('Continue');
@@ -2075,7 +2633,12 @@ test('it never lets you press Interrupt for a turn that ended while the tab was 
 
   // The live preview can show the newer reply before the held reads end. Only a message that a read
   // brought can be forgotten.
-  await page.waitForText('And the ferns?\nForget');
+  const sentActions =
+    'li[id^="message-"] ~ li[id^="message-"] ~ li[id^="message-"] button[aria-label="Message actions"]';
+
+  await page.waitForSelector(sentActions);
+  await page.view.click(sentActions);
+  await page.waitForButton('Forget');
 
   const answered = await page.waitForText('So do the ferns.');
 
@@ -2116,6 +2679,7 @@ test('it sends what you write, and turns its buttons on, in a tab you come back 
   });
 
   await page.waitForText('Live updates unavailable.');
+  await page.view.click('button[aria-label="Message actions"]');
   await page.waitForButton('Forget');
   await page.waitForButton('Start fresh');
 
@@ -2146,6 +2710,7 @@ test('it sends what you write, and turns its buttons on, in a tab you come back 
   await page.failRequests('kernel.status');
   await page.show();
   await page.waitForButton('Start fresh');
+  await page.view.click('button[aria-label="Message actions"]');
   await page.waitForButton('Forget');
   await page.send('And the ferns?');
 
@@ -2221,6 +2786,16 @@ test('it shows the pages a second distribution lists, and none that the session 
 
   const garden = await page.waitForText('What grows now');
 
+  await page.clickButton('Not now');
+  await page.clickButton('Break this page');
+
+  const failed = await page.waitForText('This page stopped working');
+
+  await page.clickButton('Open it again');
+  await page.waitForText('What grows now');
+
+  expect(failed).toInclude('Go to the first page');
+
   await page.view.navigate(new URL('/shed', served.url).href);
   await page.waitForText('Every tool you own');
   await page.view.navigate(new URL('/weather', served.url).href);
@@ -2235,6 +2810,92 @@ test('it shows the pages a second distribution lists, and none that the session 
     ),
     isOrchardShown: orchard.includes('Every tree'),
   }).toStrictEqual({ bar: ['Threads', 'Garden', 'Shed', 'Weather'], isOrchardShown: false });
+});
+
+test('it keeps the search key when you cancel replacement and removal by keyboard on a phone', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signInWithPasskey();
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 740,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await page.view.navigate(`${served.url}/web-search`);
+
+  const keyInput = 'main form input[type=password]';
+
+  await page.waitForSelector(keyInput);
+  await page.writeField(keyInput, 'dahlias-in-august');
+  await page.clickButton('Save the key');
+  await page.waitForText('Key fingerprint');
+  await page.clickButton('Replace the key');
+  await page.waitForSelector(`${keyInput}:focus`);
+  await page.view.press('Escape');
+  await page.waitForButton('Replace the key');
+  await page.clickButton('Remove the key');
+  await page.waitForButton('Keep');
+  await page.view.press('Escape');
+  await page.waitForButton('Remove the key');
+  await page.view.reload();
+  await page.waitForText('Key fingerprint');
+  await page.clickButton('Remove the key');
+  await page.clickButton('Remove it');
+  await page.waitForSelector(keyInput);
+
+  const after = await page.view.evaluate(`[
+    document.querySelector('${keyInput}').value,
+    document.querySelector('main form button[type=submit]').disabled,
+    document.querySelector('main').scrollWidth <= innerWidth
+  ]`);
+
+  expect(after).toStrictEqual(['', true, true]);
+});
+
+test('it fits the phone number setup on a narrow screen and waits for all four fields', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 740,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await page.view.navigate(`${served.url}/texts`);
+
+  const number = 'main input[type=tel]';
+
+  await page.waitForSelector(number);
+  await page.writeField(number, '+15550100007');
+  await page.view.press('Tab');
+  await page.waitForPaint();
+
+  const form = await page.view.evaluate(`(() => {
+    const fields = [...document.querySelectorAll('main form input')];
+    return {
+      fields: fields.map(field => field.type),
+      next: document.activeElement === fields[1],
+      fits: fields.every(field => field.getBoundingClientRect().right <= innerWidth),
+      disabled: document.querySelector('main form button[type=submit]').disabled,
+    };
+  })()`);
+
+  expect(form).toStrictEqual({
+    fields: ['tel', 'text', 'text', 'password'],
+    next: true,
+    fits: true,
+    disabled: true,
+  });
 });
 
 test('it follows Chrome’s microphone permission for voice typing with no recording key', async () => {
@@ -2323,8 +2984,16 @@ test('it sends a recording picked again after removal and keeps it after disconn
 
   await settings.view.click('main form input[type=password]');
   await settings.view.type('pear-pear-pear-pear');
-  await settings.clickButton('Save');
+  await settings.clickButton('Save the key');
   await Promise.all([settings.waitForText('nixie has the key.'), page.waitForSelector(picker)]);
+  await settings.clickButton('Replace the key');
+  await settings.waitForSelector('main form input[type=password]:focus');
+  await settings.view.press('Escape');
+  await settings.waitForButton('Replace the key');
+  await settings.clickButton('Disconnect');
+  await settings.waitForButton('Keep');
+  await settings.view.press('Escape');
+  await settings.waitForButton('Disconnect');
   await page.updateFileField(picker, robin);
   await page.waitForSelector('[aria-label="Take off robin.wav"]');
 
@@ -2395,7 +3064,7 @@ test.each([['robin.m4a'], ['robin.mp4']])(
     await page.waitForText('nixie can’t listen to recordings yet.');
     await page.view.click('main form input[type=password]');
     await page.view.type('pear-pear-pear-pear');
-    await page.clickButton('Save');
+    await page.clickButton('Save the key');
     await page.waitForText('nixie has the key.');
     await page.view.navigate(served.url);
     await page.waitForSelector(picker);
@@ -2619,10 +3288,10 @@ test('it cancels a quiet timer from the original Conversation without stopping t
   invariant(quiet !== undefined, 'the quiet wait is active');
 
   await page.openSummary('Options');
-  await page.openSummary('Queued sends and timers');
-  await page.clickButton('Cancel timer');
+  await page.waitForSelector('button[aria-label^="Cancel timer,"]');
+  await page.view.click('button[aria-label^="Cancel timer,"]');
   await page.waitForText('Timer cancelled.');
-  await page.waitForButton('Pause');
+  await page.waitForButton('Pause thread');
 
   await waitFor(async () => {
     const after = await readWaits();
@@ -2773,6 +3442,18 @@ test('it posts once a message you wrote while nixie was stopped, with two tabs o
   await served.stop();
   await page.send('I watered the ferns.');
   await page.waitForButton('Discard');
+  await page.view.click('button[aria-label="Session controls"]');
+  await page.clickButton('Sign out');
+  await page.waitForSelector('dialog[open][aria-label="Sign out"]');
+  await page.waitForPaint();
+
+  const choice = await page.view.evaluate('document.activeElement?.textContent');
+
+  expect(choice).toBe('Stay signed in');
+
+  await page.view.press('Escape');
+  await page.waitForSelector('body:not(:has(dialog[open]))');
+  await page.waitForButton('Discard');
 
   // the other tab hears of it through the browser's storage
   const heard = await other.waitForText('I watered the ferns.');
@@ -2824,7 +3505,7 @@ test('it takes one passkey tap for the rules you widen in ten minutes, for the s
   await laptop.waitForSelector('input[autocomplete=one-time-code]');
   await laptop.enrol(code);
   await laptop.clickButton('Add a passkey');
-  await laptop.waitForSelector('body:not(:has([role=dialog]))');
+  await laptop.waitForSelector('body:not(:has(dialog[open][aria-label="Add a passkey"]))');
   await laptop.clickButton('Continue');
   await laptop.view.navigate(`${served.url}/rules/${rule}`);
   await laptop.waitForSelector('main textarea');
@@ -2856,6 +3537,95 @@ test('it takes one passkey tap for the rules you widen in ten minutes, for the s
   });
 });
 
+test('it waits for a connection on a phone before it offers enrolment', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 700,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await page.view.cdp('Network.setBlockedURLs', { urls: ['*/rpc/*'] });
+
+  await page.view.cdp('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-color-scheme', value: 'light' }],
+  });
+
+  await page.view.navigate(served.url);
+  await page.waitForButton('Try now');
+
+  const waiting = await page.waitForText('Waiting for nixie');
+  const before = await page.view.evaluate('document.documentElement.dataset.theme');
+
+  await page.view.cdp('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-color-scheme', value: 'dark' }],
+  });
+
+  await page.waitForPaint();
+
+  const theme = await page.view.evaluate('document.documentElement.dataset.theme');
+
+  expect([before, theme]).toStrictEqual(['light', 'dark']);
+
+  await page.view.cdp('Network.setBlockedURLs', { urls: [] });
+  await page.clickButton('Try now');
+  await page.waitForButton('Enrol');
+
+  expect(waiting).not.toContain('Enrolment code');
+});
+
+test('it keeps enrolment within reach on a narrow phone', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 700,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await page.view.navigate(served.url);
+  await page.waitForButton('Enrol');
+  await page.waitForPaint();
+
+  const fits = await page.view.evaluate(`(() => {
+    const fields = [...document.querySelectorAll('main input, main button')];
+    const confirm = document.querySelector('form button[type=submit]');
+    return {
+      clipped: fields.filter(field => {
+        const box = field.getBoundingClientRect();
+        return box.left < 0 || box.right > innerWidth;
+      }).length,
+      visible: confirm.getBoundingClientRect().bottom <= innerHeight,
+    };
+  })()`);
+
+  expect(fits).toStrictEqual({ clipped: 0, visible: true });
+
+  await page.clickButton('Enrol');
+  await page.waitForSelector('input[autocomplete=one-time-code]:focus');
+
+  const code = await served.issueCode();
+
+  await page.enrol(code);
+  await page.waitForSelector('dialog[open][aria-label="Add a passkey"]');
+  await page.waitForPaint();
+
+  const choice = await page.view.evaluate('document.activeElement?.textContent');
+
+  expect(choice).toBe('Not now');
+
+  await page.view.press('Escape');
+  await page.waitForSelector('body:not(:has(dialog[open]))');
+  await page.waitForButton('Continue');
+});
+
 test('it locks and opens every tab of the browser together, and shows nothing of a page while it is locked', async () => {
   const ctx = await setupTest();
   const model = await ctx.writeModel([]);
@@ -2865,7 +3635,7 @@ test('it locks and opens every tab of the browser together, and shows nothing of
 
   await first.signInWithPasskey();
   await second.view.navigate(`${served.url}/approvals`);
-  await second.waitForText('Pause nixie');
+  await ctx.waitForRunningPage(second);
   await first.view.click('button[aria-label="Session controls"]');
   await first.clickButton('Lock now');
 
@@ -2878,12 +3648,31 @@ test('it locks and opens every tab of the browser together, and shows nothing of
 
   const reloaded = await second.waitForText('Open with your passkey');
 
+  await first.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 700,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await first.waitForPaint();
+
+  const fits = await first.view
+    .evaluate(`[...document.querySelectorAll('main button')].every(button => {
+    const box = button.getBoundingClientRect();
+    return box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;
+  })`);
+
+  expect(fits).toBe(true);
+
+  await first.view.cdp('Emulation.clearDeviceMetricsOverride');
+  await first.waitForPaint();
   await first.clickButton('Open with your passkey');
 
-  const opened = [await first.waitForText('Pause nixie'), await second.waitForText('Pause nixie')];
+  const opened = [await ctx.waitForRunningPage(first), await ctx.waitForRunningPage(second)];
 
   expect({
-    covered: [...covers, reloaded].filter((text) => text.includes('Pause nixie')),
+    covered: [...covers, reloaded].filter((text) => text.includes('Yap')),
     stillLocked: opened.filter((text) => text.includes('This browser is locked')),
   }).toStrictEqual({ covered: [], stillLocked: [] });
 });
@@ -2914,7 +3703,9 @@ test('it closes the live updates of an idle browser on time, and keeps it locked
   await page.clickButton('Open with your passkey');
   await page.waitForText('It locks once nobody has touched it for 1 minute.');
 
-  expect([locked, restarted].filter((text) => text.includes('Lock by itself'))).toStrictEqual([]);
+  expect(
+    [locked, restarted].filter((text) => text.includes('Auto-lock this browser')),
+  ).toStrictEqual([]);
 });
 
 test('it wakes covered from a sleep past its deadline, before nixie can be reached', async () => {
@@ -2934,7 +3725,7 @@ test('it wakes covered from a sleep past its deadline, before nixie can be reach
 
   const woken = await page.waitForText('This browser is locked');
 
-  expect(woken).not.toInclude('Lock by itself');
+  expect(woken).not.toInclude('Auto-lock this browser');
 });
 
 test('it covers a browser that is offline at once, and tells nixie of the lock when it is back', async () => {
@@ -2951,9 +3742,19 @@ test('it covers a browser that is offline at once, and tells nixie of the lock w
 
   const offline = await page.waitForText('nixie has not heard of this lock yet.');
 
+  await page.view.press('Tab');
+  await page.waitForPaint();
+
+  const inCover = await page.view.evaluate(
+    "document.activeElement?.closest('main')?.querySelector('h1')?.textContent",
+  );
+
+  expect(inCover).toBe('This browser is locked');
+
   await page.setOffline(false);
   await page.waitForText('Open with your passkey');
 
+  expect(offline).not.toInclude('Yap');
   expect(offline).not.toInclude('Pause nixie');
 });
 
@@ -2978,6 +3779,27 @@ test('it adds a passkey with a code from the host on the Passkeys page, and list
   const shown = await page.waitForText('The passkey was added.');
 
   expect(shown).toInclude('with a code from the host');
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 740,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await page.waitForText('Auto-lock this browser');
+  await page.clickButton('Remove Phone');
+  await page.waitForButton('Keep it');
+  await page.view.press('Escape');
+  await page.waitForSelector('button[aria-label="Remove Phone"]:focus');
+
+  const fits = await page.view
+    .evaluate(`[...document.querySelectorAll('main input, main form, main li, main button')].every(node => {
+    const box = node.getBoundingClientRect();
+    return box.left >= 0 && box.right <= innerWidth;
+  })`);
+
+  expect(fits).toBe(true);
 });
 
 test('it says that a code from the host is wrong, and adds no passkey', async () => {
@@ -3014,6 +3836,30 @@ test('it brings a browser to the enrolment form once another browser signs it ou
   await page.waitForText('This browser');
 
   const device = await served.enrol('Potting shed');
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 740,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await page.view.reload();
+  await page.waitForText('Potting shed');
+  await page.clickButton('Sign out Potting shed');
+  await page.waitForButton('Keep it signed in');
+  await page.view.press('Escape');
+  await page.waitForSelector('button[aria-label="Sign out Potting shed"]:focus');
+
+  const devices = await page.view.evaluate(`(() => {
+    const list = document.querySelector('main ul[aria-label="Browsers"]');
+    return {
+      first: list.firstElementChild.textContent.includes('This browser'),
+      fits: list.scrollWidth <= list.clientWidth && list.getBoundingClientRect().right <= innerWidth,
+    };
+  })()`);
+
+  expect(devices).toStrictEqual({ first: true, fits: true });
 
   const shed = served.client(device.token);
 
@@ -3105,7 +3951,24 @@ test('it answers the message that waited once you connect the first model on the
   const models = 'main form select:has(optgroup[label="The shed"])';
 
   await page.waitForSelector(models);
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
   await page.updateChoice(models, 'The shed');
+  await page.waitForPaint();
+
+  const fits: unknown = await page.view.evaluate(`(() => {
+    const choice = document.querySelector('${models}').getBoundingClientRect();
+    return choice.left >= 0 && choice.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth;
+  })()`);
+
+  expect(fits).toBe(true);
+
   await page.clickButton('Use it');
 
   const texts = await waitFor(async () => {
@@ -3242,6 +4105,7 @@ test('it sends from five visible windows beside one minimized window on HTTP/1',
 
   expect(states).toStrictEqual(['visible', 'visible', 'visible', 'visible', 'visible', 'hidden']);
 
+  await first.view.click('button[aria-label="Session controls"]');
   await first.clickButton('Pause nixie');
   await first.waitForText('nixie is paused since');
 });

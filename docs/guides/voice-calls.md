@@ -25,12 +25,15 @@ hold the whole text.
    Without a price, the "Spending" page shows the cost of a call as unknown. When you change the
    model, fill in the price again.
 
+To replace the key or disconnect, open "Key and privacy" under "Grok Voice".
+
 ## Make a call
 
 1. Open the thread that you want to talk about, and press "Call", the phone button at the top. When
    several agents are in the thread, pick one by name. Allow microphone access and wait for
    "Connected".
-2. Talk. You can move to any other page of nixie during the call.
+2. Talk. Press "Show the words" to read along. If a line ends early, press "Read full line". You can
+   move to any other page of nixie during the call.
 
 The call opens with the recent chat of its thread, and you talk to the thread's agent, or to the one
 that you picked. What you ask for on the call, such as a trigger or a file, stays with that thread.

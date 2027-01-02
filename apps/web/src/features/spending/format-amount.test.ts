@@ -19,3 +19,9 @@ test.each([
 ])('it shows dollars alone $name', (row) => {
   expect(formatAmount(12.4, row.shown)).toBe('$12.40');
 });
+
+test('it shows a positive conversion under one yen without rounding it to zero', () => {
+  const shown = { currency: 'JPY', rate: { dollars: '0.0065', date: '2026-11-03' } };
+
+  expect(formatAmount(0.002, shown)).toBe('under $0.01, under ¥1');
+});

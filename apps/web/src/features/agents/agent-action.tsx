@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useEffect, useRef } from 'react';
 import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
@@ -16,7 +17,23 @@ interface AgentActionProps {
   readonly onClose: () => void;
 }
 
+const effects = css({
+  display: 'grid',
+  gap: '2',
+  paddingInlineStart: '4',
+  borderInlineStartWidth: '3px',
+  borderColor: 'bright.pink',
+  textStyle: 'listDetail',
+  overflowWrap: 'anywhere',
+});
+
 export function AgentAction(props: AgentActionProps): ReactNode {
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
+
   const isRetiring = props.action === 'retire';
   const operation = isRetiring ? 'agents.retire' : 'agents.choose-default';
   const change = useAgentChange(operation, props.agent, props.onClose);
@@ -30,15 +47,21 @@ export function AgentAction(props: AgentActionProps): ReactNode {
     <SlippedCard variant="panel">
       <div className={css({ padding: { base: '16px', md: '22px' } })}>
         <div aria-label={label} className={pageStyles.stack} role="group">
+          <h3 className={pageStyles.subheading} ref={heading} tabIndex={-1}>
+            {label}?
+          </h3>
           {isRetiring ? (
             <>
-              <p>Retire {name}? You can still read past messages in its threads.</p>
+              <p>
+                You can’t undo this. {name} will stop working, but you can still read past messages
+                in their threads.
+              </p>
               {approvals.length === 0 ? (
-                <p>This agent has no pending approvals to withdraw.</p>
+                <p className={pageStyles.muted}>No pending approvals to withdraw.</p>
               ) : (
                 <>
-                  <p>Nixie will withdraw these pending approvals.</p>
-                  <ul aria-label="Approvals to withdraw">
+                  <p className={css({ textStyle: 'noteStrong' })}>Approvals to withdraw</p>
+                  <ul aria-label="Approvals to withdraw" className={effects}>
                     {approvals.map((approval) => (
                       <li key={approval.shortID}>
                         {approval.operation} ({approval.shortID})
@@ -47,19 +70,23 @@ export function AgentAction(props: AgentActionProps): ReactNode {
                   </ul>
                 </>
               )}
-              {timed.isLoading ? <p role="status">Checking scheduled threads…</p> : null}
+              {timed.isLoading ? <p role="status">Checking scheduled work…</p> : null}
               {timed.failed ? (
                 <p role="alert">
-                  Couldn’t check scheduled threads.{' '}
-                  <button className={pageStyles.button} onClick={timed.retry} type="button">
-                    Try again
-                  </button>
+                  Couldn’t check scheduled work.{' '}
+                  <Pressable
+                    kind="plain"
+                    size="small"
+                    label="Try again"
+                    onClick={timed.retry}
+                    type="button"
+                  />
                 </p>
               ) : null}
               {timed.groups.map((group) => (
-                <div key={group.label}>
-                  <p>{group.label}</p>
-                  <ul aria-label={group.label}>
+                <div key={group.label} className={css({ display: 'grid', gap: '2' })}>
+                  <p className={css({ textStyle: 'noteStrong' })}>{group.label}</p>
+                  <ul aria-label={group.label} className={effects}>
                     {group.items.map((item) => (
                       <li key={item.id}>{item.text}</li>
                     ))}
@@ -68,7 +95,10 @@ export function AgentAction(props: AgentActionProps): ReactNode {
               ))}
             </>
           ) : (
-            <p>Use {name} for new threads when you don’t choose another agent?</p>
+            <p>
+              {name} will join new threads unless you choose another agent. Existing threads keep
+              their agents.
+            </p>
           )}
           <div className={pageStyles.actions}>
             <Pressable

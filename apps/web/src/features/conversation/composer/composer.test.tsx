@@ -208,6 +208,7 @@ test('it holds the message and its words while a photo still opens', async () =>
 
   await ctx.user.type(ctx.box, 'Plants?{Enter}');
 
+  expect(ctx.rendered.getByRole('status')).toHaveTextContent('Preparing attachments…');
   expect(ctx.onSend).not.toHaveBeenCalled();
   expect(ctx.rendered.getByRole('button', { name: 'Send' })).toBeDisabled();
   expect(ctx.box).toHaveValue('Plants?');
@@ -322,9 +323,37 @@ test('it attaches any file from the File picker and sends its original bytes', a
 
   await ctx.user.upload(ctx.rendered.getByLabelText('File'), file);
   await ctx.rendered.findByRole('button', { name: 'Take off pots.csv' });
+
+  expect(ctx.rendered.getByRole('list', { name: 'Attached files' })).toHaveTextContent('19 B');
+
   await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
 
   expect(ctx.onSend).toHaveBeenCalledExactlyOnceWith({ text: '', pasted: [], files: [file] });
+});
+
+test('it closes attachments on Escape and returns focus to the opener', async () => {
+  const ctx = setupTest();
+  const attach = ctx.rendered.getByLabelText('Attach or dictate');
+
+  await ctx.user.click(attach);
+  await ctx.user.tab();
+  await ctx.user.keyboard('{Escape}');
+
+  expect(attach.closest('details')).not.toHaveAttribute('open');
+  expect(attach).toHaveFocus();
+});
+
+test('it gets attachments out of the way when you return to your draft', async () => {
+  const ctx = setupTest();
+  const attach = ctx.rendered.getByLabelText('Attach or dictate');
+
+  await ctx.user.type(ctx.box, 'Sunflowers');
+  await ctx.user.click(attach);
+  await ctx.user.click(ctx.box);
+
+  expect(attach.closest('details')).not.toHaveAttribute('open');
+  expect(ctx.box).toHaveFocus();
+  expect(ctx.box).toHaveValue('Sunflowers');
 });
 
 test('it closes the attachments once you pick a file, so the message shows again', async () => {

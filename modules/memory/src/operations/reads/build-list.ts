@@ -12,6 +12,7 @@ import {
 } from '../../constants.ts';
 import { listInput } from '../../inputs/list-input.ts';
 import type { ListInput } from '../../inputs/list-input.ts';
+import { buildInventory } from '../../items/build-inventory.ts';
 import { readHeldMemory } from '../../items/read-held-memory.ts';
 import { readMemoryItems } from '../../items/read-memory-items.ts';
 import { toItemID } from '../../items/to-item-id.ts';
@@ -44,6 +45,7 @@ const listedItemOutput = z.discriminatedUnion('kind', [
 const listOutput = z.object({
   items: z.array(listedItemOutput),
   total: z.int(),
+  inventory: z.hash('sha256').exactOptional(),
   after: z.string().nullable(),
 });
 
@@ -74,6 +76,7 @@ export function buildList(
       return done({
         items: await readListedItems(tx, parts, { input, reach, page }),
         total: rows.length,
+        ...(input.includeInventory === true ? { inventory: buildInventory(rows) } : {}),
         after: rest.length > LIST_PAGE && last !== undefined ? formatCursor(last) : null,
       });
     },
@@ -140,7 +143,7 @@ async function readListRows(
     .flatMap((row): ListRow[] => {
       const owner = held.get(row.item_id);
 
-      return owner === undefined
+      return owner === undefined || (input.includeInventory === true && !owner.isOwn)
         ? []
         : [
             {

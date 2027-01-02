@@ -31,7 +31,7 @@ export function RecentFiles(): ReactNode {
 
   if (query.isError) {
     return (
-      <Link to="/files" className={pageStyles.link}>
+      <Link to="/files" className={pageStyles.sectionLink}>
         Couldn’t load recent files. Open Files
       </Link>
     );
@@ -42,22 +42,56 @@ export function RecentFiles(): ReactNode {
   }
 
   return (
-    <section>
-      <h3>Recent files</h3>
+    <section aria-label="Recent files">
+      <div>
+        <h3>Recent files</h3>
+        <Link className={pageStyles.sectionLink} to="/files">
+          All files
+        </Link>
+      </div>
       {page.files.map((file) => (
         <div key={file.file}>
           <button
             type="button"
             aria-expanded={opened === file.file}
             aria-label={formatFileName(file.name)}
-            className={cx(focusRingStyles, css({ display: 'block', width: 'full' }))}
+            className={cx(
+              focusRingStyles,
+              css({
+                display: 'block',
+                width: 'full',
+                '& > span::after': {
+                  content: '""',
+                  width: '7px',
+                  height: '7px',
+                  marginRight: '2',
+                  borderBottomWidth: '1.5px',
+                  borderRightWidth: '1.5px',
+                  transform: 'rotate(45deg)',
+                  flexShrink: 0,
+                },
+                '&[aria-expanded=true] > span::after': { transform: 'rotate(225deg)' },
+              }),
+            )}
             onClick={() => {
               setOpened((current) => (current === file.file ? null : file.file));
             }}
           >
             <ListRow label={formatFileName(file.name)} detail={formatFileSize(file.bytes)} />
           </button>
-          {opened === file.file ? <SentFile file={file.file} /> : null}
+          {opened === file.file ? (
+            <div
+              className={css({
+                backgroundColor: 'surface',
+                borderRadius: 'panelField',
+                padding: '2',
+                marginBottom: '2',
+                '& button > img': { maxHeight: '25dvh' },
+              })}
+            >
+              <SentFile file={file.file} />
+            </div>
+          ) : null}
         </div>
       ))}
     </section>

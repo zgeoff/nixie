@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { ignoreRejection } from '@zgeoff/std';
 import type { ClipboardEvent, ReactNode, RefObject } from 'react';
-import { use, useEffect, useRef, useState } from 'react';
+import { use, useEffect, useId, useRef, useState } from 'react';
 import { isMatching } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { ActionFailureError } from '../../system/act/action-failure-error.ts';
@@ -13,6 +13,7 @@ import { describePressError } from '../../system/errors/describe-press-error.ts'
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { buildPasteKeys } from './build-paste-keys.ts';
+import { focusHandBack } from './focus-hand-back.ts';
 import { STARTING, startLiveDesktop } from './start-live-desktop.ts';
 import type { LiveDesktopRun } from './start-live-desktop.ts';
 import { TakeOverRequestContext } from './take-over-request-context.ts';
@@ -28,13 +29,19 @@ const page = css({
   gap: '3',
   marginInline: 'auto',
   maxWidth: '6xl',
-  padding: '4',
+  padding: { base: '3', md: '5' },
+  minWidth: '0',
+  width: 'full',
+  overflowWrap: 'anywhere',
 });
 
 const screen = css({
   aspectRatio: '16 / 10',
-  backgroundColor: 'canvas',
-  borderColor: 'border.slip',
+  backgroundColor: 'bg.card',
+  minWidth: '0',
+  maxHeight: '75dvh',
+  '&:empty': { backgroundColor: 'bg.slip' },
+  borderColor: 'border.card',
   borderRadius: 'panel',
   borderWidth: 'thin',
   boxShadow: '5px 5px {colors.bg.slip}',
@@ -42,10 +49,10 @@ const screen = css({
   width: '100%',
 
   // The viewer's canvas shows no ring of its own.
-  '&:has(:focus-visible)': {
-    outline: '2px solid',
-    outlineColor: 'link',
-    outlineOffset: '2px',
+  '&:is(:focus-visible,:has(:focus-visible))': {
+    outline: '3px solid',
+    outlineColor: 'border.focus',
+    outlineOffset: '3px',
   },
 });
 
@@ -63,6 +70,8 @@ const LEFT_OUT =
 export function ComputerPage(props: ComputerPageProps): ReactNode {
   const nixie = useNixieClient();
   const request = use(TakeOverRequestContext);
+  const handBackButton = useRef<HTMLButtonElement>(null);
+  const keyboardHint = useId();
   const screenRef = useRef<HTMLDivElement>(null);
   const run = useRef<LiveDesktopRun | null>(null);
   const isHoldingNow = useRef(false);
@@ -137,7 +146,12 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
 
   const connectionID = desktop.connectionID;
   const isHandingBack = handBack.isPending || handBack.isSuccess;
-  const canTakeOver = desktop.status === 'watching' && desktop.holder === 'nobody';
+
+  const canTakeOver =
+    desktop.status === 'watching' && desktop.holder === 'nobody' && !takeOver.isPending;
+
+  const isOver =
+    desktop.status === 'ended' || desktop.status === 'failed' || desktop.status === 'refused';
 
   const pressTakeOver = (): void => {
     if (connectionID !== null) {
@@ -147,7 +161,12 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
   };
 
   useEffect(() => {
-    if (!request.isAsked || desktop.status !== 'watching') {
+    if (
+      !request.isAsked ||
+      desktop.status !== 'watching' ||
+      request.isChecking ||
+      !request.isCurrent()
+    ) {
       return;
     }
 
@@ -180,61 +199,81 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
     }
   };
 
-  const isOver =
-    desktop.status === 'ended' || desktop.status === 'failed' || desktop.status === 'refused';
-
   return (
     <main className={page}>
       <div className={pageStyles.rowHeader}>
-        <div>
-          <h1 className={pageStyles.heading}>Computer</h1>
-          <p className={pageStyles.muted} role="status">
-            {describeDesktop(desktop)}
-          </p>
-        </div>
-        <div className={pageStyles.actions}>
-          {isHolding ? (
-            <Pressable
-              kind="plain"
-              size="medium"
-              label="Hand back"
-              disabled={handBack.isPending}
-              onClick={() => {
-                if (connectionID !== null) {
-                  handBack.mutate(connectionID);
-                }
-              }}
-            />
-          ) : (
-            <Pressable
-              kind="sky"
-              size="medium"
-              label="Take over"
-              disabled={!canTakeOver || takeOver.isPending}
-              onClick={pressTakeOver}
-            />
-          )}
-          {isOver ? (
-            <Pressable
-              kind="plain"
-              size="medium"
-              label="Watch again"
-              onClick={() => {
-                setAttempt((earlier) => earlier + 1);
-              }}
-            />
-          ) : null}
-        </div>
+        <h1 className={pageStyles.heading}>Computer</h1>
+        {isOver ? null : (
+          <div className={pageStyles.actions}>
+            {isHolding ? (
+              <Pressable
+                kind="plain"
+                size="medium"
+                label="Hand back"
+                ref={handBackButton}
+                aria-keyshortcuts="Control+Alt+."
+                disabled={handBack.isPending}
+                onClick={() => {
+                  if (connectionID !== null) {
+                    handBack.mutate(connectionID);
+                  }
+                }}
+              />
+            ) : (
+              <Pressable
+                kind="sky"
+                size="medium"
+                label="Take over"
+                disabled={!canTakeOver}
+                onClick={pressTakeOver}
+              />
+            )}
+          </div>
+        )}
       </div>
-      {takeOver.isPending ? (
+      <div
+        className={
+          isOver
+            ? css({
+                backgroundColor: 'bg.slip',
+                padding: { base: '4', md: '6' },
+                display: 'flex',
+                gap: '4',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                borderRadius: 'panel',
+                justifyContent: 'space-between',
+                '& > p': { flex: '1 1 18rem', minWidth: '0' },
+              })
+            : pageStyles.rowHeader
+        }
+      >
+        <p role="status" className={isOver ? css({ textStyle: 'panelTitle' }) : pageStyles.muted}>
+          {describeDesktop(desktop)}
+        </p>
+        {isOver ? (
+          <Pressable
+            kind="sky"
+            size="medium"
+            label="Watch again"
+            onClick={() => {
+              takeOver.reset();
+              handBack.reset();
+
+              setAttempt((earlier) => earlier + 1);
+            }}
+          />
+        ) : null}
+      </div>
+      {takeOver.isPending && !isHolding && !isOver ? (
         <p role="status">The computer is yours once the assistant’s action ends.</p>
       ) : null}
       <PressWait press={takeOverPress} />
       <PressWait press={handBackPress} />
-      {takeOver.isError && !isHolding ? (
+      {takeOver.isError && !isHolding && takeOver.variables === connectionID ? (
         <p role="alert">{describeTakeOverError(takeOver.error)}</p>
       ) : null}
-      {handBack.isError ? (
+      {handBack.isError && handBack.variables === connectionID ? (
         <p role="alert">
           {describePressError('You did not hand the computer back.', handBack.error)}
         </p>
@@ -259,13 +298,26 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
           />
         </p>
       )}
+      {isHolding ? (
+        <p id={keyboardHint} className={pageStyles.muted}>
+          Click or tab into the desktop to type or paste. While it has focus, your keys go there,
+          including Tab and Escape. Press Ctrl+Alt+Period to focus Hand back, then Enter to return
+          control.
+        </p>
+      ) : null}
       <div
         aria-label="The computer's desktop"
+        aria-describedby={isHolding ? keyboardHint : undefined}
+        aria-busy={desktop.status !== 'watching'}
+        hidden={isOver}
         className={screen}
+        onKeyDownCapture={(event) => {
+          focusHandBack(event.nativeEvent, handBackButton.current);
+        }}
         onPaste={handlePaste}
         ref={screenRef}
         role="application"
-        tabIndex={0}
+        tabIndex={isHolding ? 0 : -1}
       />
     </main>
   );

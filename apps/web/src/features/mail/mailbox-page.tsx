@@ -1,27 +1,21 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { BackLink } from '../../system/design/back-link/back-link.tsx';
-import { SegmentedControl } from '../../system/design/segmented-control/segmented-control.tsx';
+import { SlippedCard } from '../../system/design/slipped-card/slipped-card.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { ConnectForm } from './connect-form.tsx';
 import { ConnectedMailbox } from './connected-mailbox.tsx';
 import { MailList } from './mail-list.tsx';
-import type { MailBox, Mailbox } from './types.ts';
-
-const BOXES = [
-  { value: 'received', label: 'Received' },
-  { value: 'sent', label: 'Sent' },
-] as const;
+import type { Mailbox } from './types.ts';
 
 // The assistant's own mailbox, and the mail that arrived there or went from it.
 export function MailboxPage(): ReactNode {
-  const [box, setBox] = useState<MailBox>('received');
-
   return (
     <main className={pageStyles.page}>
       <div className={pageStyles.rowHeader}>
@@ -31,8 +25,7 @@ export function MailboxPage(): ReactNode {
         </Link>
       </div>
       <MailboxConnection isSetup={false} />
-      <SegmentedControl label="Which mail to show" options={BOXES} value={box} onChange={setBox} />
-      <MailList box={box} key={box} />
+      <MailList />
     </main>
   );
 }
@@ -57,6 +50,10 @@ function MailboxConnection(props: MailboxConnectionProps): ReactNode {
   const nixie = useNixieClient();
   const mailbox = useQuery(buildOperationQuery(nixie, 'mail.read-mailbox', {}));
 
+  // Keep an unfinished setup form on a failed refresh. A disconnect needs a current address.
+  const keepDraft = props.isSetup && mailbox.data === null;
+  const current = mailbox.isError && !keepDraft ? undefined : mailbox.data;
+
   return (
     <>
       {mailbox.isPending ? <p className={pageStyles.muted}>Loading the mailbox…</p> : null}
@@ -74,27 +71,61 @@ function MailboxConnection(props: MailboxConnectionProps): ReactNode {
           </button>
         </p>
       ) : null}
-      {mailbox.data === undefined ? null : (
-        <MailboxPart mailbox={mailbox.data} isSetup={props.isSetup} />
+      {current === undefined ? null : (
+        <MailboxPart
+          mailbox={current}
+          isSetup={props.isSetup}
+          isStale={mailbox.isFetching || mailbox.isError}
+        />
       )}
     </>
   );
 }
 
 interface MailboxPartProps extends MailboxConnectionProps {
+  readonly isStale: boolean;
   readonly mailbox: Mailbox | null;
 }
 
 function MailboxPart(props: MailboxPartProps): ReactNode {
+  const isCatchingUp = useCatchingUp('mail.read-mailbox');
+  const isDisabled = props.isStale || isCatchingUp;
+
   if (!props.isSetup) {
     return props.mailbox === null ? (
-      <p className={pageStyles.muted}>
-        No mailbox connected. Open Mailbox settings to connect one.
-      </p>
+      <div>
+        <p>No mailbox connected. Open Mailbox settings to connect one.</p>
+        <p className={pageStyles.muted}>
+          You can still find mail nixie kept from earlier connections.
+        </p>
+      </div>
     ) : (
-      <p className={pageStyles.muted}>The assistant's mailbox is {props.mailbox.address}.</p>
+      <div>
+        <p>The assistant's mailbox is {props.mailbox.address}.</p>
+        <p className={pageStyles.muted}>
+          You can search mail from past connections too. Ask nixie to read a message.
+        </p>
+      </div>
     );
   }
 
-  return props.mailbox === null ? <ConnectForm /> : <ConnectedMailbox mailbox={props.mailbox} />;
+  return (
+    <SlippedCard variant="panel">
+      <div className={css({ padding: { base: '4', md: '6' } })}>
+        {props.mailbox === null ? (
+          <ConnectForm isDisabled={isDisabled} />
+        ) : (
+          <ConnectedMailbox
+            key={JSON.stringify([
+              props.mailbox.mailboxID,
+              props.mailbox.connectedAtMs,
+              props.mailbox.tokenFingerprint,
+            ])}
+            mailbox={props.mailbox}
+            isDisabled={isDisabled}
+          />
+        )}
+      </div>
+    </SlippedCard>
+  );
 }

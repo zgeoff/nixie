@@ -15,8 +15,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   the next turn. The event reaches the thread that placed the page or, when the user placed the
   page, the thread that published the widget. With neither, no thread hears it.
 - saved-layout: the assistant saves a layout under a name, and puts it back later.
-- widget-row: on `/screens`, each widget opens to its instances, their inputs, where they show, and
-  its files as text.
+- widget-row: on `/screens`, search by widget or instance name. Open a widget to inspect its files
+  and check each instance's inputs and where it appears.
 - forget: a retired widget has "Forget", then "Forget it for good".
 - site: by default, nixie asks for approval when the assistant publishes a widget that fetches from
   a site and again when it places the widget. Each card shows the address and, for a private source,
@@ -28,8 +28,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## How a user reaches it
 
-- Look at a wall screen, or open "Screen" in the main navigation.
-- Open "Screens" in the main navigation, under "Widgets".
+- Look at a wall display or open "Screen" in Tinker.
+- In Tinker, open "Screens". Under "Widgets", search for an instance and open its widget.
 
 ## How to drive it
 
@@ -45,6 +45,10 @@ bun verify action post-message --text 'Put the tides on my screen.'
 bun verify browser goto /my-screen
 bun verify browser snapshot --until-text 'North'
 ```
+
+To check the saved widget, open `/screens`. In "Search widgets", type `Harbour`. Open "Tides", then
+"index.html". Check that the file contains the refresh button. Return to `/my-screen` before the tap
+check.
 
 Queue the reply to the tap before you press "Refresh" in the page, by its ref, because no other
 locator looks inside a page. Read what the assistant heard with `model input`. To change the open

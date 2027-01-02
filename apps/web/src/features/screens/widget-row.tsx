@@ -13,7 +13,10 @@ export interface WidgetRowProps {
 }
 
 const inputsStyle = css({
-  backgroundColor: 'surface',
+  backgroundColor: 'bg.slip',
+  maxHeight: '14rem',
+  overflow: 'auto',
+  marginTop: '2',
   borderRadius: 'block',
   padding: '3',
   maxWidth: 'full',
@@ -37,36 +40,86 @@ export function WidgetRow(props: WidgetRowProps): ReactNode {
     isDraftShown || widget.publishedRevision === null ? widget.revision : widget.publishedRevision;
 
   return (
-    <li className={pageStyles.row}>
+    <li
+      className={css({
+        borderTopWidth: '1px',
+        borderColor: 'border.hairline',
+        minWidth: '0',
+        overflowWrap: 'anywhere',
+      })}
+    >
       <button
+        aria-label={widget.name}
+        aria-describedby={widget.widgetID}
         aria-expanded={isOpen}
         className={css({
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '2',
+          width: 'full',
+          gap: '3',
           textStyle: 'panelTitle',
           textAlign: 'start',
-          minHeight: '44px',
-          _hover: { color: 'link' },
+          minHeight: '56px',
+          paddingBlock: '2',
+          _hover: { '& > span:first-child': { textDecoration: 'underline' } },
         })}
         onClick={() => {
           setOpen(!isOpen);
         }}
         type="button"
       >
-        {widget.name}
-        <span aria-hidden="true" className={css({ color: 'text.muted', fontSize: 'xl' })}>
+        <span
+          className={css({
+            display: 'flex',
+            flex: '1',
+            minWidth: '0',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            columnGap: '3',
+          })}
+        >
+          <span>{widget.name}</span>
+          <span id={widget.widgetID} className={pageStyles.muted}>
+            {formatState(widget)}
+          </span>
+        </span>
+        <span
+          aria-hidden="true"
+          className={css({
+            width: '28px',
+            height: '25px',
+            flexShrink: '0',
+            display: 'grid',
+            placeItems: 'center',
+            borderRadius: '8px',
+            backgroundColor: 'bg.raised',
+            borderColor: 'border.press',
+            borderWidth: '1px',
+            boxShadow: '0 2px 0 {colors.lip.plain}',
+            '[aria-expanded=true] > &': {
+              backgroundColor: 'bright.sky',
+              color: 'text.onBright',
+              boxShadow: '0 2px 0 {colors.lip.sky}',
+            },
+          })}
+        >
           {isOpen ? '−' : '+'}
         </span>
       </button>
-      <span className={pageStyles.muted}>{formatState(widget)}</span>
       {isOpen ? (
-        <div className={pageStyles.stack}>
+        <div
+          className={css({
+            display: 'grid',
+            gap: '3',
+            gridTemplateColumns: 'minmax(0,1fr)',
+            paddingBottom: '5',
+          })}
+        >
           {widget.description === null ? null : <p>{widget.description}</p>}
-          <h3>Instances</h3>
+          <h3 className={css({ textStyle: 'panelTitle' })}>Instances</h3>
           {widget.instances.length === 0 ? <p className={pageStyles.muted}>None yet.</p> : null}
-          <ul className={pageStyles.list}>
+          <ul className={pageStyles.stack}>
             {widget.instances.map((instance) => (
               <li key={instance.instanceID}>
                 <strong>{instance.name}</strong>{' '}
@@ -81,18 +134,22 @@ export function WidgetRow(props: WidgetRowProps): ReactNode {
               </li>
             ))}
           </ul>
-          <h3>Files</h3>
-          {isDraftNewer ? (
-            <button
-              className={pageStyles.button}
-              onClick={() => {
-                setDraftShown(!isDraftShown);
-              }}
-              type="button"
-            >
-              {isDraftShown ? 'Show the published files' : 'Show the draft files'}
-            </button>
-          ) : null}
+          <div className={pageStyles.rowHeader}>
+            <h3 className={css({ textStyle: 'panelTitle' })}>
+              Files <span className={pageStyles.muted}>Revision {revision}</span>
+            </h3>
+            {isDraftNewer ? (
+              <button
+                className={pageStyles.button}
+                onClick={() => {
+                  setDraftShown(!isDraftShown);
+                }}
+                type="button"
+              >
+                {isDraftShown ? 'Show the published files' : 'Show the draft files'}
+              </button>
+            ) : null}
+          </div>
           <WidgetFiles key={revision} revision={revision} widgetID={widget.widgetID} />
           {widget.isRetired ? <WidgetForget widget={widget} /> : null}
         </div>

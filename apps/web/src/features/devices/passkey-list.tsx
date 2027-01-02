@@ -1,6 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
+import { Ground } from '../../system/design/ground/ground.tsx';
+import { ListHeading } from '../../system/design/list-heading/list-heading.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -18,37 +22,53 @@ export function PasskeyList(): ReactNode {
 
   return (
     <>
-      <p>
-        A passkey proves that you are there when something matters, and it opens a browser you
-        locked.
-      </p>
-      {listed.isPending ? <p className={pageStyles.muted}>Loading the passkeys…</p> : null}
+      <p>Use a passkey to unlock this browser and approve actions when nixie asks.</p>
+      {listed.isPending ? (
+        <p role="status" className={pageStyles.muted}>
+          Loading the passkeys…
+        </p>
+      ) : null}
       {listed.isError ? (
         <p role="alert">
           The passkeys did not load. {describeRequestError(listed.error)}{' '}
-          <button
-            className={pageStyles.button}
+          <Pressable
+            kind="plain"
+            size="medium"
+            label="Load them again"
+            disabled={listed.isFetching}
             onClick={() => {
               void listed.refetch();
             }}
-            type="button"
-          >
-            Load them again
-          </button>
+          />
         </p>
       ) : null}
       {listed.isSuccess && live.length === 0 ? (
-        <p className={pageStyles.muted}>You have no passkey yet.</p>
+        <p className={pageStyles.muted}>
+          {removed.length === 0 ? 'You have no passkey yet.' : 'You have no active passkeys.'}
+        </p>
       ) : null}
-      {passkeys.length === 0 ? null : (
-        <ul aria-label="Passkeys" className={pageStyles.list}>
-          {[...live, ...removed].map((passkey) => (
-            <PasskeyRow key={passkey.passkeyID} passkey={passkey} />
-          ))}
-        </ul>
+      {live.length === 0 ? null : (
+        <div>
+          <ListHeading title="Active" detail={live.length} />
+          <ul aria-label="Passkeys" className={pageStyles.list}>
+            {live.map((passkey) => (
+              <PasskeyRow key={passkey.passkeyID} passkey={passkey} isLast={live.length === 1} />
+            ))}
+          </ul>
+        </div>
       )}
-      {listed.isPending ? null : (
+      {removed.length === 0 ? null : (
+        <Disclosure label="Removed passkeys" detail={removed.length}>
+          <ul aria-label="Removed passkeys" className={pageStyles.list}>
+            {removed.map((passkey) => (
+              <PasskeyRow key={passkey.passkeyID} passkey={passkey} isLast={false} />
+            ))}
+          </ul>
+        </Disclosure>
+      )}
+      {listed.data === undefined ? null : (
         <>
+          <Ground />
           <h2 className={pageStyles.subheading}>Add a passkey</h2>
           <PasskeyAddForm hasLivePasskey={live.length > 0} />
         </>

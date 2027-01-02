@@ -62,7 +62,11 @@ function ReadSession(props: ReadSessionProps): ReactNode {
   return (
     <main className={pageStyles.page}>
       <BackLink to="/coding" label="Coding" />
-      {session.isPending ? <p className={pageStyles.muted}>Loading the session…</p> : null}
+      {session.isPending ? (
+        <p role="status" className={pageStyles.muted}>
+          Loading the session…
+        </p>
+      ) : null}
       {isGone ? <p role="alert">No session has this ID. It may be forgotten.</p> : null}
       {session.isError && !isGone ? (
         <CodingLoadFailure
@@ -93,20 +97,27 @@ function SessionView(props: SessionViewProps): ReactNode {
 
   return (
     <>
-      <h1 className={pageStyles.heading}>{formatOutsideText(session.name)}</h1>
+      <h1 className={pageStyles.heading}>{formatOutsideText(session.name) || 'Unnamed session'}</h1>
       <SessionFacts session={session} />
-      <SessionControls session={session} />
-      {session.brief === null || session.brief === '' ? null : (
-        <p className={words}>{session.brief}</p>
-      )}
+      <div className={pageStyles.actions}>
+        <SessionControls session={session} />
+        <ForgetControl onForgotten={props.onForgotten} session={session} />
+      </div>
       {!session.isFollowed || session.question === null ? null : (
-        <section aria-label="What it waits for">
+        <section
+          aria-label="What it waits for"
+          className={css({
+            borderInlineStartWidth: '5px',
+            borderColor: 'bright.yellow',
+            paddingInlineStart: '3',
+            display: 'grid',
+            gap: '1',
+          })}
+        >
           <h2 className={pageStyles.subheading}>What it waits for</h2>
           <p className={words}>{formatOutsideText(session.question)}</p>
         </section>
       )}
-      <ForgetControl onForgotten={props.onForgotten} session={session} />
-      <SessionHistory visit={props.visit} />
       {session.isFollowed ? (
         <SessionMessageBox codingID={session.codingID} />
       ) : (
@@ -114,6 +125,13 @@ function SessionView(props: SessionViewProps): ReactNode {
           nixie doesn’t follow this session, so it takes no message.
         </p>
       )}
+      {session.brief === null || session.brief === '' ? null : (
+        <section aria-label="Brief" className={css({ display: 'grid', gap: '2' })}>
+          <h2 className={pageStyles.subheading}>Brief</h2>
+          <p className={words}>{formatOutsideText(session.brief)}</p>
+        </section>
+      )}
+      <SessionHistory visit={props.visit} />
     </>
   );
 }

@@ -18,7 +18,19 @@ export function MomentNote(props: MomentPartProps): ReactNode {
 
   return (
     <section aria-label="Your note" className={pageStyles.stack}>
-      <h2 className={pageStyles.subheading}>Your note</h2>
+      <div className={pageStyles.rowHeader}>
+        <h2 className={pageStyles.subheading}>Your note</h2>
+        {isWriting ? null : (
+          <Pressable
+            kind="plain"
+            size="small"
+            label={note === null ? 'Add a note' : 'Edit the note'}
+            onClick={() => {
+              setWriting(true);
+            }}
+          />
+        )}
+      </div>
       {note === null ? null : (
         <div
           className={css({
@@ -29,7 +41,7 @@ export function MomentNote(props: MomentPartProps): ReactNode {
             gap: '8px',
           })}
         >
-          <p className={css({ whiteSpace: 'pre-wrap' })}>{note.text}</p>
+          <p className={css({ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' })}>{note.text}</p>
           <p className={pageStyles.muted}>
             Written <ShownTime atMs={note.atMs} />
           </p>
@@ -42,18 +54,7 @@ export function MomentNote(props: MomentPartProps): ReactNode {
           onCancel={stopWriting}
           onSaved={stopWriting}
         />
-      ) : (
-        <div>
-          <Pressable
-            kind="plain"
-            size="medium"
-            label={note === null ? 'Add a note' : 'Edit the note'}
-            onClick={() => {
-              setWriting(true);
-            }}
-          />
-        </div>
-      )}
+      ) : null}
     </section>
   );
 }

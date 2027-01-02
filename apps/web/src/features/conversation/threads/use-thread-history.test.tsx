@@ -240,7 +240,11 @@ test('it keeps a sent message forgotten on return before the stream reports the 
 
   await ctx.user.click(away);
 
-  const forget = await page.rendered.findByRole('button', { name: 'Forget' });
+  const actions = await page.rendered.findByRole('button', { name: 'Message actions' });
+
+  await ctx.user.click(actions);
+
+  const forget = await page.rendered.findByRole('menuitem', { name: 'Forget' });
 
   await ctx.user.click(forget);
 

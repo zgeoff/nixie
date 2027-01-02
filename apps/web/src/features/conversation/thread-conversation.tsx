@@ -20,10 +20,10 @@ import { Composer } from './composer/composer.tsx';
 import type { Draft } from './composer/types.ts';
 import { ConversationControls } from './controls/conversation-controls.tsx';
 import { HeldLine } from './controls/held-line.tsx';
+import { InspectionOptions } from './controls/inspection-options.tsx';
 import { useInterrupt } from './controls/use-interrupt.ts';
 import { ConversationList } from './conversation-list.tsx';
 import { ConversationScroller } from './conversation-scroller.tsx';
-import { InspectionSwitch } from './inspector/inspection-switch.tsx';
 import { ThreadRequestInspection } from './inspector/thread-request-inspection.tsx';
 import { isWorking } from './is-working.ts';
 import { pickWaitIdentity } from './pick-wait-identity.ts';
@@ -31,7 +31,7 @@ import { StartFreshControl } from './start-fresh-control.tsx';
 import { ThreadTopBar } from './thread-top-bar.tsx';
 import { ParticipantInterrupt } from './threads/participant-interrupt.tsx';
 import { pickParticipantActivity } from './threads/pick-participant-activity.ts';
-import type { Participant } from './threads/types.ts';
+import type { Participant, ThreadRead } from './threads/types.ts';
 import type { InboxPreview } from './threads/use-thread-previews.ts';
 import { toMessageAnchor } from './to-message-anchor.ts';
 import { toTimelineMessage } from './to-timeline-message.ts';
@@ -39,7 +39,6 @@ import { TurnTroubleNotice } from './turn-trouble-notice.tsx';
 import { placeInboxTurns } from './turns/place-inbox-turns.ts';
 import { placeSentFiles } from './turns/place-sent-files.ts';
 import { placeTurns } from './turns/place-turns.ts';
-import { TranscriptSwitch } from './turns/transcript-switch.tsx';
 import type { TurnEntry } from './turns/types.ts';
 import { useTranscriptSwitch } from './turns/use-transcript-switch.ts';
 import { useTurnWindows } from './turns/use-turn-windows.ts';
@@ -55,8 +54,6 @@ const layout = css({
   inset: '0',
   position: 'absolute',
 });
-
-const participants = css({ paddingInline: '4' });
 
 const composerBar = css({
   maxWidth: '720px',
@@ -80,6 +77,7 @@ const notice = css({
 const overThread = css({
   height: '0',
   position: 'relative',
+  zIndex: '1',
   '& > p': { backgroundColor: 'canvas' },
 });
 
@@ -113,7 +111,7 @@ export interface ThreadConversationProps {
   readonly inboxID: InboxID | null;
   readonly agentLabel?: string | undefined;
   readonly isSendDisabled?: boolean | undefined;
-  readonly header?: ReactNode;
+  readonly thread: ThreadRead['thread'] | undefined;
 
   // who takes part, with the controls that change it
   readonly participants?: ReactNode;
@@ -221,7 +219,6 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
   const storedTurn = running === undefined ? null : { turnID: running.turnID, text: '' };
   const turn = hasTurnEnded ? storedTurn : (conversation.turn ?? storedTurn);
   const retryWait = hasTurnEnded ? null : props.shownWait;
-  const hasTurn = turn !== null || retryWait !== null;
   const interrupt = useInterrupt(turn?.turnID ?? pickWaitIdentity(retryWait), inboxID);
   const inboxPreviews = props.previews ?? new Map<InboxID, InboxPreview>();
   const pending = usePendingMessages(conversation.messages, props.erasedMessageIDs, outbox);
@@ -255,8 +252,8 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
       })
     : [];
 
-  // In a group, the controls of the thread wait for the turn of any agent.
-  const hasThreadTurn = hasTurn || participantActivity.some((activity) => activity.shown !== null);
+  const hasParticipantTurn = participantActivity.some((activity) => activity.shown !== null);
+  const hasTurn = turn !== null || retryWait !== null || hasParticipantTurn;
 
   const replies = [
     ...conversation.replies,
@@ -302,26 +299,6 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
 
   // The composer and the unsent messages stay while the conversation loads or fails to, so a
   // slow or lost connection never hides words the owner has not sent.
-  const transcriptSwitch = (
-    <TranscriptSwitch
-      isOn={transcript.isOn}
-      onChange={(isOn) => {
-        transcript.setOn(isOn);
-
-        if (isOn) {
-          void readAgain(queryClient, buildOperationKey('agent.transcript'));
-        }
-      }}
-    />
-  );
-
-  const switches = (
-    <>
-      <InspectionSwitch />
-      {transcriptSwitch}
-    </>
-  );
-
   const content = (
     <main className={layout}>
       {inboxIDs
@@ -329,29 +306,35 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
         .map((id) => (
           <InboxApprovals key={id} inboxID={id} />
         ))}
-      <ThreadTopBar header={props.header} panels={props.panels}>
-        {props.participants === undefined ? null : (
-          <div className={participants}>{props.participants}</div>
-        )}
-        {props.settings === undefined ? null : <div className={participants}>{props.settings}</div>}
-        <StartFreshControl
-          hasTurn={hasThreadTurn}
-          isShown={members !== undefined}
-          messages={conversation.messages}
-          onStarted={readFreshStart}
-          threadID={threadID}
-        >
-          {switches}
-        </StartFreshControl>
-        {members === undefined ? null : (
-          <ConversationControls
-            hasTurn={hasThreadTurn}
-            inboxIDs={historicalInboxes}
-            threadID={threadID}
-          />
+      <ThreadTopBar
+        panels={props.panels}
+        participants={props.participants}
+        thread={props.thread}
+        people={props.members?.map((member) => props.names?.get(member.agentID) ?? 'Agent') ?? []}
+      >
+        {(isOpen, onClose) => (
+          <>
+            <InspectionOptions onClose={onClose} transcript={transcript} />
+            {props.settings}
+            {members === undefined ? null : (
+              <ConversationControls
+                threadID={threadID}
+                isOpen={isOpen}
+                hasTurn={hasTurn}
+                inboxIDs={historicalInboxes}
+              />
+            )}
+            <StartFreshControl
+              threadID={threadID}
+              isShown={members !== undefined}
+              hasTurn={hasTurn}
+              messages={conversation.messages}
+              onStarted={readFreshStart}
+            />
+          </>
         )}
       </ThreadTopBar>
-      {members === undefined ? null : <HeldLine hasTurn={hasThreadTurn} threadID={threadID} />}
+      {members === undefined ? null : <HeldLine hasTurn={hasTurn} threadID={threadID} />}
       {conversation.status === 'pending' ? (
         <p className={notice} role="status">
           Loading the conversation…
@@ -425,11 +408,7 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
           actors={actors}
           entries={pending.pendingEntries}
           filesAfter={placed.filesAfter}
-          isWorking={
-            isGroup
-              ? working && !participantActivity.some((activity) => activity.shown !== null)
-              : working
-          }
+          isWorking={isGroup ? working && !hasParticipantTurn : working}
           line={retryWait === null ? line : null}
           lines={conversation.hasEarlier ? dropEarliest(lines) : lines}
           messages={placed.messages}

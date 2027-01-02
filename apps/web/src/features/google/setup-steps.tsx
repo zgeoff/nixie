@@ -11,16 +11,40 @@ export interface SetupStepsProps {
 }
 
 const steps = css({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '6',
-  '& > li': { paddingBlock: '3', borderTopWidth: '1px', paddingInlineStart: '2' },
-  '& > li::marker': { fontFamily: 'name', fontWeight: 'bold', color: 'link' },
-  listStyleType: 'decimal',
-  paddingInlineStart: '5',
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0,1fr)',
+  counterReset: 'step',
+  listStyleType: 'none',
+  '& > li': {
+    counterIncrement: 'step',
+    paddingBlock: '4',
+    borderTopWidth: '1px',
+    borderColor: 'border.hairline',
+  },
+  '& h3': {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '3',
+    textStyle: 'panelTitle',
+    marginBottom: '2',
+  },
+  '& h3::before': {
+    content: 'counter(step)',
+    display: 'grid',
+    placeItems: 'center',
+    flexShrink: 0,
+    width: '32px',
+    height: '30px',
+    borderRadius: 'block',
+    backgroundColor: 'bright.sky',
+    color: 'text.onBright',
+    borderWidth: '1.5px',
+    borderColor: 'border.block',
+  },
+  '& > li:nth-last-child(-n + 2) h3::before': { backgroundColor: 'bright.pink' },
+  '& p': { maxWidth: '68ch' },
 });
 
-// The steps in Google's console that make a client, which the page shows until one is set.
 export function SetupSteps(props: SetupStepsProps): ReactNode {
   return (
     <ol aria-label="Setup steps" className={steps}>
@@ -32,7 +56,7 @@ export function SetupSteps(props: SetupStepsProps): ReactNode {
         <ConsoleLinks links={[{ label: 'Create a project', path: '/projectcreate' }]} />
       </Step>
       <Step title="Turn on the APIs">
-        <p>Turn on the Gmail, Google Calendar, Google Drive, Google Docs and Google Sheets APIs.</p>
+        <p>In that project, enable all five APIs.</p>
         <ConsoleLinks
           links={[
             { label: 'Gmail API', path: '/apis/library/gmail.googleapis.com' },
@@ -65,11 +89,22 @@ export function SetupSteps(props: SetupStepsProps): ReactNode {
         </p>
         <ConsoleLinks links={[{ label: 'Clients', path: '/auth/clients' }]} />
         <NixieAddresses setup={props.setup} />
-        <p>Then paste its client ID and its secret here.</p>
-        <ClientForm setup={props.setup} />
+        {props.setup.clientID === null ? (
+          <>
+            <p>Then paste its client ID and its secret here.</p>
+            <ClientForm setup={props.setup} />
+          </>
+        ) : null}
       </Step>
       <Step title="Connect an account">
-        <ConnectAccount setup={props.setup} />
+        {props.setup.clientID === null ? (
+          <ConnectAccount canSignIn={false} needsClient />
+        ) : (
+          <p>
+            Choose “Connect a Google account” at the top of this page. To renew a sign-in, choose
+            “Sign in again” beside that account.
+          </p>
+        )}
       </Step>
     </ol>
   );
@@ -80,13 +115,18 @@ interface StepProps {
   readonly children: ReactNode;
 }
 
-const stepTitle = css({ textStyle: 'panelTitle' });
-
 function Step(props: StepProps): ReactNode {
   return (
     <li aria-label={props.title}>
-      <div className={pageStyles.stack}>
-        <p className={stepTitle}>{props.title}</p>
+      <h3>{props.title}</h3>
+      <div
+        className={css({
+          display: 'grid',
+          gridTemplateColumns: 'minmax(0,1fr)',
+          gap: '2',
+          paddingInlineStart: { md: '44px' },
+        })}
+      >
         {props.children}
       </div>
     </li>
@@ -101,7 +141,19 @@ const consoleURL = 'https://console.cloud.google.com';
 
 function ConsoleLinks(props: ConsoleLinksProps): ReactNode {
   return (
-    <div className={pageStyles.actions}>
+    <div
+      className={css({
+        display: 'flex',
+        flexWrap: 'wrap',
+        columnGap: '5',
+        alignItems: 'center',
+        '& > a': {
+          display: 'inline-flex',
+          alignItems: 'center',
+          minHeight: { base: '32px', _touch: '44px' },
+        },
+      })}
+    >
       {props.links.map((link) => (
         <a
           className={pageStyles.link}

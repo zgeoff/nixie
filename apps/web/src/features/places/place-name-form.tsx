@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { NAME_LIMIT } from './constants.ts';
@@ -15,12 +15,24 @@ export interface PlaceNameFormProps {
 
 export function PlaceNameForm(props: PlaceNameFormProps): ReactNode {
   const [name, setName] = useState(props.name ?? '');
+  const field = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    field.current?.focus();
+  }, []);
+
   const words = name.trim();
 
   return (
     <form
       aria-label="Name this place"
       className={pageStyles.form}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          props.onClosed();
+        }
+      }}
       onSubmit={(event) => {
         event.preventDefault();
 
@@ -35,6 +47,8 @@ export function PlaceNameForm(props: PlaceNameFormProps): ReactNode {
     >
       <TextField
         label="Name"
+        ref={field}
+        disabled={props.isOff}
         autoComplete="off"
         maxLength={NAME_LIMIT}
         onChange={(event) => {

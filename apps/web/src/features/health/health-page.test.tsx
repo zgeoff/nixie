@@ -34,7 +34,7 @@ test('it draws the note of each part as written under its name, and no part that
   await ctx.page.findByText('Last mail read: 4 Mar 2031, 11:12.');
 
   expect({
-    lines: ctx.readLines('Health'),
+    lines: ctx.readLines('Notes from ready checks'),
     headings: ctx.page.getAllByRole('heading').map((heading) => heading.textContent),
   }).toStrictEqual({
     lines: [
@@ -42,7 +42,7 @@ test('it draws the note of each part as written under its name, and no part that
       ['Models', 'The orchard plan: signed in.'],
       ['Greenhouse', 'eGrow vents: shut.'],
     ],
-    headings: ['Health'],
+    headings: ['Health', 'Notes from ready checks'],
   });
 });
 
@@ -63,7 +63,10 @@ test('it names each part that is not ready with its reason, apart from the notes
 
   await ctx.page.findByRole('heading', { name: 'Not ready' });
 
-  expect({ notes: ctx.readLines('Health'), failing: ctx.readLines('Not ready') }).toStrictEqual({
+  expect({
+    notes: ctx.readLines('Notes from ready checks'),
+    failing: ctx.readLines('Not ready'),
+  }).toStrictEqual({
     notes: [['Models', 'No plan is signed in.']],
     failing: [
       ['Disk', 'The volume that holds nixie.db is 93% full'],
@@ -94,14 +97,14 @@ test('it asks you to reload when the read fails', async () => {
 
   const alert = await ctx.page.findByRole('alert');
 
-  expect(alert.textContent).toBe('The health did not load. Reload to try again.');
+  expect(alert.textContent).toBe('The health report did not load. Reload to try again.');
 });
 
 test('it says that it reads the health until nixie answers', async () => {
   const ctx = setupTest({ status: 'ready', parts: [] });
   const gate = ctx.stub.hold('health.read');
 
-  const waiting = await ctx.page.findByText('Reading the health…');
+  const waiting = await ctx.page.findByText('Reading the health report…');
 
   gate.resolve();
 
@@ -130,7 +133,7 @@ test('it refreshes the count and clears a resolved problem when you check again'
     ],
   });
 
-  await user.click(ctx.page.getByRole('button', { name: 'Check again' }));
+  await user.click(ctx.page.getByRole('button', { name: 'Reload' }));
   await ctx.page.findByText('2 of 2 ready');
 
   expect(ctx.page.queryByRole('heading', { name: 'Not ready' })).toBeNull();
@@ -151,4 +154,127 @@ test('it lets you read the names behind the count without hovering', async () =>
   await user.click(ctx.page.getByText('Ready checks'));
 
   expect(ctx.page.getByRole('list', { name: 'Ready checks' })).toHaveTextContent('GreenhouseShed');
+});
+
+test.each([
+  { status: 'ready', summary: 'nixie is ready' },
+  { status: 'degraded', summary: 'nixie is running with problems' },
+  { status: 'unready', summary: 'nixie is not ready' },
+] as const)('it shows the reported $status status independently of the count', async (scenario) => {
+  const ctx = setupTest({
+    status: scenario.status,
+    parts: [
+      { part: 'water', isReady: true },
+      { part: 'pump', isReady: false, reason: 'waiting for power' },
+    ],
+  });
+
+  await ctx.page.findByText('1 of 2 ready');
+
+  expect(ctx.page.getByRole('status')).toHaveTextContent(scenario.summary);
+});
+
+test('it keeps the previous report visible and marks it as old when a reload fails', async () => {
+  const ctx = setupTest({
+    status: 'unready',
+    parts: [{ part: 'pump', isReady: false, reason: 'waiting for power' }],
+  });
+
+  const user = userEvent.setup();
+
+  await ctx.page.findByText('Waiting for power');
+
+  ctx.stub.loseAnswer('health.read');
+
+  await user.click(ctx.page.getByRole('button', { name: 'Reload' }));
+
+  const alert = await ctx.page.findByRole('alert');
+
+  expect(ctx.page.getByText('Waiting for power')).toBeInTheDocument();
+  expect(alert).toHaveTextContent('Showing the previous report.');
+});
+
+test('it shows the reported status even when no checks ran and reloads the report', async () => {
+  const ctx = setupTest({ status: 'ready', parts: [] });
+  const user = userEvent.setup();
+
+  await ctx.page.findByText('No checks reported.');
+
+  expect(ctx.page.getByRole('status')).toHaveTextContent('nixie reports ready');
+
+  ctx.stub.updateValue('health.read', {
+    status: 'ready',
+    parts: [{ part: 'pump', isReady: true }],
+  });
+
+  await user.click(ctx.page.getByRole('button', { name: 'Reload' }));
+
+  const summary = await ctx.page.findByText('1 of 1 ready');
+
+  expect(summary).toBeInTheDocument();
+});
+
+test('it keeps the last result on screen during a reload', async () => {
+  const ctx = setupTest({
+    status: 'ready',
+    parts: [{ part: 'pump', isReady: true }],
+  });
+
+  const user = userEvent.setup();
+
+  await ctx.page.findByText('1 of 1 ready');
+
+  const gate = ctx.stub.hold('health.read');
+
+  await user.click(ctx.page.getByRole('button', { name: 'Reload' }));
+
+  const waiting = await ctx.page.findByRole('button', { name: 'Reloading…' });
+
+  gate.resolve();
+
+  expect(waiting).toBeDisabled();
+  expect(ctx.page.getByText('1 of 1 ready')).toBeInTheDocument();
+});
+
+test('it removes the previous report warning and shows the new result on retry', async () => {
+  const ctx = setupTest({
+    status: 'unready',
+    parts: [{ part: 'pump', isReady: false, reason: 'waiting for power' }],
+  });
+
+  const user = userEvent.setup();
+
+  await ctx.page.findByText('Waiting for power');
+
+  ctx.stub.loseAnswer('health.read');
+
+  await user.click(ctx.page.getByRole('button', { name: 'Reload' }));
+  await ctx.page.findByRole('alert');
+
+  ctx.stub.updateValue('health.read', {
+    status: 'ready',
+    parts: [{ part: 'pump', isReady: true }],
+  });
+
+  await user.click(ctx.page.getByRole('button', { name: 'Reload' }));
+  await ctx.page.findByText('1 of 1 ready');
+
+  expect(ctx.page.queryByRole('alert')).toBeNull();
+});
+
+test('it leaves ready checks with notes visible and expands only the others', async () => {
+  const ctx = setupTest({
+    status: 'ready',
+    parts: [
+      { part: 'water', isReady: true, note: 'Water was topped up.' },
+      { part: 'pump', isReady: true },
+    ],
+  });
+
+  const user = userEvent.setup();
+
+  await ctx.page.findByText('Water was topped up.');
+  await user.click(ctx.page.getByText('Other ready checks'));
+
+  expect(ctx.page.getByRole('list', { name: 'Other ready checks' })).toHaveTextContent(/^Pump$/u);
 });

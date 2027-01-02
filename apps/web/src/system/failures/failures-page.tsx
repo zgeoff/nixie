@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
+import { Pressable } from '../design/pressable/pressable.tsx';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { useEachMinute } from '../utils/use-each-minute.ts';
@@ -27,22 +28,38 @@ export function FailuresPage(): ReactNode {
   return (
     <main className={pageStyles.page}>
       <h1 className={pageStyles.heading}>What keeps failing</h1>
-      {status.isPending ? <p className={pageStyles.muted}>Loading what keeps failing…</p> : null}
+      {status.isPending ? (
+        <p role="status" className={pageStyles.muted}>
+          Loading what keeps failing…
+        </p>
+      ) : null}
       {status.isError ? (
-        <p role="alert">
-          The list did not load. {describeRequestError(status.error)}{' '}
-          <button
+        <div role="alert" className={pageStyles.rowHeader}>
+          <p>
+            {status.data === undefined
+              ? 'The list did not load.'
+              : 'The list could be out of date.'}{' '}
+            {describeRequestError(status.error)}
+          </p>
+          <Pressable
+            kind="plain"
+            size="small"
+            label="Load it again"
+            disabled={status.isFetching}
             onClick={() => {
               void status.refetch();
             }}
             type="button"
-          >
-            Load it again
-          </button>
-        </p>
+          />
+        </div>
       ) : null}
-      {status.isSuccess && failing.length === 0 ? (
-        <p className={pageStyles.muted}>Nothing keeps failing.</p>
+      {status.isSuccess && failing.length === 0 && refusedPlaces.length === 0 ? (
+        <div role="status" className={pageStyles.stack}>
+          <p className={pageStyles.subheading}>Nothing keeps failing.</p>
+          <p className={pageStyles.muted}>
+            You’ll find background work that needs attention here. This page updates automatically.
+          </p>
+        </div>
       ) : null}
       <ul aria-label="What keeps failing" className={pageStyles.list}>
         {failing.map((entry) => (
@@ -57,6 +74,9 @@ export function FailuresPage(): ReactNode {
       {refusedPlaces.length === 0 ? null : (
         <section className={pageStyles.stack}>
           <h2 className={pageStyles.subheading}>Refused places</h2>
+          <p className={pageStyles.muted}>
+            Your rules kept this background work from reaching these places.
+          </p>
           <ul aria-label="Refused places" className={pageStyles.list}>
             {refusedPlaces.map((place, index) => (
               <li className={pageStyles.row} key={index}>

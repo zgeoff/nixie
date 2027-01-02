@@ -514,3 +514,30 @@ test('it keeps warnings outside a long action list and shows the whole rule when
 
   expect(page.getByText(/Ask before garden.sow/u).closest('details')).toBeNull();
 });
+
+test('it filters by decision and finds a rule by a note outside its sentence', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('rules.list', [
+    buildMockListedRule(),
+    buildMockListedRule({
+      rule: 'rul_2',
+      body: { name: 'outdoor watering', ruling: 'deny', note: 'Drought restrictions' },
+      words: { words: 'Deny garden.water.' },
+    }),
+  ]);
+
+  const page = ctx.renderPage();
+
+  await page.findByRole('link', { name: 'outdoor watering' });
+  await ctx.user.type(page.getByRole('searchbox'), 'drought');
+
+  expect(page.getByRole('link', { name: 'outdoor watering' })).toBeInTheDocument();
+  expect(page.queryByRole('link', { name: 'seed orders' })).toBeNull();
+
+  await ctx.user.click(page.getByRole('button', { name: 'Clear the search' }));
+  await ctx.user.click(page.getByRole('button', { name: /^Refuse/u }));
+
+  expect(page.getByRole('link', { name: 'outdoor watering' })).toBeInTheDocument();
+  expect(page.queryByRole('link', { name: 'seed orders' })).toBeNull();
+});

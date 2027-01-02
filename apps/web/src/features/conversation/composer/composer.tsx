@@ -1,14 +1,15 @@
 import type { ClipboardEvent, DragEvent, KeyboardEvent, ReactNode } from 'react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { css } from '../../../styled-system/css';
 import { MessageBox } from '../../../system/design/message-box/message-box.tsx';
 import { Pressable } from '../../../system/design/pressable/pressable.tsx';
+import { subscribeToDismissal } from '../../../system/shell/subscribe-to-dismissal.ts';
 import { useConversationCatchingUp } from '../use-conversation-catching-up.ts';
 import { AttachedFiles } from './attached-files.tsx';
 import { buildSpanState } from './build-span-state.ts';
 import { EMPTY_DRAFT, PICTURE_LIMITS, RECORDING_LIMITS } from './constants.ts';
 import { FilePickers } from './file-pickers.tsx';
-import { readAttachedFiles } from './read-attached-files.ts';
+import { describeAttachmentLimits, readAttachedFiles } from './read-attached-files.ts';
 import { readPicture } from './read-picture.ts';
 import { toComposedMessage } from './to-composed-message.ts';
 import type { AttachedFile, ComposedMessage, Draft } from './types.ts';
@@ -32,22 +33,24 @@ export interface ComposerProps {
 const composer = css({ display: 'flex', flexDirection: 'column', gap: '2' });
 
 const attachPanel = css({
-  backgroundColor: 'surface',
-  borderColor: 'border',
+  backgroundColor: 'bg.card',
+  borderColor: 'border.slip',
   borderRadius: '2xl',
-  borderWidth: '1px',
-  boxShadow: 'md',
+  borderWidth: 'thin',
+  boxShadow: 'inset 0 0 0 0.75px {colors.border.slip}, 5px 5px {colors.bg.slip}',
   bottom: 'calc(100% + token(spacing.2))',
   display: 'flex',
   flexDirection: 'column',
-  gap: '2',
-  insetInlineStart: '0',
+  gap: '3',
+  insetInlineStart: '-2',
   maxHeight: '50dvh',
-  maxWidth: 'calc(100vw - token(spacing.12))',
+  maxWidth: 'calc(100vw - 3rem)',
   overflowY: 'auto',
-  padding: '4',
+  overscrollBehavior: 'contain',
+  scrollbarWidth: 'thin',
+  padding: '3',
   position: 'absolute',
-  width: 'max-content',
+  width: '18rem',
   zIndex: '4',
 });
 
@@ -61,6 +64,18 @@ export function Composer(props: ComposerProps): ReactNode {
   const [notices, setNotices] = useState<readonly string[]>([]);
   const [opening, setOpening] = useState(0);
   const isOpening = opening > 0;
+  const limits = describeAttachmentLimits(props.draft.files);
+  const isSendDisabled = isOpening || props.isSendDisabled === true || limits.length > 0;
+
+  useEffect(() => {
+    const menu = attachMenu.current;
+
+    return subscribeToDismissal(menu, () => {
+      if (menu?.open === true) {
+        menu.open = false;
+      }
+    });
+  }, []);
 
   const attach = async (picked: readonly File[]): Promise<void> => {
     if (picked.length === 0) {
@@ -91,6 +106,16 @@ export function Composer(props: ComposerProps): ReactNode {
   return (
     <form
       className={composer}
+      onKeyDown={(event) => {
+        const menu = attachMenu.current;
+
+        if (event.key === 'Escape' && menu?.open === true) {
+          event.stopPropagation();
+
+          menu.open = false;
+          menu.querySelector('summary')?.focus();
+        }
+      }}
       onDragOver={handleDragOver}
       onDrop={(event) => {
         startAttach(readDroppedFiles(event));
@@ -98,9 +123,8 @@ export function Composer(props: ComposerProps): ReactNode {
       onSubmit={(event) => {
         event.preventDefault();
 
-        // Enter submits even while the button is off, so this waits for a picture that still opens.
-        const message =
-          isOpening || props.isSendDisabled === true ? null : toComposedMessage(props.draft);
+        // Enter can submit even while the button is disabled.
+        const message = isSendDisabled ? null : toComposedMessage(props.draft);
 
         if (message === null) {
           return;
@@ -123,7 +147,12 @@ export function Composer(props: ComposerProps): ReactNode {
           }));
         }}
       />
-      {notices.map((notice) => (
+      {isOpening ? (
+        <p className={muted} role="status">
+          Preparing attachments…
+        </p>
+      ) : null}
+      {[...new Set([...limits, ...notices])].map((notice) => (
         <p className={muted} key={notice} role="status">
           {notice}
         </p>
@@ -142,7 +171,7 @@ export function Composer(props: ComposerProps): ReactNode {
       <MessageBox
         menuRef={attachMenu}
         sendLabel={props.sendLabel}
-        isSendDisabled={isOpening || props.isSendDisabled === true}
+        isSendDisabled={isSendDisabled}
         menu={
           <div className={attachPanel}>
             <FilePickers
@@ -151,7 +180,9 @@ export function Composer(props: ComposerProps): ReactNode {
                 startAttach(picked);
               }}
             />
-            <VoiceTypingControl />
+            <div className={css({ borderTopWidth: '1px', borderColor: 'border', paddingTop: '3' })}>
+              <VoiceTypingControl />
+            </div>
           </div>
         }
         aria-label="Message"
@@ -188,6 +219,7 @@ function buildAttachedFiles(
 ): Draft['files'] {
   return [...attached, ...opened].filter(
     (file, index, files) =>
+      index < attached.length ||
       file.kind === 'file' ||
       files.slice(0, index).filter((earlier) => earlier.kind === file.kind).length <
         fileLimits[file.kind],

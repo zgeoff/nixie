@@ -1,7 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { css } from '../../../styled-system/css';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
 import { readAgain } from '../../../system/act/read-again.ts';
 import { useActors } from '../../../system/actors/use-actors.ts';
@@ -17,22 +16,12 @@ import type { ThreadID } from '../types.ts';
 import { useOutbox } from '../use-outbox.ts';
 import { ThreadHeartbeat } from './thread-heartbeat.tsx';
 import { ThreadParticipantControls } from './thread-participant-controls.tsx';
-import { ThreadsLink } from './threads-link.tsx';
 import { toThreadMessage } from './to-thread-message.ts';
 import type { Participant } from './types.ts';
 import { useThreadAgents } from './use-thread-agents.ts';
 import { useThreadDraft } from './use-thread-draft.ts';
 import { useThreadHistory } from './use-thread-history.ts';
 import { useThreadPreviews } from './use-thread-previews.ts';
-
-const heading = css({
-  flex: '1',
-  textStyle: 'listTitle',
-  _phone: { textStyle: 'listTitlePhone' },
-  lineClamp: '2',
-  minWidth: '0',
-  overflowWrap: 'anywhere',
-});
 
 const noParticipants: readonly Participant[] = [];
 
@@ -42,8 +31,7 @@ export interface ThreadPageProps {
 }
 
 export function ThreadPage(props: ThreadPageProps): ReactNode {
-  const threadID = props.threadID;
-  const isOriginal = threadID === CONVERSATION_THREAD_ID;
+  const linkedThreadID = props.threadID;
   const linkedMessageID = props.linkedMessageID;
   const queryClient = useQueryClient();
   const actors = useActors();
@@ -58,14 +46,18 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
     setErased((current) => (current.includes(messageID) ? current : [...current, messageID]));
   }, []);
 
-  const read = useThreadHistory(threadID, onErased);
+  const read = useThreadHistory(linkedThreadID, onErased);
   const history = read.history;
   const thread = history.data?.pages[0]?.thread;
+
+  // A link can name a participant's inbox. Only the history read takes an inbox as an alias.
+  const threadID = thread?.threadID ?? linkedThreadID;
+  const isOriginal = threadID === CONVERSATION_THREAD_ID;
   const participants = thread?.participants ?? noParticipants;
   const [member] = participants;
   const membershipVersion = thread?.membershipVersion;
   const inboxID = member?.inboxID ?? (isOriginal ? CONVERSATION_THREAD_ID : null);
-  const draft = useThreadDraft(threadID, membershipVersion);
+  const draft = useThreadDraft(threadID, membershipVersion, linkedThreadID);
   const draftMembershipVersion = draft.draftMembershipVersion;
   const currentFields = membershipVersion === undefined ? undefined : { membershipVersion };
 
@@ -170,9 +162,12 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
         refreshed.current.add(entry.message.clientActionID);
       }
 
-      void readAgain(queryClient, [...buildOperationKey('conversation.read-thread'), threadID]);
+      void readAgain(queryClient, [
+        ...buildOperationKey('conversation.read-thread'),
+        linkedThreadID,
+      ]);
     }
-  }, [pendingEntries, queryClient, threadID]);
+  }, [pendingEntries, queryClient, linkedThreadID]);
 
   const entries = outbox.entries.filter(
     (entry) =>
@@ -255,12 +250,7 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
           void readOn();
         },
       }}
-      header={
-        <>
-          <ThreadsLink />
-          {thread === undefined ? null : <h1 className={heading}>{thread.subject}</h1>}
-        </>
-      }
+      thread={thread}
       participants={
         thread === undefined ? undefined : (
           <ThreadParticipantControls

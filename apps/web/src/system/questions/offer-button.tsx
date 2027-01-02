@@ -4,6 +4,7 @@ import { PressWait } from '../act/press-wait.tsx';
 import { runOperation } from '../act/run-operation.ts';
 import { usePress } from '../act/use-press.ts';
 import { describePressError } from '../errors/describe-press-error.ts';
+import { pageStyles } from '../shell/page-styles.ts';
 import type { CardOffer } from './collect-card-offers.ts';
 import type { Question } from './types.ts';
 
@@ -38,6 +39,7 @@ export function OfferButton(props: OfferButtonProps): ReactNode {
   return (
     <>
       <button
+        className={pageStyles.button}
         disabled={props.isDisabled || run.isPending}
         onClick={() => {
           run.mutate();

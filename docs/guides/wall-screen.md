@@ -19,7 +19,8 @@ on it and passes on a tap, and it never opens your other pages.
 3. Type the code in "Enrolment code".
 4. In "Device name", type a name such as `Kitchen wall`. Then press "Enrol".
 5. Press "Switch on screen".
-6. Touch the screen, and press "Full screen". The buttons go again 4 seconds after a touch.
+6. Tap the screen or press Tab. If "Full screen" appears, press it. The controls stay visible while
+   they have keyboard focus.
 7. Ask the assistant to show something, such as "Put 'Tea is ready' on the kitchen wall for 10
    minutes."
 
@@ -27,6 +28,10 @@ If the tablet loses its connection, you'll see pending changes when it reconnect
 place a page in a region for a set time while the tablet is offline, the timer starts when it
 reconnects. If you switched the screen off, switch it back on before asking the assistant to show
 something there. When the tablet has been away for 30 days, sign it in again.
+
+To check a display, open "Screens" in Tinker. After rotating the tablet, press "Refresh" under "Your
+displays". Under "Widgets", search by widget or instance name. Open the matching widget to see where
+each instance appears.
 
 To take the screen away, find it on the "Screens" page and press "Remove", then "Remove it".
 

@@ -2,48 +2,63 @@ import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { DrawnScreen } from './drawn-screen.tsx';
+import { pickSurface } from './pick-surface.ts';
+import { ScreenConnection } from './screen-connection.tsx';
 import { ScreenSwitch } from './screen-switch.tsx';
 import { useScreenFeed } from './use-screen-feed.ts';
 
 // All the room below the bar, which the shell gives a page that takes it whole.
 const whole = css({ inset: '0', position: 'absolute' });
 
-const note = css({
-  backgroundColor: 'black',
-  color: 'white',
-  fontSize: 'sm',
-  insetBlockStart: '2',
-  insetInlineStart: '2',
-  paddingBlock: '1',
-  paddingInline: '3',
+const empty = css({
   position: 'absolute',
-  zIndex: '1',
+  inset: '0',
+  backgroundColor: 'bg.page',
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  justifyContent: 'safe center',
+  gap: '3',
+  padding: '5',
+  textAlign: 'center',
+  overflow: 'auto',
+  overflowWrap: 'anywhere',
 });
 
 // What this browser's own screen shows, inside the app.
 export function OwnScreenPage(): ReactNode {
   const held = useScreenFeed();
-  const connection = held.state.connection;
   const scene = held.state.scene;
 
-  if (scene !== null && !scene.isOn) {
+  if (scene === null || !scene.isOn) {
     return (
-      <main className={pageStyles.page}>
-        <h1 className={pageStyles.heading}>Screen</h1>
-        <p>The screen of this browser is off, so the assistant can’t put anything on it.</p>
-        <ScreenSwitch isOn={false} />
+      <main className={empty}>
+        <h1 className={pageStyles.heading}>{scene?.name ?? 'Screen'}</h1>
+        <ScreenConnection state={held.state} />
+        {scene === null ? null : (
+          <>
+            <p>The screen of this browser is off, so the assistant can’t put anything on it.</p>
+            <ScreenSwitch isOn={false} />
+          </>
+        )}
       </main>
     );
   }
 
+  const surface = pickSurface(scene);
+
   return (
     <main aria-label="Screen" className={whole}>
-      {connection === 'open' ? null : (
-        <p className={note} role="status">
-          {connection === 'refused' ? 'nixie refused this screen.' : 'Connecting to nixie…'}
-        </p>
-      )}
-      {scene === null ? null : <DrawnScreen feed={held.feed} scene={scene} />}
+      <ScreenConnection state={held.state} />
+      <DrawnScreen feed={held.feed} scene={scene} />
+      {surface.kind === 'blocks' && surface.blocks.length === 0 ? (
+        <div className={empty}>
+          <h1 className={pageStyles.subheading}>Nothing on this screen yet</h1>
+          <p className={pageStyles.muted}>
+            Ask nixie to show a picture, text or a widget on {scene.name}.
+          </p>
+        </div>
+      ) : null}
     </main>
   );
 }

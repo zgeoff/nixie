@@ -2,9 +2,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { MOMENT_SUBJECT_TYPE } from './constants.ts';
 
 export interface MomentForgetControlProps {
@@ -20,16 +20,17 @@ export function MomentForgetControl(props: MomentForgetControlProps): ReactNode 
 
   if (version === null) {
     return (
-      <button
-        className={pageStyles.button}
+      <Pressable
+        kind="plain"
+        size="small"
+        label="Forget this moment"
+
         disabled={isCatchingUp}
         onClick={() => {
           setVersion(props.version);
         }}
         type="button"
-      >
-        Forget this moment
-      </button>
+      />
     );
   }
 

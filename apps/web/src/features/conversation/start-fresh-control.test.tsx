@@ -5,6 +5,9 @@ import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { StartFreshControl } from './start-fresh-control.tsx';
 import { buildMockMessage } from './test-utils/build-mock-message.ts';
+import { buildMockThreadMessage } from './test-utils/build-mock-thread-message.ts';
+import { buildMockThreadRead } from './test-utils/build-mock-thread-read.ts';
+import { renderConversation } from './test-utils/render-conversation.tsx';
 
 test.each([
   { name: 'the conversation has no messages', messages: [], hasTurn: false },
@@ -123,4 +126,66 @@ test('it says so at once when you press it offline', async () => {
   const status = await rendered.findByRole('status');
 
   expect(status).toHaveTextContent(/^The fresh start did not go through\./u);
+});
+
+test('it explains what agents keep before you start fresh', () => {
+  const rendered = render(
+    <StartFreshControl
+      isShown
+      threadID="conversation"
+      hasTurn={false}
+      messages={[buildMockMessage()]}
+      onStarted={() => Promise.resolve()}
+    />,
+    { nixie: buildStubNixie({}).nixie },
+  );
+
+  expect(rendered.getByRole('button', { name: 'Start fresh' })).toHaveAccessibleDescription(
+    'Agents keep memories and skip earlier messages. You can still read them.',
+  );
+});
+
+test('it keeps Start fresh off while only the second agent has a turn', async () => {
+  const user = userEvent.setup();
+  const thread = buildMockThreadRead().thread;
+
+  const stub = buildStubNixie({
+    'conversation.read-thread': buildMockThreadRead({
+      thread: {
+        ...thread,
+        participants: [
+          ...thread.participants,
+          {
+            threadID: thread.threadID,
+            inboxID: 'guest-inbox',
+            agentID: 'guest',
+            membershipID: 'guest-member',
+            model: null,
+          },
+        ],
+      },
+      messages: [buildMockThreadMessage({ text: 'Check the side gate.' })],
+    }),
+    'agent.transcript': [],
+    'agent.turns': [],
+    'kernel.actors': [],
+    'kernel.questions': [],
+    'threads.list-waits': [],
+  });
+
+  const page = renderConversation(stub);
+
+  await page.rendered.findByText('Check the side gate.');
+  await user.click(page.rendered.getByText('Options'));
+
+  const start = page.rendered.getByRole('button', { name: 'Start fresh' });
+
+  expect(start).toBeEnabled();
+
+  page.open();
+  page.preview({ kind: 'turn-started', threadID: 'guest-inbox', turnID: 'guest-turn' });
+
+  await page.rendered.findByRole('button', { name: 'Interrupt Agent' });
+
+  expect(start).toBeDisabled();
 });

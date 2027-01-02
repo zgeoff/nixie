@@ -6,6 +6,7 @@ const rowStyles = css({
   alignItems: 'center',
   display: 'flex',
   flexShrink: 0,
+  maxWidth: 'full',
   gap: '12px',
   flexWrap: 'wrap',
 });
@@ -57,7 +58,8 @@ export function ConfirmButtons(props: ConfirmButtonsProps) {
       />
       <Pressable
         disabled={pending}
-        autoFocus
+        data-dialog-focus=""
+        ref={focusCancel}
         kind="plain"
         label={cancelLabel}
         onClick={onCancel}
@@ -65,4 +67,11 @@ export function ConfirmButtons(props: ConfirmButtonsProps) {
       />
     </div>
   );
+}
+
+function focusCancel(button: HTMLButtonElement | null) {
+  // The dialog records the previous focus before it opens and focuses the safe choice itself.
+  if (button?.closest('dialog') === null) {
+    button.focus();
+  }
 }

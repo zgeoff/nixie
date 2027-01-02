@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { MomentDraftConflict } from './moment-draft-conflict.tsx';
 import type { MomentPartProps } from './types.ts';
@@ -51,6 +52,13 @@ function TitleForm(props: TitleFormProps): ReactNode {
   const moment = props.moment;
   const draft = useMomentDraft(moment.title);
   const change = useMomentChange('moments.edit', moment, props.onClosed);
+  const field = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    field.current?.focus();
+    field.current?.select();
+  }, []);
+
   const title = draft.value.trim();
   const isOutdated = draft.isOutdated && !change.isPending;
 
@@ -60,11 +68,17 @@ function TitleForm(props: TitleFormProps): ReactNode {
       className={pageStyles.form}
       onSubmit={(event) => {
         event.preventDefault();
-        change.send({ momentID: moment.momentID, version: moment.version, title });
+
+        if (title !== '' && !isOutdated && !change.isOff) {
+          change.send({ momentID: moment.momentID, version: moment.version, title });
+        }
       }}
     >
-      <input
-        aria-label="Title"
+      <TextField
+        ref={field}
+        label="Title"
+        readOnly={change.isPending}
+        placeholder="Give this moment a title"
         maxLength={longestTitle}
         onChange={(event) => {
           draft.change(event.target.value);

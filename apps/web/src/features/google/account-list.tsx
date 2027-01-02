@@ -7,6 +7,7 @@ import { describeGoogleAnswer } from './describe-google-answer.ts';
 import type { GoogleAccounts } from './types.ts';
 
 export interface AccountListProps {
+  readonly canSignIn: boolean;
   readonly listed: GoogleAccounts;
 }
 
@@ -26,6 +27,7 @@ export function AccountList(props: AccountListProps): ReactNode {
           {accounts.map((account) => (
             <AccountRow
               account={account}
+              canSignIn={props.canSignIn}
               key={account.accountID}
               onForgotten={() => {
                 setDidForget(true);
@@ -35,14 +37,19 @@ export function AccountList(props: AccountListProps): ReactNode {
         </ul>
       )}
       {forgotten.length === 0 ? null : (
-        <ul aria-label="Forgotten accounts" className={pageStyles.list}>
-          {forgotten.map((account, index) => (
-            <li className={pageStyles.row} key={index}>
-              <span>nixie erased an account that you forgot.</span>
-              <span className={pageStyles.muted}>{describeGoogleAnswer(account.googleAnswer)}</span>
-            </li>
-          ))}
-        </ul>
+        <>
+          <h2 className={pageStyles.subheading}>Forgotten accounts</h2>
+          <ul aria-label="Forgotten accounts" className={pageStyles.list}>
+            {forgotten.map((account, index) => (
+              <li className={pageStyles.row} key={index}>
+                <span>nixie erased an account that you forgot.</span>
+                <span className={pageStyles.muted}>
+                  {describeGoogleAnswer(account.googleAnswer)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       {didForget ? <AfterForgetLines /> : null}
     </>

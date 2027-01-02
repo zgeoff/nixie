@@ -62,7 +62,11 @@ test('it keeps the skill you were typing when it can no longer read the skills',
   const user = userEvent.setup();
   const rendered = renderWithRouter(<SkillsPage />, { nixie: stub.nixie });
 
-  const name = await rendered.findByLabelText('Name');
+  const add = await rendered.findByRole('button', { name: 'Add a skill' });
+
+  await user.click(add);
+
+  const name = rendered.getByLabelText('Name');
 
   await user.type(name, 'tides');
 
@@ -97,7 +101,11 @@ test('it filters the skill list by description without clearing a draft or revea
   const user = userEvent.setup();
   const rendered = renderWithRouter(<SkillsPage />, { nixie: stub.nixie });
 
-  const name = await rendered.findByLabelText('Name');
+  const add = await rendered.findByRole('button', { name: 'Add a skill' });
+
+  await user.click(add);
+
+  const name = rendered.getByLabelText('Name');
 
   await user.type(name, 'baskets');
   await user.type(rendered.getByRole('searchbox', { name: 'Find a skill' }), 'Coast');
@@ -134,4 +142,35 @@ test('it keeps a pending switch and reports a failed change across searches', as
   const alert = await page.findByRole('alert');
 
   expect(alert).toHaveTextContent('The switch did not change.');
+});
+
+test('it finds skills by an exact tool name as you type', async () => {
+  const stub = buildStubNixie({
+    'skills.list': { skills: [buildMockListedSkill({ coveredTools: ['weather_read'] })] },
+  });
+
+  const user = userEvent.setup();
+  const rendered = renderWithRouter(<SkillsPage />, { nixie: stub.nixie });
+
+  const search = await rendered.findByRole('searchbox', { name: 'Find a skill' });
+
+  await user.type(search, 'WEATHER_READ');
+
+  expect(rendered.getByRole('link', { name: 'kites' })).toBeVisible();
+});
+
+test('it keeps the draft when you hide and reopen the form', async () => {
+  const stub = buildStubNixie({ 'skills.list': { skills: [] } });
+  const user = userEvent.setup();
+  const rendered = renderWithRouter(<SkillsPage />, { nixie: stub.nixie });
+
+  const add = await rendered.findByRole('button', { name: 'Add a skill' });
+
+  await user.click(add);
+  await user.type(rendered.getByLabelText('Name'), 'lanterns');
+  await user.click(rendered.getByRole('button', { name: 'Hide form' }));
+  await user.click(rendered.getByRole('button', { name: 'Add a skill' }));
+
+  expect(rendered.getByLabelText('Name')).toHaveValue('lanterns');
+  expect(rendered.getByLabelText('Name')).toHaveFocus();
 });

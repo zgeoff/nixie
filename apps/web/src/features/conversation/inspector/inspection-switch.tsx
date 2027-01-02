@@ -1,23 +1,32 @@
 import type { ReactNode } from 'react';
-import { use } from 'react';
-import { Pressable } from '../../../system/design/pressable/pressable.tsx';
+import { use, useRef } from 'react';
+import { TickBox } from '../../../system/design/tick-box/tick-box.tsx';
 import { InspectionContext } from './inspection-context.ts';
 
-export function InspectionSwitch(): ReactNode {
+interface InspectionSwitchProps {
+  readonly onClose: () => void;
+}
+
+export function InspectionSwitch(props: InspectionSwitchProps): ReactNode {
   const inspection = use(InspectionContext);
+  const input = useRef<HTMLInputElement>(null);
 
   return inspection === null ? null : (
-    <Pressable
-      aria-pressed={inspection.isOn}
-      kind={inspection.isOn ? 'sky' : 'plain'}
-      label={inspection.isOn ? 'Hide what the model was sent' : 'Show what the model was sent'}
-      size="small"
-      onClick={(event) => {
-        const options = event.currentTarget.closest('details');
+    <label>
+      <TickBox
+        ref={input}
+        label="Model input"
+        isTicked={inspection.isOn}
+        onTick={() => {
+          const field = input.current;
 
-        inspection.toggle(options?.querySelector('summary') ?? event.currentTarget);
-        options?.removeAttribute('open');
-      }}
-    />
+          if (field !== null) {
+            inspection.toggle(field.closest('details')?.querySelector('summary') ?? field);
+            props.onClose();
+          }
+        }}
+      />
+      Model input
+    </label>
   );
 }

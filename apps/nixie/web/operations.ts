@@ -1561,6 +1561,7 @@ declare module '@heynixie/contract' {
           }[];
           readonly subject: string;
           readonly heartbeatMinutes: number | null;
+          readonly hasCustomTitle?: true;
           readonly messageID: string | null;
         }[];
         readonly next: string | null;
@@ -1608,6 +1609,7 @@ declare module '@heynixie/contract' {
           }[];
           readonly subject: string;
           readonly heartbeatMinutes: number | null;
+          readonly hasCustomTitle?: true;
           readonly messageID: string | null;
         }[];
         readonly next: string | null;
@@ -1903,6 +1905,7 @@ declare module '@heynixie/contract' {
           }[];
           readonly subject: string;
           readonly heartbeatMinutes: number | null;
+          readonly hasCustomTitle?: true;
         };
         readonly messages: readonly {
           readonly author:
@@ -2024,6 +2027,20 @@ declare module '@heynixie/contract' {
             readonly kind: 'too-many-files';
             readonly fileID: string;
           };
+    };
+
+    // Sets a thread title or restores its automatic title.
+    // effects: conversation.rename-thread
+    readonly 'conversation.rename-thread': {
+      readonly input: {
+        // field: id of conversation.thread
+        readonly threadID: string;
+        readonly title: string | null;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'unknown-thread';
+      };
     };
 
     // Tries again after a turn in a thread failed, or while it waits to try again.
@@ -5236,6 +5253,10 @@ declare module '@heynixie/contract' {
         }[];
         readonly all?: true;
         readonly startedAtMs?: number | null;
+        readonly expectedInventory?: {
+          readonly active: string;
+          readonly retired: string;
+        };
       };
       readonly output: {
         readonly kind: 'forgotten';
@@ -5245,6 +5266,10 @@ declare module '@heynixie/contract' {
 
           // field: time
           readonly startedAtMs: number;
+          readonly inventory?: {
+            readonly active: string;
+            readonly retired: string;
+          };
         };
       };
       readonly refusal: {
@@ -5280,6 +5305,7 @@ declare module '@heynixie/contract' {
               readonly agentID: string;
             }
           | 'system';
+        readonly includeInventory?: boolean;
         readonly includeHistory?: boolean;
         readonly after?: string;
       };
@@ -5447,6 +5473,7 @@ declare module '@heynixie/contract' {
             }
         )[];
         readonly total: number;
+        readonly inventory?: string;
         readonly after: string | null;
       };
       readonly refusal: never;
@@ -5535,6 +5562,12 @@ declare module '@heynixie/contract' {
           readonly subject: 'owner' | 'shared' | 'self';
         };
         readonly items?: readonly string[];
+        readonly expected?: readonly {
+          // field: id of memory.item
+          readonly itemID: string;
+          readonly version: number;
+          readonly state: 'active' | 'retired';
+        }[];
         readonly to: {
           readonly topic: string;
           readonly subject: 'owner' | 'shared' | 'self';
@@ -7999,6 +8032,17 @@ declare module '@heynixie/contract' {
           };
         } | null;
         readonly mandateID: string | null;
+      }[];
+      readonly refusal: never;
+    };
+
+    // Lists the effects a rule can match and the operations that can cause each one. Use it to check what a rule would cover. Background work can have an effect with no operation. Seeing an operation here does not mean you can run it.
+    // effects: rules.list-effects
+    readonly 'rules.list-effects': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: readonly {
+        readonly effect: string;
+        readonly operations: readonly string[];
       }[];
       readonly refusal: never;
     };

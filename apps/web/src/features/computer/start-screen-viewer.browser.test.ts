@@ -6,13 +6,19 @@ import { buildScreenBytes } from './test-utils/build-screen-bytes.ts';
 
 async function setupTest() {
   const built = await Bun.build({
-    entrypoints: [join(import.meta.dir, 'start-screen-viewer.ts')],
+    entrypoints: [
+      join(import.meta.dir, 'start-screen-viewer.ts'),
+      join(import.meta.dir, 'focus-hand-back.ts'),
+    ],
     target: 'browser',
   });
 
-  const [script] = built.outputs;
+  const [script, shortcut] = built.outputs;
 
-  invariant(script !== undefined, 'the viewer builds to one script');
+  invariant(
+    script !== undefined && shortcut !== undefined,
+    'the viewer and keyboard shortcut build',
+  );
 
   // The desktop of 40 by 20 shows ten times as large.
   const page = `<!doctype html>
@@ -20,6 +26,10 @@ async function setupTest() {
     <div id="target" tabindex="0" style="position: absolute; left: 0; top: 100px; width: 400px; height: 200px"></div>
     <script type="module">
       import { startScreenViewer } from '/viewer.js';
+      import { focusHandBack } from '/shortcut.js';
+      document.querySelector('#target').addEventListener('keydown', event => {
+        focusHandBack(event,document.querySelector('#before'));
+      },true);
 
       window.heard = { sent: [], shown: 0, copied: [], broken: 0 };
       window.viewer = startScreenViewer(document.querySelector('#target'), {
@@ -33,10 +43,17 @@ async function setupTest() {
   const server = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
-    fetch: (request) =>
-      new URL(request.url).pathname === '/viewer.js'
+    fetch: (request) => {
+      const path = new URL(request.url).pathname;
+
+      if (path === '/shortcut.js') {
+        return new Response(shortcut);
+      }
+
+      return path === '/viewer.js'
         ? new Response(script)
-        : new Response(page, { headers: { 'content-type': 'text/html' } }),
+        : new Response(page, { headers: { 'content-type': 'text/html' } });
+    },
   });
 
   onTestFinished(() => server.stop(true));
@@ -267,4 +284,55 @@ test('it says once that a screen asks for a password, and takes its picture away
   );
 
   expect(after).toStrictEqual({ broken: 1, left: 0 });
+});
+
+test('it releases Control and Alt when you move focus out of the desktop with Ctrl+Alt+Period', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open();
+  await ctx.view.evaluate('viewer.setInput(true)');
+  await ctx.view.evaluate("document.querySelector('#target').focus()");
+  await ctx.view.press('Tab');
+  await ctx.view.press('Escape');
+
+  await ctx.view.cdp('Input.dispatchKeyEvent', {
+    type: 'rawKeyDown',
+    modifiers: 2,
+    key: 'Control',
+    code: 'ControlLeft',
+    windowsVirtualKeyCode: 17,
+  });
+
+  await ctx.view.cdp('Input.dispatchKeyEvent', {
+    type: 'rawKeyDown',
+    modifiers: 3,
+    key: 'Alt',
+    code: 'AltLeft',
+    windowsVirtualKeyCode: 18,
+  });
+
+  await ctx.view.cdp('Input.dispatchKeyEvent', {
+    type: 'rawKeyDown',
+    modifiers: 3,
+    key: '.',
+    code: 'Period',
+    windowsVirtualKeyCode: 190,
+  });
+
+  const focus = await ctx.view.evaluate('document.activeElement.id');
+  const keys = await ctx.readKeys();
+
+  expect({ focus, keys }).toStrictEqual({
+    focus: 'before',
+    keys: [
+      [4, 1, 0, 0, 0, 0, 255, 9],
+      [4, 0, 0, 0, 0, 0, 255, 9],
+      [4, 1, 0, 0, 0, 0, 255, 27],
+      [4, 0, 0, 0, 0, 0, 255, 27],
+      [4, 1, 0, 0, 0, 0, 255, 227],
+      [4, 1, 0, 0, 0, 0, 255, 233],
+      [4, 0, 0, 0, 0, 0, 255, 227],
+      [4, 0, 0, 0, 0, 0, 255, 233],
+    ],
+  });
 });

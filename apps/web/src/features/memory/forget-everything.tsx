@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useContext, useState } from 'react';
 import invariant from 'tiny-invariant';
@@ -19,21 +19,23 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { MEMORY_FORGET_KEY } from './constants.ts';
 import { ForgettingLine } from './forgetting-line.tsx';
 import { ForgottenItemsContext } from './forgotten-items-context.ts';
-import { formatForgetStop } from './format-forget-stop.ts';
+import { formatInventoryStop } from './format-forget-stop.ts';
 import { runForgetAll } from './run-forget-all.ts';
-import type { ForgetProgress } from './run-forget-all.ts';
+import type { ForgetProgress, Inventory } from './run-forget-all.ts';
 import { useLeaveSignal } from './use-leave-signal.ts';
 import { useMemoryReadGate } from './use-memory-read-gate.ts';
 import { useRefreshMemory } from './use-refresh-memory.ts';
 
 // Forgets all of memory, on a second press that says how many items go.
 export function ForgetEverything(): ReactNode {
+  const isForgetting = useIsMutating({ mutationKey: MEMORY_FORGET_KEY }) > 0;
   const [isOpen, setOpen] = useState(false);
   const [forgotten, setForgotten] = useState<number | null>(null);
 
   if (isOpen) {
     return (
       <ForgetEverythingConfirmation
+        isForgetting={isForgetting}
         onClosed={() => {
           setOpen(false);
         }}
@@ -52,6 +54,7 @@ export function ForgetEverything(): ReactNode {
       )}
       <button
         className={pageStyles.button}
+        disabled={isForgetting}
         onClick={() => {
           setForgotten(null);
           setOpen(true);
@@ -65,6 +68,7 @@ export function ForgetEverything(): ReactNode {
 }
 
 interface ForgetEverythingConfirmationProps {
+  readonly isForgetting: boolean;
   readonly onClosed: () => void;
   readonly onForgotten: (count: number) => void;
 }
@@ -74,12 +78,12 @@ function ForgetEverythingConfirmation(props: ForgetEverythingConfirmationProps):
   const enabled = useMemoryReadGate();
 
   const active = useQuery({
-    ...buildOperationQuery(nixie, 'memory.list', { state: 'active' }),
+    ...buildOperationQuery(nixie, 'memory.list', { state: 'active', includeInventory: true }),
     enabled,
   });
 
   const retired = useQuery({
-    ...buildOperationQuery(nixie, 'memory.list', { state: 'retired' }),
+    ...buildOperationQuery(nixie, 'memory.list', { state: 'retired', includeInventory: true }),
     enabled,
   });
 
@@ -94,11 +98,23 @@ function ForgetEverythingConfirmation(props: ForgetEverythingConfirmationProps):
       ? null
       : active.data.total + retired.data.total;
 
+  const [shown, setShown] = useState<Inventory | null>(null);
+  const isCounting = active.fetchStatus !== 'idle' || retired.fetchStatus !== 'idle';
+  const current = active.data?.inventory;
+  const past = retired.data?.inventory;
+  const missing = current === undefined || past === undefined;
+
+  if (shown === null && !isCounting && !missing && active.isSuccess && retired.isSuccess) {
+    setShown({ active: current, retired: past });
+  }
+
+  const changed = shown !== null && (shown.active !== current || shown.retired !== past);
   const [progress, setProgress] = useState<ForgetProgress | null>(null);
 
   const forget = useMutation({
     mutationKey: MEMORY_FORGET_KEY,
     mutationFn: () => {
+      invariant(shown !== null && !changed, 'the confirmation still matches the inventory');
       setProgress(null);
 
       return runForgetAll(
@@ -111,7 +127,7 @@ function ForgetEverythingConfirmation(props: ForgetEverythingConfirmationProps):
 
           return done.value;
         },
-        { onProgress: setProgress, signal: pickLeaveSignal() },
+        { inventory: shown, onProgress: setProgress, signal: pickLeaveSignal() },
       );
     },
     onSuccess: (gone) => {
@@ -122,19 +138,65 @@ function ForgetEverythingConfirmation(props: ForgetEverythingConfirmationProps):
   });
 
   const readError = active.error ?? retired.error;
+  const needsCount = readError !== null || forget.isError || changed || (missing && !isCounting);
+
+  const recount = async (): Promise<void> => {
+    const [recent, older] = await Promise.all([active.refetch(), retired.refetch()]);
+
+    if (recent.isSuccess && older.isSuccess) {
+      setShown(null);
+
+      forget.reset();
+    }
+  };
 
   return (
-    <div aria-label="Forget everything" className={pageStyles.confirmation} role="group">
+    <div
+      aria-label="Forget everything"
+      className={pageStyles.confirmation}
+      role="group"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !forget.isPending) {
+          event.stopPropagation();
+          props.onClosed();
+        }
+      }}
+    >
       {forget.isPending ? (
         <ForgettingLine forgotten={progress?.forgotten ?? 0} left={progress?.left ?? count ?? 0} />
-      ) : (
-        <ForgetQuestion count={count} />
-      )}
+      ) : null}
+      {forget.isPending || needsCount ? null : <ForgetQuestion count={isCounting ? null : count} />}
       {readError === null ? null : (
         <p role="alert">The count did not load. {describeRequestError(readError)}</p>
       )}
+      {!forget.isPending && !forget.isError && readError === null && needsCount ? (
+        <p role="alert">
+          {missing ? 'The count could not be checked.' : 'Memory changed since the count.'} Count
+          again before forgetting anything.
+        </p>
+      ) : null}
+      {needsCount ? (
+        <button
+          type="button"
+          disabled={isCounting || props.isForgetting}
+          onClick={() => {
+            void recount();
+          }}
+        >
+          Count again
+        </button>
+      ) : null}
       <button
-        disabled={count === null || count === 0 || isCatchingUp || forget.isPending}
+        disabled={
+          shown === null ||
+          count === null ||
+          count === 0 ||
+          isCatchingUp ||
+          props.isForgetting ||
+          isCounting ||
+          needsCount ||
+          forget.isPending
+        }
         onClick={() => {
           forget.mutate();
         }}
@@ -142,7 +204,7 @@ function ForgetEverythingConfirmation(props: ForgetEverythingConfirmationProps):
       >
         Forget everything for good
       </button>
-      <button disabled={forget.isPending} onClick={props.onClosed} type="button">
+      <button autoFocus disabled={forget.isPending} onClick={props.onClosed} type="button">
         Keep it
       </button>
       <PressWait press={press} />
@@ -150,7 +212,7 @@ function ForgetEverythingConfirmation(props: ForgetEverythingConfirmationProps):
         <p role="alert">
           {progress === null
             ? describePressError('Nothing was forgotten.', forget.error)
-            : `${formatForgetStop(progress, [forget.error])} ${describeRequestError(forget.error)}`}
+            : formatInventoryStop(progress, forget.error)}
         </p>
       ) : null}
     </div>

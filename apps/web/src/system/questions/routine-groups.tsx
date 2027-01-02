@@ -10,6 +10,7 @@ import { pickQuestionSource } from './pick-question-source.ts';
 import type { PageCard } from './use-question-cards.ts';
 
 export interface RoutineGroupsProps {
+  readonly children: ReactNode;
   readonly cards: readonly PageCard[];
   readonly renderCard: (card: PageCard) => ReactNode;
 }
@@ -23,6 +24,7 @@ export function RoutineGroups(props: RoutineGroupsProps): ReactNode {
   return props.cards.length === 0 ? null : (
     <div aria-label="Routine" className={column} role="group">
       <h2 className={pageStyles.subheading}>Routine</h2>
+      {props.children}
       {[...groups].map(([group, cards]) => {
         const source =
           cards[0] === undefined ? null : pickQuestionSource(modules, cards[0].question);

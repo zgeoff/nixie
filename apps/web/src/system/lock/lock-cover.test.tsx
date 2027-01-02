@@ -160,8 +160,13 @@ test('it signs you out, and removes the messages nixie may not have once you agr
 
   const asked = rendered.getByRole('status').textContent;
   const before = ctx.stub.signOuts.count;
+  const confirm = rendered.getByRole('button', { name: 'Sign out and remove it' });
 
-  await ctx.user.click(rendered.getByRole('button', { name: 'Sign out and remove it' }));
+  expect(confirm).toHaveAccessibleDescription(
+    'nixie may not have 1 message you wrote. Signing out removes it from this browser.',
+  );
+
+  await ctx.user.click(confirm);
 
   await waitFor(() => {
     expect(ctx.onSignedOut).toHaveBeenCalledOnce();

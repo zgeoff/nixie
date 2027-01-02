@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
+import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import { formatDay } from './format-day.ts';
@@ -16,7 +18,17 @@ export function MomentReflections(props: MomentReflectionsProps): ReactNode {
   const change = useMomentChange('moments.remove-reflection', moment);
 
   return (
-    <section aria-label="Reflections">
+    <section
+      aria-label="Reflections"
+      className={css({
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0,1fr)',
+        gap: '2',
+        paddingBlock: '4',
+        borderBlockWidth: '1px',
+        borderColor: 'border.hairline',
+      })}
+    >
       <h2 className={pageStyles.subheading}>Reflections</h2>
       {props.reflections.length === 0 ? (
         <p className={pageStyles.muted}>No model has reflected on this moment yet.</p>
@@ -31,11 +43,15 @@ export function MomentReflections(props: MomentReflectionsProps): ReactNode {
                 className={pageStyles.row}
                 key={reflection.reflectionID}
               >
-                <span className={pageStyles.muted}>{label}</span>
+                <span className={css({ textStyle: 'noteStrong', color: 'text.muted' })}>
+                  {label}
+                </span>
                 <ReplyText text={reflection.text} />
                 <div className={pageStyles.actions}>
-                  <button
-                    className={pageStyles.button}
+                  <Pressable
+                    label="Remove this reflection"
+                    kind="plain"
+                    size="small"
                     disabled={change.isOff}
                     onClick={() => {
                       change.send({
@@ -45,9 +61,7 @@ export function MomentReflections(props: MomentReflectionsProps): ReactNode {
                       });
                     }}
                     type="button"
-                  >
-                    Remove this reflection
-                  </button>
+                  />
                 </div>
               </li>
             );

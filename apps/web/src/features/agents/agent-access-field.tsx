@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { css } from '../../styled-system/css';
+import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 
 const field = css({
@@ -26,34 +27,47 @@ const label = css({
 
 interface AgentAccessFieldProps {
   readonly instruction: string;
+  readonly placeholder: string;
 
   // What the agent gets while nothing is chosen.
   readonly usual: string;
   readonly label: string;
   readonly value: string | undefined;
-
-  // The saved list, which comes back when you tick the box again.
-  readonly saved?: string | undefined;
   readonly onChange: (value: string | undefined) => void;
 }
 
 export function AgentAccessField(props: AgentAccessFieldProps): ReactNode {
   const hintID = useId();
+  const [draft, setDraft] = useState('');
+  const choose = `Choose ${props.label.toLowerCase()}`;
 
   return (
-    <>
-      <label className={pageStyles.check}>
-        <input
+    <div className={css({ display: 'grid', gap: '1', minWidth: '0' })}>
+      <label
+        className={css({
+          display: 'flex',
+          alignItems: 'center',
+          gap: '3',
+          cursor: 'pointer',
+          minHeight: '11',
+          textStyle: 'menuGroup',
+        })}
+      >
+        <TickBox
           aria-describedby={props.value === undefined ? hintID : undefined}
-          checked={props.value !== undefined}
-          onChange={(event) => {
-            const value = event.target.checked ? (props.saved ?? '') : undefined;
+          label={choose}
+          isTicked={props.value !== undefined}
+          onTick={(checked) => {
+            if (!checked && props.value !== undefined) {
+              setDraft(props.value);
+            }
 
-            props.onChange(value);
+            const next = checked ? draft : undefined;
+
+            props.onChange(next);
           }}
-          type="checkbox"
         />
-        Choose {props.label.toLowerCase()}
+        {choose}
       </label>
       {props.value === undefined ? (
         <p className={pageStyles.muted} id={hintID}>
@@ -69,8 +83,8 @@ export function AgentAccessField(props: AgentAccessFieldProps): ReactNode {
               onChange={(event) => {
                 props.onChange(event.target.value);
               }}
-              placeholder="One per line"
-              rows={2}
+              placeholder={props.placeholder}
+              rows={3}
               value={props.value}
             />
           </label>
@@ -79,6 +93,6 @@ export function AgentAccessField(props: AgentAccessFieldProps): ReactNode {
           </p>
         </>
       )}
-    </>
+    </div>
   );
 }

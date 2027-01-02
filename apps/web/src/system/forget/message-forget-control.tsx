@@ -17,6 +17,7 @@ export interface MessageForgetControlProps {
   // the read that showed the message, which keeps the forget off while it may be old
   readonly shownBy: OperationName;
   readonly onForgotten: () => void;
+  readonly renderActions?: (onForget: () => void, disabled: boolean) => ReactNode;
 }
 
 const control = css({
@@ -37,32 +38,30 @@ export function MessageForgetControl(props: MessageForgetControlProps): ReactNod
   const isCatchingUp = useCatchingUp(props.shownBy);
   const [isOpen, setOpen] = useState(false);
 
-  if (!isOpen) {
-    return (
-      <button
-        className={control}
-        disabled={isCatchingUp}
-        onClick={() => {
-          setOpen(true);
-        }}
-        type="button"
-      >
-        Forget
-      </button>
-    );
-  }
+  const ask = () => {
+    setOpen(true);
+  };
 
   return (
-    <ForgetConfirmation
-      call={props.call}
-      label={`Forget this ${props.noun}`}
-      onClosed={() => {
-        setOpen(false);
-      }}
-      onForgotten={props.onForgotten}
-      question={`Forget this ${props.noun} for good? nixie erases its text.`}
-      shownBy={props.shownBy}
-      subject={{ type: MESSAGE_SUBJECT_TYPE, id: props.messageID }}
-    />
+    <>
+      {props.renderActions === undefined ? (
+        <button className={control} disabled={isCatchingUp} onClick={ask} type="button">
+          Forget
+        </button>
+      ) : (
+        props.renderActions(ask, isCatchingUp)
+      )}
+      {isOpen ? (
+        <ForgetConfirmation
+          call={props.call}
+          label={`Forget this ${props.noun}`}
+          onClosed={() => setOpen(false)}
+          onForgotten={props.onForgotten}
+          question="Nixie erases the text."
+          shownBy={props.shownBy}
+          subject={{ type: MESSAGE_SUBJECT_TYPE, id: props.messageID }}
+        />
+      ) : null}
+    </>
   );
 }

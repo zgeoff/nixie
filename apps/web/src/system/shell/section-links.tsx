@@ -22,6 +22,7 @@ const link = css({
   paddingInline: '3',
   minHeight: '11',
   color: 'text',
+  _focusVisible: { outlineOffset: '-3px' },
   _currentPage: { backgroundColor: 'slip', fontWeight: 'semibold', fontFamily: 'name' },
   _hover: { backgroundColor: 'surface' },
 });
@@ -74,7 +75,9 @@ export function SectionLinks(props: SectionProps): ReactNode {
   const Sidebar = provider?.Sidebar;
 
   const entries = section.entries.filter(
-    (entry) => !Sidebar || (entry.to !== '/' && provider?.nav?.includes(entry) !== true),
+    (entry) =>
+      !Sidebar ||
+      (entry.to !== '/' && provider?.nav?.some((item) => item.to === entry.to) !== true),
   );
 
   const groups = Object.entries(Object.groupBy(entries, (entry) => entry.group ?? ''));
@@ -116,7 +119,12 @@ export function PhoneLinks(props: SectionProps): ReactNode {
         </Link>
       ) : (
         section.entries.map((entry) => (
-          <Link className={link} key={entry.to} to={entry.to}>
+          <Link
+            className={link}
+            key={entry.to}
+            to={entry.to}
+            activeOptions={{ exact: entry.exact === true }}
+          >
             {entry.label}
           </Link>
         ))

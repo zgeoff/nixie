@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../../styled-system/css';
 import {
@@ -11,6 +11,7 @@ import { PressWait } from '../../../system/act/press-wait.tsx';
 import { readAgain } from '../../../system/act/read-again.ts';
 import { runOperation } from '../../../system/act/run-operation.ts';
 import { usePress } from '../../../system/act/use-press.ts';
+import { ConfirmationDialog } from '../../../system/design/confirmation-dialog/confirmation-dialog.tsx';
 import { Pressable } from '../../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
@@ -25,6 +26,7 @@ import { useHoldState } from './use-hold-state.ts';
 
 export interface ConversationControlsProps {
   readonly threadID: string;
+  readonly isOpen: boolean;
 
   // a turn is open, which a pause waits for
   readonly hasTurn: boolean;
@@ -35,27 +37,22 @@ export interface ConversationControlsProps {
 
 const row = css({
   alignItems: 'center',
-  display: 'flex',
-  flexWrap: 'wrap',
-  fontSize: 'sm',
-  gap: '2',
-  marginInline: 'auto',
-  maxWidth: '3xl',
-  paddingBlock: '1',
-  paddingInline: '4',
-  width: 'full',
+  display: 'grid',
+  gap: '3',
+  gridTemplateColumns: 'minmax(0, 1fr) auto',
 });
 
-const muted = css({ color: 'textMuted' });
+const muted = css({ color: 'text.muted', textStyle: 'note' });
 
-const controlLabels: Readonly<Record<ConversationControl, string>> = {
-  pause: 'Pause',
-  resume: 'Resume',
-  stop: 'Stop',
+const controls = {
+  pause: { label: 'Pause thread', hint: 'Let agents finish their current turn.' },
+  resume: { label: 'Resume thread', hint: 'Let agents continue in this thread.' },
+  stop: { label: 'Stop now', hint: 'Interrupt agents and pause this thread.' },
 };
 
 // Pauses, resumes and stops the thread.
 export function ConversationControls(props: ConversationControlsProps): ReactNode {
+  const hintID = useId();
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
   const holds = useQuery(buildOperationQuery(nixie, 'kernel.status', {})).data?.holds;
@@ -103,81 +100,101 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
       ]),
   });
 
-  if (state === null) {
-    return null;
-  }
+  const status = state === null ? null : pickStatusText(state, props.hasTurn);
+  const offered = state === null ? [] : collectOfferedControls(state);
 
-  const status = pickStatusText(state, props.hasTurn);
-
-  return (
-    <div aria-label="Controls for the conversation" className={row} role="group">
-      {status === null ? null : (
-        <span className={muted} role="status">
-          {status}
-        </span>
-      )}
-      {collectOfferedControls(state).map((control) => (
-        <Pressable
-          kind="plain"
-          size="small"
-          label={controlLabels[control]}
-          disabled={isCatchingUp || sent.isPending}
-          key={control}
-          onClick={() => {
-            if (control === 'stop') {
-              setConfirming(true);
-            } else {
-              sent.mutate(control);
-            }
-          }}
-        />
-      ))}
-      {isConfirming ? (
-        <div aria-label="Stop the conversation" className={pageStyles.actions} role="group">
-          <p>Stop interrupts any running turn and pauses the conversation.</p>
-          <Pressable
-            kind="pink"
-            size="small"
-            label="Stop the conversation"
-            disabled={isCatchingUp || sent.isPending}
-            onClick={() => {
-              sent.mutate('stop');
-            }}
-          />
-          <Pressable
-            kind="plain"
-            size="small"
-            label="Keep it running"
-            disabled={sent.isPending}
-            onClick={() => {
-              setConfirming(false);
-            }}
-          />
-        </div>
-      ) : null}
-      <PendingConversationWork
-        disabled={isCatchingUp}
-        inboxIDs={props.inboxIDs}
-        threadID={props.threadID}
-      />
+  const feedback = (
+    <>
       <PressWait press={pause} />
       <PressWait press={resume} />
       <PressWait press={stop} />
       {sent.isError ? (
         <p role="alert">
-          {describePressError(
-            `The ${controlLabels[sent.variables].toLowerCase()} did not finish.`,
-            sent.error,
-          )}
+          {describePressError(`The ${sent.variables} did not finish.`, sent.error)}
         </p>
       ) : null}
-    </div>
+    </>
+  );
+
+  return (
+    <>
+      <div
+        aria-label="Controls for the conversation"
+        className={css({ display: 'grid', gap: '2', textStyle: 'note' })}
+        role="group"
+      >
+        {status === null ? null : <p role="status">{status}</p>}
+        {offered.map((control) => (
+          <div key={control} className={row}>
+            <p id={hintID + control} className={muted}>
+              {state === 'paused-by-nixie' && control === 'pause'
+                ? 'Stay paused when the rest of nixie resumes.'
+                : controls[control].hint}
+            </p>
+            <Pressable
+              kind="plain"
+              size="small"
+              label={controls[control].label}
+              aria-describedby={hintID + control}
+              disabled={isCatchingUp || sent.isPending}
+              onClick={() => {
+                if (control === 'stop') {
+                  sent.reset();
+
+                  setConfirming(true);
+                } else {
+                  sent.mutate(control);
+                }
+              }}
+            />
+          </div>
+        ))}
+        {isConfirming ? (
+          <ConfirmationDialog
+            heading="Stop this thread?"
+            onDismiss={sent.isPending ? null : () => setConfirming(false)}
+          >
+            <p>
+              Agents stop their current turns now and wait until you resume this thread. You can
+              cancel outgoing sends and timers separately.
+            </p>
+            {feedback}
+            <div className={pageStyles.actions}>
+              <Pressable
+                kind="plain"
+                size="medium"
+                label="Cancel"
+                data-dialog-focus=""
+                disabled={sent.isPending}
+                onClick={() => setConfirming(false)}
+              />
+              <Pressable
+                kind="pink"
+                size="medium"
+                label="Stop thread"
+                disabled={isCatchingUp || sent.isPending || !offered.includes('stop')}
+                onClick={() => sent.mutate('stop')}
+              />
+            </div>
+          </ConfirmationDialog>
+        ) : (
+          feedback
+        )}
+      </div>
+      <PendingConversationWork
+        threadID={props.threadID}
+        isOpen={props.isOpen}
+        disabled={isCatchingUp}
+        inboxIDs={props.inboxIDs}
+      />
+    </>
   );
 }
 
 function pickStatusText(state: HoldState, hasTurn: boolean): string | null {
   return match(state)
-    .with('none', 'paused-by-nixie', () => null)
+    .with('none', () => null)
+    .with('paused-by-nixie', () => 'All of nixie is paused.')
     .with('paused', () => (hasTurn ? 'Pause requested' : 'Paused'))
     .exhaustive();
 }

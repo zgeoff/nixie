@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
 import { ORPCError } from '@orpc/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { RecordingsPage } from './recordings-page.tsx';
@@ -25,11 +27,19 @@ function setupTest(read: Partial<RecordingsRead> = {}) {
     'recordings.change': null,
   });
 
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
   return {
+    refresh: () => client.invalidateQueries({ queryKey: buildOperationKey('recordings.read') }),
     stub,
     recordings,
     user: userEvent.setup(),
-    page: render(<RecordingsPage />, { nixie: stub.nixie }),
+    page: render(
+      <QueryClientProvider client={client}>
+        <RecordingsPage />
+      </QueryClientProvider>,
+      { nixie: stub.nixie },
+    ),
     readPresses: () =>
       stub.calls
         .filter((call) => call.clientActionID !== undefined)
@@ -43,9 +53,11 @@ test('it says that nixie can not listen yet, and where a recording would go', as
   await ctx.page.findByText(/^nixie can’t listen to recordings yet\./u);
 
   expect({
+    voice: ctx.page.getByText(/use voice typing without a key/u).textContent,
     sentTo: ctx.page.getByText(/^When the assistant asks/u).textContent,
     disconnect: ctx.page.queryByRole('button', { name: 'Disconnect' }),
   }).toStrictEqual({
+    voice: 'You can attach recordings and use voice typing without a key.',
     sentTo:
       'When the assistant asks about a recording, nixie sends the recording to Orchard Ear, at ear.orchard.test.',
     disconnect: null,
@@ -63,12 +75,12 @@ test('it saves the key you paste, takes it off the page, and says that nixie can
 
   ctx.stub.updateValue('recordings.read', { ...ctx.recordings, isConnected: true });
 
-  await ctx.user.click(within(form).getByRole('button', { name: 'Save' }));
-  await ctx.page.findByText(/^nixie can listen to a recording that you attach/u);
+  await ctx.user.click(within(form).getByRole('button', { name: 'Save the key' }));
+  await ctx.page.findByText(/^The assistant can answer questions about recordings/u);
 
-  expect({ presses: ctx.readPresses(), left: ctx.page.getByLabelText('Key') }).toStrictEqual({
+  expect({ presses: ctx.readPresses(), left: ctx.page.queryByLabelText('Key') }).toStrictEqual({
     presses: [{ operation: 'recordings.connect', input: { key: 'pear-pear-pear-pear' } }],
-    left: expect.toSatisfy((field: HTMLInputElement) => field.value === ''),
+    left: null,
   });
 });
 
@@ -81,7 +93,7 @@ test('it keeps the key on the page and says why, when nixie did not save it', as
   const form = ctx.page.getByRole('form', { name: 'The key for Orchard Ear' });
 
   await ctx.user.type(key, 'pear-pear-pear-pear');
-  await ctx.user.click(within(form).getByRole('button', { name: 'Save' }));
+  await ctx.user.click(within(form).getByRole('button', { name: 'Save the key' }));
 
   gate.reject(new ORPCError('SESSION_LOCKED'));
 
@@ -123,8 +135,8 @@ test('it saves another model with its prices', async () => {
 
   const model = await ctx.page.findByLabelText('Model');
 
-  const second = ctx.page.getByLabelText('Dollars for a second of a recording');
-  const question = ctx.page.getByLabelText('Dollars for a question');
+  const second = ctx.page.getByLabelText('Dollars per second');
+  const question = ctx.page.getByLabelText('Dollars per question');
   const form = ctx.page.getByRole('form', { name: 'Model and prices' });
 
   await ctx.user.clear(model);
@@ -133,7 +145,7 @@ test('it saves another model with its prices', async () => {
   await ctx.user.type(second, '0.00005');
   await ctx.user.clear(question);
   await ctx.user.type(question, '$0.02');
-  await ctx.user.click(within(form).getByRole('button', { name: 'Save' }));
+  await ctx.user.click(within(form).getByRole('button', { name: 'Save changes' }));
 
   expect(ctx.readPresses()).toStrictEqual([
     {
@@ -146,13 +158,13 @@ test('it saves another model with its prices', async () => {
 test('it sends nothing for a price that is no amount above 0, and says so', async () => {
   const ctx = setupTest({ isConnected: true });
 
-  const question = await ctx.page.findByLabelText('Dollars for a question');
+  const question = await ctx.page.findByLabelText('Dollars per question');
 
   const form = ctx.page.getByRole('form', { name: 'Model and prices' });
 
   await ctx.user.clear(question);
   await ctx.user.type(question, 'free');
-  await ctx.user.click(within(form).getByRole('button', { name: 'Save' }));
+  await ctx.user.click(within(form).getByRole('button', { name: 'Save changes' }));
 
   const alert = await ctx.page.findByRole('alert');
 
@@ -166,6 +178,10 @@ test('it loads again after a read that failed', async () => {
   const ctx = setupTest();
   const gate = ctx.stub.hold('recordings.read');
 
+  await ctx.page.findByText('Loading how nixie listens…');
+
+  expect(ctx.page.queryByLabelText('Key')).toBeNull();
+
   gate.reject(new ORPCError('FORBIDDEN'));
 
   const again = await ctx.page.findByRole('button', { name: 'Load it again' });
@@ -177,4 +193,161 @@ test('it loads again after a read that failed', async () => {
   const heading = await ctx.page.findByText(/^nixie can’t listen/u);
 
   expect(heading).toBeInTheDocument();
+});
+
+test('it keeps the next model you type while saving the previous change', async () => {
+  const ctx = setupTest({ isConnected: true });
+  const gate = ctx.stub.hold('recordings.change');
+
+  const field = await ctx.page.findByLabelText('Model');
+
+  await ctx.user.type(field, '-new{Enter}');
+  await ctx.page.findByRole('button', { name: 'Saving…' });
+  await ctx.user.type(field, '-draft');
+
+  ctx.stub.updateValue('recordings.read', { ...ctx.recordings, model: 'ear-2-new' });
+  gate.resolve();
+
+  await ctx.page.findByRole('button', { name: 'Save changes' });
+
+  expect(ctx.page.getByLabelText('Model')).toHaveValue('ear-2-new-draft');
+
+  expect(ctx.readPresses()).toStrictEqual([
+    { operation: 'recordings.change', input: { model: 'ear-2-new' } },
+  ]);
+});
+
+test('it keeps the listening key and drops a cancelled replacement', async () => {
+  const ctx = setupTest({ isConnected: true });
+
+  const replace = await ctx.page.findByRole('button', { name: 'Replace the key' });
+
+  await ctx.user.click(replace);
+  await ctx.user.type(ctx.page.getByLabelText('Key'), 'cloud-pine{Escape}');
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Replace the key' }));
+
+  expect(ctx.page.getByLabelText('Key')).toHaveValue('');
+  expect(ctx.readPresses()).toStrictEqual([]);
+});
+
+test('it keeps new typing without offering to disconnect during a key replacement', async () => {
+  const ctx = setupTest({ isConnected: true });
+  const gate = ctx.stub.hold('recordings.connect');
+
+  const replace = await ctx.page.findByRole('button', { name: 'Replace the key' });
+
+  await ctx.user.click(replace);
+  await ctx.user.type(ctx.page.getByLabelText('Key'), 'sun-flower{Enter}');
+  await ctx.page.findByRole('button', { name: 'Saving…' });
+  await ctx.user.type(ctx.page.getByLabelText('Key'), '-seed{Escape}{Enter}');
+
+  expect(ctx.page.queryByRole('button', { name: 'Disconnect' })).toBeNull();
+
+  gate.resolve();
+
+  await ctx.page.findByRole('button', { name: 'Save the key' });
+
+  expect(ctx.page.getByLabelText('Key')).toHaveValue('sun-flower-seed');
+
+  expect(ctx.readPresses()).toStrictEqual([
+    { operation: 'recordings.connect', input: { key: 'sun-flower' } },
+  ]);
+});
+
+test('it dismisses disconnect when the listening service disconnects and reconnects', async () => {
+  const ctx = setupTest({ isConnected: true });
+
+  const disconnect = await ctx.page.findByRole('button', { name: 'Disconnect' });
+
+  await ctx.user.click(disconnect);
+
+  ctx.stub.updateValue('recordings.read', { ...ctx.recordings, isConnected: false });
+
+  await ctx.refresh();
+  await ctx.page.findByLabelText('Key');
+
+  ctx.stub.updateValue('recordings.read', ctx.recordings);
+
+  await ctx.refresh();
+  await ctx.page.findByText('Key saved');
+
+  expect(ctx.page.queryByRole('button', { name: 'Disconnect it' })).toBeNull();
+});
+
+test('it leaves a remote price change alone after you undo your edit', async () => {
+  const ctx = setupTest();
+
+  const price = await ctx.page.findByLabelText('Dollars per question');
+
+  await ctx.user.type(price, '2{Backspace}');
+
+  ctx.stub.updateValue('recordings.read', {
+    ...ctx.recordings,
+    dollarsPerQuestion: 0.023,
+    isConnected: true,
+  });
+
+  await ctx.refresh();
+  await ctx.page.findByText('Key saved');
+  await ctx.user.type(ctx.page.getByLabelText('Model'), '-new{Enter}');
+
+  expect(ctx.readPresses()).toStrictEqual([
+    { operation: 'recordings.change', input: { model: 'ear-2-new' } },
+  ]);
+});
+
+test('it shows the saved model when reloading after a save fails', async () => {
+  const ctx = setupTest();
+
+  const field = await ctx.page.findByLabelText('Model');
+
+  const gate = ctx.stub.hold('recordings.read');
+
+  await ctx.user.type(field, '-new{Enter}');
+
+  gate.reject(new ORPCError('FORBIDDEN'));
+
+  await ctx.page.findByRole('alert');
+  await ctx.page.findByRole('button', { name: 'Save changes' });
+
+  expect(field).toHaveValue('ear-2-new');
+});
+
+test('it keeps a return to the prior model typed during a save', async () => {
+  const ctx = setupTest();
+  const gate = ctx.stub.hold('recordings.change');
+
+  const field = await ctx.page.findByLabelText('Model');
+
+  await ctx.user.type(field, 'x{Enter}');
+  await ctx.page.findByRole('button', { name: 'Saving…' });
+  await ctx.user.type(field, '{Backspace}');
+
+  ctx.stub.updateValue('recordings.read', { ...ctx.recordings, model: 'ear-2x' });
+  gate.resolve();
+
+  const save = await ctx.page.findByRole('button', { name: 'Save changes' });
+
+  expect(field).toHaveValue('ear-2');
+  expect(save).toBeEnabled();
+});
+
+test('it lets an equivalent price follow the new saved price after leaving the field', async () => {
+  const ctx = setupTest();
+
+  const price = await ctx.page.findByLabelText('Dollars per question');
+
+  await ctx.user.type(price, '0');
+  await ctx.user.tab();
+
+  ctx.stub.updateValue('recordings.read', {
+    ...ctx.recordings,
+    dollarsPerQuestion: 0.023,
+    isConnected: true,
+  });
+
+  await ctx.refresh();
+  await ctx.page.findByText('Key saved');
+
+  expect(price).toHaveValue('0.023');
 });

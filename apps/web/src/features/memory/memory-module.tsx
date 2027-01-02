@@ -46,13 +46,20 @@ export const memoryModule: WebModule<'memory'> = {
 
 function MemoryRoute(): ReactNode {
   const navigate = useNavigate();
+  const current = readMemorySearch(useSearch({ strict: false }));
 
   return (
     <MemoryPage
       onSearch={(search) => {
-        void navigate({ to: '/memory', search });
+        // Subsequent keystrokes should not become separate Back stops.
+        const replace =
+          current.query !== undefined &&
+          search.query !== undefined &&
+          current.query !== search.query;
+
+        void navigate({ to: '/memory', search, replace });
       }}
-      search={readMemorySearch(useSearch({ strict: false }))}
+      search={current}
     />
   );
 }

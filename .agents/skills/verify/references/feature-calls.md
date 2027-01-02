@@ -9,19 +9,27 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## Sub-features
 
-- setup: `/call-settings` takes the key of the speech service, then the price of a minute, the voice
-  and the other settings. No call starts before the key is saved. With no price, a call starts and
-  its cost is unknown. Another model clears the price.
+- setup: on `/call-settings`, read what the speech service receives before you save a key. Under
+  "Next call", check the saved voice, model and price. With a price saved, switch models. Check that
+  "Dollars a minute" clears and that switching back restores the price. Turn "Do not disturb" on or
+  off and check that unsaved edits stay. Under "Key and privacy", replace the key or press
+  "Disconnect" and then "Keep" to stay connected.
 - call: "Call", the phone button at the top of a thread, connects. The page then shows the time,
   "Mute", "Hang up" and "Show the words". With several agents in the thread, "Call" asks who. With
   no speech key, or while a call runs for another thread, it starts nothing and opens a note that
   says why, with a link.
-- bar: every page but the call's thread shows the call's state, "Mute", "Hang up" and "Back to the
-  call".
-- ring: an agent rings, a notification comes, and its link opens the ringing agent's thread with
-  "Answer" and "Decline".
-- transcript: the report in the thread links to "Transcript". Each line there has a "Forget", and a
-  forgotten line shows "— forgotten" in its place.
+- bar: during a call, visit another page in the same tab. Check the call status and agent name when
+  available. Press "Mute". Press "Back to the call" to return to the thread. Check that the
+  microphone stays muted.
+- ring: follow the notice to the ringing agent's thread. Look for the caller and time left to
+  answer. Press "Answer" or "Decline".
+- transcript: open "Transcript" on the report. Use "Show more" for later lines or "Show earlier
+  words" during the call. For a shortened line, press "Read full line". Press "Forget" on a line.
+  Press "Forget for good" to confirm. Look for the marker in its place after a reload.
+- diagnostics: open "Call diagnostics" during a live call. Press "Mark interruption". Visit another
+  page in the same tab. Return to the call. Reopen "Call diagnostics" to check that the mark
+  remains. Press "Save call log". Check that the download starts. Can't be driven: the browser
+  reports the download name and URL but can't read the saved file.
 - quiet hours: nixie still rings during quiet hours and flags the timing in the tool result.
 - refused ring: nixie refuses to ring if no browser has notices on, "Do not disturb" is on, a call
   is in progress, or the speech key is missing.
@@ -162,11 +170,15 @@ model input.
 
 ## Gotchas
 
+- Save a key before you start a call. If you leave the price blank, you can still call, but
+  "Spending" shows an unknown cost. After you change models, enter the new price even if both models
+  cost the same.
+
 - `browser goto` loads the page again, and the new page doesn't carry the call. Change pages with
   the links in the navigation while a call goes on.
-- To check the locked browser during a call, set "Minutes without a touch" to 1 on `/passkeys`.
-  Start a call and leave the page alone for over a minute. Keep the clock running at real speed
-  because moving it without `--off` drops the browser's connection.
+- To check the locked browser during a call, set "Minutes of inactivity" to 1 on `/passkeys`. Start
+  a call and leave the page alone for over a minute. Keep the clock running at real speed because
+  moving it without `--off` drops the browser's connection.
 - After a call, press "Close" to bring back "Call".
 - If `action speak` fails because no call is open, start a fresh test build before checking again.
   The failed command leaves its replies queued for the next call.

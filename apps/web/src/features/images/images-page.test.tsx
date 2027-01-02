@@ -7,7 +7,7 @@ import {
   createRootRoute,
   createRouter,
 } from '@tanstack/react-router';
-import { within } from '@testing-library/react';
+import { fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { waitFor } from '@zgeoff/testing';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
@@ -653,6 +653,18 @@ test('it loads the list again on a press after it did not load', async () => {
   await expect(rendered.findByRole('listitem', { name: 'Pond' })).resolves.toBeVisible();
 });
 
+test('it skips connection instructions when no provider is installed', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('images.read-settings', { ...ctx.settings, providers: [] });
+
+  const rendered = ctx.show('/images');
+
+  await rendered.findByText('No drawing providers are installed.');
+
+  expect(rendered.queryByText(/Connect a provider/u)).toBeNull();
+});
+
 test('it explains how to start drawing without putting key forms in the gallery', async () => {
   const ctx = setupTest();
 
@@ -1035,6 +1047,7 @@ test('it filters the catalogue and adds the chosen model without copying prices 
           { ...ink, model: 'wash', name: 'Wash', description: 'Watercolour', edit: true },
         ],
       },
+      { id: 'meadow', name: 'Meadow', isConnected: false },
     ],
   });
 
@@ -1128,4 +1141,178 @@ test('it refuses a duplicate manual name and adds a new profile with unknown pri
       },
     ]);
   });
+});
+
+test('it lets you retry when the browser cannot display the full picture', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('images.read', ctx.buildShown('moon', 'Moon'));
+
+  const rendered = ctx.show('/images?image=moon');
+
+  const picture = await rendered.findByRole('img', { name: 'Moon' });
+
+  // The browser reports a decode failure without a user action.
+  fireEvent.error(picture);
+
+  expect(rendered.getByRole('button', { name: 'Open it again' })).toBeEnabled();
+});
+
+test('it takes you to the first picture of a loaded month', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.updateValue('images.list', {
+    images: [
+      ctx.buildListed('garden', 'Garden', { madeAtMs: new Date(2031, 7, 6).getTime() }),
+      ctx.buildListed('lake', 'Lake', { madeAtMs: new Date(2031, 6, 5).getTime() }),
+    ],
+    next: null,
+  });
+
+  const rendered = ctx.show('/images?all=true');
+
+  const jump = await rendered.findByRole('combobox', { name: 'Jump to month' });
+
+  await user.selectOptions(
+    jump,
+    new Date(2031, 6, 5).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }),
+  );
+
+  expect(rendered.getByRole('link', { name: 'Open Lake' })).toHaveFocus();
+});
+
+test('it follows an edit from the original without changing the gallery filter', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.updateValueByInput('images.list', (input) => ({
+    images:
+      pickField(input, 'fromImageID') === 'lake'
+        ? [ctx.buildListed('dusk', 'Dusk', { fromImageID: 'lake' })]
+        : [],
+    next: null,
+  }));
+
+  ctx.updateValueByInput('images.read', (input) =>
+    pickField(input, 'imageID') === 'lake'
+      ? ctx.buildShown('lake', 'Lake')
+      : ctx.buildShown('dusk', 'Dusk', { fromImageID: 'lake' }),
+  );
+
+  const rendered = ctx.show('/images?all=true&image=lake');
+
+  const edits = await rendered.findByRole('button', { name: 'Show edits' });
+
+  await user.click(edits);
+
+  const link = await rendered.findByRole('link', { name: 'Dusk' });
+
+  await user.click(link);
+  await rendered.findByRole('heading', { name: 'Dusk' });
+
+  expect(rendered.router.state.location.href).toBe('/images?all=true&image=dusk');
+});
+
+test('it clears the old scroll offset when you follow an edit back to its original', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.updateValueByInput('images.read', (input) =>
+    pickField(input, 'imageID') === 'lake'
+      ? ctx.buildShown('lake', 'Lake')
+      : ctx.buildShown('dusk', 'Dusk', { fromImageID: 'lake' }),
+  );
+
+  const rendered = ctx.show('/images?image=dusk');
+
+  const link = await rendered.findByRole('link', { name: 'Lake' });
+
+  const dialog = rendered.getByRole('dialog', { name: 'Image' });
+
+  dialog.scrollTop = 540;
+
+  await user.click(link);
+  await rendered.findByRole('heading', { name: 'Lake' });
+
+  expect(dialog.scrollTop).toBe(0);
+});
+
+test('it explains a settings failure without hiding saved images', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.updateValue('images.list', { images: [ctx.buildListed('pool', 'Pool')], next: null });
+  ctx.updateResult('images.read-settings', { kind: 'stopped', hasBegun: false });
+
+  const rendered = ctx.show('/images');
+
+  const retry = await rendered.findByRole('button', { name: 'Retry settings' });
+
+  ctx.updateValue('images.read-settings', ctx.settings);
+
+  await user.click(retry);
+
+  await waitFor(() => {
+    expect({
+      retry: rendered.queryByRole('button', { name: 'Retry settings' }),
+      name: rendered.getByRole('link', { name: 'Open Pool' }).getAttribute('aria-label'),
+    }).toStrictEqual({ retry: null, name: 'Open Pool' });
+  });
+});
+
+test('it focuses the gallery heading after closing an image opened from a direct link', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
+
+  const rendered = ctx.show('/images?image=pond');
+
+  const button = await rendered.findByRole('button', { name: 'Close' });
+
+  await user.click(button);
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('dialog')).toBeNull();
+  });
+
+  expect(rendered.getByRole('heading', { name: 'Images' })).toHaveFocus();
+});
+
+test('it keeps forgotten edit names out of view while reopening the list', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
+
+  ctx.updateValueByInput('images.list', (input) => ({
+    images:
+      pickField(input, 'fromImageID') === 'pond'
+        ? [ctx.buildListed('swan', 'Swan', { fromImageID: 'pond' })]
+        : [],
+    next: null,
+  }));
+
+  const rendered = ctx.show('/images?image=pond');
+
+  const button = await rendered.findByRole('button', { name: 'Show edits' });
+
+  await user.click(button);
+  await rendered.findByRole('link', { name: 'Swan' });
+  await user.click(rendered.getByRole('button', { name: 'Hide edits' }));
+
+  ctx.updateValue('images.list', { images: [], next: null });
+
+  const gate = ctx.hold('images.list');
+
+  await user.click(rendered.getByRole('button', { name: 'Show edits' }));
+
+  const stale = rendered.queryByRole('link', { name: 'Swan' });
+
+  gate.resolve();
+
+  await rendered.findByText('No saved edits of this image.');
+
+  expect(stale).toBeNull();
 });

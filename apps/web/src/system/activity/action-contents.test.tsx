@@ -45,6 +45,70 @@ function setupTest(record: Partial<ActionRecord> = {}) {
   };
 }
 
+test('it formats only the declared script input and shows the exact recorded source on request', async () => {
+  const ctx = setupTest();
+  const code = 'const rows=await shelf.list({});return rows.map(row=>row.id);';
+
+  ctx.stub.updateValue('kernel.result', {
+    input: { kind: 'present', value: { code } },
+    result: { kind: 'done', actionID: 'action-1', value: { code: 'const value=4;' } },
+  });
+
+  const rendered = render(
+    <ActionContents actionID="action-1" operation="shelf.run" shows="input-and-result" />,
+    {
+      nixie: ctx.stub.nixie,
+      modules: [{ name: 'shelf', javascriptInput: { operation: 'shelf.run', field: 'code' } }],
+    },
+  );
+
+  const input = await rendered.findByRole('region', { name: 'Input' });
+  const toggle = await rendered.findByRole('button', { name: 'Show original' });
+
+  const formatted = input.querySelector('pre')?.textContent;
+
+  expect(input.querySelector('[data-token="keyword"]')?.textContent).toBe('const');
+
+  await ctx.user.click(toggle);
+
+  const original = input.querySelector('pre')?.textContent;
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Show formatted' }));
+
+  expect({
+    formatted,
+    original,
+    again: input.querySelector('pre')?.textContent,
+    returned: rendered.getByRole('region', { name: 'Result' }).querySelector('pre')?.textContent,
+  }).toStrictEqual({
+    formatted: expect.stringContaining('const rows = await shelf.list({});\nreturn rows.map'),
+    original: code,
+    again: formatted,
+    returned: 'const value=4;',
+  });
+});
+
+test('it keeps a code field literal when the operation is not a script', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.result', {
+    input: { kind: 'present', value: { code: '012345' } },
+    result: null,
+  });
+
+  const rendered = render(
+    <ActionContents actionID="action-1" operation="shelf.confirm" shows="input-and-result" />,
+    {
+      nixie: ctx.stub.nixie,
+      modules: [{ name: 'shelf', javascriptInput: { operation: 'shelf.run', field: 'code' } }],
+    },
+  );
+
+  await rendered.findByText('012345');
+
+  expect(rendered.queryByText('JavaScript')).toBeNull();
+});
+
 test.each(['input', 'input-and-result'] as const)(
   'it offers no forget with the %s unless its place asks for one',
   async (shows) => {

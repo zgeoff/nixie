@@ -13,6 +13,33 @@ function setupTest(plan: WebJourneyPlan) {
   return startWebJourney(plan);
 }
 
+test('it keeps the unavailable computer and its retry button on a narrow phone', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.navigate(`${origin}/computer`);
+  await ctx.waitForText('Watch again');
+  await ctx.waitForPaint();
+
+  const fits = await ctx.view.evaluate(`(() => {
+    const button = [...document.querySelectorAll('main button')]
+      .find(candidate => candidate.innerText.trim() === 'Watch again');
+    const box = button.getBoundingClientRect();
+    return button.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
+      document.documentElement.scrollWidth <= innerWidth && box.top >= 0 && box.left >= 0 &&
+      box.right <= innerWidth && box.bottom <= innerHeight && !button.disabled;
+  })()`);
+
+  expect(fits).toBe(true);
+});
+
 test('it keeps keyboard navigation in the main sections without opening another menu', async () => {
   const ctx = await setupTest({ conversation: [] });
 
@@ -27,6 +54,48 @@ test('it keeps keyboard navigation in the main sections without opening another 
   }))()`);
 
   expect(navigation).toStrictEqual({ active: 'Yap', menus: 0 });
+});
+
+test('it tries one action from a draft on a phone without saving the rule', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.navigate(`${origin}/rules/new`);
+  await ctx.writeLabelled('Name', 'Ask about garden notes');
+  await ctx.updateLabelled('What nixie does', 'ask');
+  await ctx.writeLabelled('Actions', 'notebook.retire');
+  await ctx.clickButton('Find an action');
+  await ctx.writeField('main input[type=search]', 'notebook.write');
+  await ctx.clickButton('Add notebook.write');
+  await ctx.clickButton('Close action list');
+  await ctx.clickButton('Use notebook.write');
+  await ctx.clickButton('Test');
+  await ctx.waitForSelector('dl[aria-label="Test result"]');
+  await ctx.waitForPaint();
+
+  const fits = await ctx.view.evaluate(`(() => {
+    const element = document.querySelector('main dl[aria-label="Test result"]');
+    const box = element.getBoundingClientRect();
+    const label = [...document.querySelectorAll('main summary span')].find(part =>
+      part.childElementCount === 0 && part.textContent === 'Optional'
+    );
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    if (range.getClientRects().length !== 1) return false;
+    for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
+      if (ancestor.scrollWidth > ancestor.clientWidth) return false;
+    }
+    return box.width > 0 && box.left >= 0 && box.right <= innerWidth;
+  })()`);
+
+  expect(fits).toBe(true);
 });
 
 test('it asks you as the rule that you saved says, writes the note once you approve, and shows both in the activity', async () => {
@@ -77,6 +146,83 @@ test('it asks you as the rule that you saved says, writes the note once you appr
   );
 
   expect(activity).toInclude('Add this rule: Ask before notebook.write.');
+
+  const link = await ctx.view.evaluate<string>(
+    `document.querySelector('main a[target="_blank"][href^="/activity?action="]').href`,
+  );
+
+  await ctx.view.navigate(link);
+  await ctx.waitForSelector('main a[href="/activity"]');
+
+  const linked = await ctx.waitForText('They grow by the fence.');
+
+  expect(linked).toInclude('Write a note → done');
+
+  await ctx.openPageLink('Show everything nixie did');
+  await ctx.waitForSelector('main input[aria-label="Search activity"]');
+  await ctx.clickButton('Still open');
+  await ctx.clickButton('Clear filters');
+  await ctx.waitForText('Write a note → done');
+});
+
+test('it keeps the places form and filtered results on a narrow phone', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.navigate(`${origin}/places`);
+  await ctx.clickButton('Add a place');
+  await ctx.writeLabelled('Site, email address or phone number', 'seed-shop.example');
+  await ctx.writeLabelled('Name (optional)', 'Nursery');
+  await ctx.waitForPaint();
+
+  const fits = (selector: string): Promise<unknown> =>
+    ctx.view.evaluate(`(() => {
+      const element = document.querySelector('${selector}');
+      for (const control of [element, ...element.querySelectorAll('button, input')]) {
+        const box = control.getBoundingClientRect();
+        if (box.width === 0 || box.left < 0 || box.right > innerWidth) return false;
+      }
+      for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
+        if (getComputedStyle(ancestor).overflowX !== 'visible' &&
+            ancestor.scrollWidth > ancestor.clientWidth) return false;
+      }
+      return document.documentElement.scrollWidth <= innerWidth;
+    })()`);
+
+  const formFits = await fits('form[aria-label="Add a place"]');
+
+  expect(formFits).toBe(true);
+
+  await ctx.clickButton('Add place');
+
+  const row = 'li[aria-label="seed-shop.example"]';
+
+  await ctx.waitForSelector(row);
+  await ctx.clickButton('Close form');
+  await ctx.clickButton('Known');
+
+  const search = 'main input[type=search]';
+
+  await ctx.writeField(search, 'harbour');
+  await ctx.waitForText('No places match.');
+  await ctx.view.press('Escape');
+  await ctx.waitForSelector(row);
+  await ctx.waitForPaint();
+
+  const level = await ctx.view.evaluate(
+    "document.querySelector('main button[aria-pressed=true]')?.textContent",
+  );
+
+  const rowFits = await fits(row);
+
+  expect({ level, rowFits }).toStrictEqual({ level: 'Known', rowFits: true });
 });
 
 test('it sets the trigger that you ask for, and brings its note to the conversation when it fires', async () => {
@@ -111,6 +257,8 @@ test('it sets the trigger that you ask for, and brings its note to the conversat
 
   const waiting = await ctx.waitForText('Water the beans');
 
+  await ctx.waitForSelector('main li[aria-label="Water the beans"] time');
+
   ctx.clock.advance(2 * 3_600_000);
 
   await ctx.waitForText('No trigger is set.');
@@ -122,12 +270,265 @@ test('it sets the trigger that you ask for, and brings its note to the conversat
   expect(chat).not.toInclude('The note on this trigger');
 
   await ctx.openSummary('Options');
-  await ctx.view.click('input[aria-label="Show transcript records"]');
+  await ctx.view.click('input[aria-label="Transcript records"]');
 
   const transcript = await ctx.waitForText('The note on this trigger');
 
   expect(transcript).toInclude('Water the beans');
-  expect(waiting).toInclude('next at');
+  expect(waiting).toInclude('Next');
+  expect(waiting).toInclude('main conversation');
+});
+
+test('it sets and clears a thread heartbeat from Options on a narrow phone', async () => {
+  const ctx = await setupTest({
+    conversation: [
+      () => ({ blocks: [{ type: 'text', text: 'Set out two mugs.' }], stopReason: 'end_turn' }),
+    ],
+  });
+
+  await ctx.openPage('Threads');
+  await ctx.openPageLink('New thread');
+  await ctx.waitForText('New thread');
+  await ctx.send('Make a packing list for the picnic');
+  await ctx.waitForText('Set out two mugs.');
+
+  const threadID = await ctx.view.evaluate<string>(
+    'decodeURIComponent(location.pathname.split("/").at(-1))',
+  );
+
+  const reader = await ctx.openDevice();
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 700,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await ctx.openSummary('Options');
+
+  const label = 'Heartbeat';
+
+  await ctx.waitForText('Pause thread');
+
+  const position = await ctx.view.evaluate(`(() => {
+    const field = document.querySelector('input[aria-label="Minutes between heartbeats"]');
+    const pause = [...document.querySelectorAll('button')].find((button) => button.textContent === 'Pause thread');
+    const top = () => pause.getBoundingClientRect().top - field.getBoundingClientRect().top;
+    const before = top();
+    field.focus();
+    const during = top();
+    field.blur();
+    return [during - before, top() - before];
+  })()`);
+
+  expect(position).toStrictEqual([0, 0]);
+
+  await ctx.writeLabelled(label, '1.5');
+  await ctx.waitForText('Write a whole number of minutes');
+  await ctx.waitForPaint();
+
+  const aligned = await ctx.view.evaluate(`(() => {
+    const field = document.querySelector('details[open] input[aria-invalid=true]');
+    const save = field.form.querySelector('button[type=submit]');
+    const box = field.getBoundingClientRect();
+    const row = save.getBoundingClientRect();
+    return row.top < box.bottom && row.bottom > box.top;
+  })()`);
+
+  expect(aligned).toBe(true);
+
+  const fits = await ctx.view
+    .evaluate(`[...document.querySelectorAll('details[open] form :is(input,button)')].every(control => {
+    const box = control.getBoundingClientRect();
+    return box.left >= 0 && box.right <= innerWidth;
+  })`);
+
+  expect(fits).toBe(true);
+
+  await ctx.writeLabelled(label, '15');
+  await ctx.view.press('Enter');
+  await ctx.waitForText('Saved.');
+
+  const set = await reader.act('conversation.read-thread', { threadID });
+
+  invariant(set.kind === 'done', 'the thread can be read after saving');
+
+  expect(set.value.thread.heartbeatMinutes).toBe(15);
+
+  await ctx.writeLabelled(label, '0');
+  await ctx.view.press('Backspace');
+  await ctx.view.press('Enter');
+  await ctx.waitForText('Saved.');
+
+  const cleared = await reader.act('conversation.read-thread', { threadID });
+
+  invariant(cleared.kind === 'done', 'the thread can be read after clearing');
+
+  expect(cleared.value.thread.heartbeatMinutes).toBeNull();
+});
+
+test('it switches message actions with one press in a short conversation', async () => {
+  const ctx = await setupTest({
+    conversation: [
+      () => ({ blocks: [{ type: 'text', text: 'Three pots.' }], stopReason: 'end_turn' }),
+      () => ({ blocks: [{ type: 'text', text: 'Four bags.' }], stopReason: 'end_turn' }),
+    ],
+  });
+
+  await ctx.send('How many pots?');
+  await ctx.waitForText('Three pots.');
+  await ctx.send('How much soil?');
+  await ctx.waitForText('Four bags.');
+
+  const action = 'button[aria-label="Message actions"]';
+  const recent = `ol[aria-label="Conversation"] li:nth-child(3 of [id^="message-"]) ${action}`;
+  const first = `ol[aria-label="Conversation"] li:nth-child(1 of [id^="message-"]) ${action}`;
+
+  await ctx.view.click(recent);
+  await ctx.waitForSelector(`${recent}[aria-expanded="true"]`);
+  await ctx.waitForPaint();
+
+  // Hold the pointer still while the previous menu closes.
+  const point = await ctx.view.evaluate<{ x: number; y: number }>(`(() => {
+    const box = document.querySelector('${first}').getBoundingClientRect();
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  })()`);
+
+  await ctx.view.cdp('Input.dispatchMouseEvent', {
+    ...point,
+    type: 'mousePressed',
+    button: 'left',
+    buttons: 1,
+    clickCount: 1,
+  });
+
+  await ctx.waitForPaint();
+
+  await ctx.view.cdp('Input.dispatchMouseEvent', {
+    ...point,
+    type: 'mouseReleased',
+    button: 'left',
+    buttons: 0,
+    clickCount: 1,
+  });
+
+  await ctx.waitForPaint();
+
+  const states = await ctx.view.evaluate(
+    `[...document.querySelectorAll('${action}')].map(button => button.getAttribute('aria-expanded'))`,
+  );
+
+  expect(states).toStrictEqual(['true', 'false', 'false', 'false']);
+});
+
+test('it renames a thread, follows another device and restores the opening line', async () => {
+  const ctx = await setupTest({
+    conversation: [
+      () => ({
+        blocks: [{ type: 'text', text: 'A shaded corner will work.' }],
+        stopReason: 'end_turn',
+      }),
+    ],
+  });
+
+  await ctx.openPage('Threads');
+  await ctx.openPageLink('New thread');
+  await ctx.waitForText('New thread');
+  await ctx.send('Choose a spot for mint');
+  await ctx.waitForText('A shaded corner will work.');
+
+  const rename = 'button[aria-label="Rename thread"]';
+
+  await ctx.view.click(rename);
+  await ctx.writeLabelled('Thread title', 'Kitchen herbs');
+  await ctx.clickButton('Save');
+  await ctx.openPage('Threads');
+  await ctx.openPageLink('Kitchen herbs');
+  await ctx.waitForText('A shaded corner will work.');
+
+  const threadID = await ctx.view.evaluate<string>(
+    'decodeURIComponent(location.pathname.split("/").at(-1))',
+  );
+
+  const other = await ctx.openDevice();
+  const changed = await other.act('conversation.rename-thread', { threadID, title: 'Herb pots' });
+
+  invariant(changed.kind === 'done', 'the other device can rename the thread');
+
+  await waitFor(async () => {
+    const title = await ctx.view.evaluate<string>('document.querySelector("main h1")?.textContent');
+
+    expect(title).toBe('Herb pots');
+  });
+
+  await ctx.view.click(rename);
+
+  const form = await ctx.waitForText('Thread title');
+
+  expect(form).not.toInclude('Reset to automatic');
+
+  await ctx.clickButton('Cancel');
+
+  const restored = await other.act('conversation.rename-thread', { threadID, title: null });
+
+  invariant(restored.kind === 'done', 'a cleared title follows the first message');
+
+  await waitFor(async () => {
+    const title = await ctx.view.evaluate<string>('document.querySelector("main h1")?.textContent');
+
+    expect(title).toBe('Choose a spot for mint');
+  });
+});
+
+test('it keeps the first message and attachments in reach on a narrow phone', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.navigate(`${origin}/threads/new`);
+  await ctx.waitForText('Start thread');
+  await ctx.waitForSelector('main select option:not([value=""])');
+  await ctx.writeField('textarea[aria-label=Message]', 'Where do garden snails sleep?');
+
+  const canWrite = await ctx.view.evaluate(`(() => {
+    const field = document.querySelector('textarea[aria-label=Message]');
+    return field.clientWidth > field.form.clientWidth * 2 / 3;
+  })()`);
+
+  expect(canWrite).toBe(true);
+
+  await ctx.view.click('summary[aria-label="Attach or dictate"]');
+  await ctx.waitForSelector('main form details[open] input[type=file]');
+  await ctx.waitForPaint();
+
+  const visible = await ctx.view
+    .evaluate(`[...document.querySelectorAll("main form details[open] label")].filter((label) => {
+    const rect = label.getBoundingClientRect();
+    return rect.left >= 0 && rect.right <= innerWidth && label.contains(document.elementFromPoint(rect.x + rect.width / 2,rect.y + rect.height / 2));
+  }).map(label => label.textContent.trim())`);
+
+  expect(visible).toStrictEqual(['Photos', 'Camera', 'Recording', 'File']);
+
+  await ctx.view.click('summary[aria-label="Attach or dictate"]');
+  await ctx.waitForSelector('main form details:not([open])');
+  await ctx.waitForPaint();
+
+  const fits = await ctx.view.evaluate(`(() => {
+    const controls = [...document.querySelectorAll('main, main form, main textarea, main select, main form button, main summary')].filter((node) => node.checkVisibility());
+    return controls.length > 0 && document.documentElement.scrollWidth <= innerWidth && controls.every((node) => {
+      const box = node.getBoundingClientRect();
+      return box.left >= 0 && box.right <= innerWidth && node.scrollWidth <= node.clientWidth + 1;
+    });
+  })()`);
+
+  expect(fits).toBe(true);
 });
 
 test('it opens an ordinary thread from Threads and forgets its opening by message ID', async () => {
@@ -143,12 +544,31 @@ test('it opens an ordinary thread from Threads and forgets its opening by messag
   await ctx.openPage('Threads');
   await ctx.openPageLink('New thread');
   await ctx.waitForText('New thread');
+  await ctx.openSummary('Attach or dictate');
+
+  const canPick = await ctx.view.evaluate<boolean>(`(() => {
+    const photos = document.querySelector('details[open] label:has(input[type=file])');
+    const box = photos.getBoundingClientRect();
+    return photos.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+  })()`);
+
+  expect(canPick).toBe(true);
+
+  await ctx.view.press('Escape');
   await ctx.send('Repot the basil');
   await ctx.waitForText('Use the large pot.');
   await ctx.openPage('Threads');
   await ctx.openPageLink('Repot the basil');
   await ctx.waitForText('Use the large pot.');
-  await ctx.view.click('ol[aria-label="Conversation"] li[id^="message-"]:first-of-type button');
+  await ctx.view.click('summary[aria-label^="Participants:"]');
+  await ctx.waitForText('Add agent');
+  await ctx.view.press('Escape');
+
+  await ctx.view.click(
+    'ol[aria-label="Conversation"] li[id^="message-"]:first-of-type button[aria-label="Message actions"]',
+  );
+
+  await ctx.clickButton('Forget');
   await ctx.clickButton('Forget for good');
 
   const shown = await ctx.waitForText('— forgotten');
@@ -191,6 +611,38 @@ test('it opens an ordinary thread from Threads and forgets its opening by messag
       hasReply: historyText.includes('Use the large pot.'),
     }).toStrictEqual({ forgotten: 2, hasReply: false });
   });
+});
+
+test('it opens the provider price table on a narrow phone', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.navigate(`${origin}/model-providers`);
+
+  const disclosure = 'main li details summary';
+
+  await ctx.waitForText('Models and prices');
+  await ctx.view.click(disclosure);
+  await ctx.waitForSelector('main li details[open] table');
+  await ctx.waitForPaint();
+
+  const fits = await ctx.view.evaluate(`(() => {
+    const element = document.querySelector('main li details[open] table');
+    const box = element.getBoundingClientRect();
+    for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
+      if (ancestor.scrollWidth > ancestor.clientWidth) return false;
+    }
+    return box.width > 0 && box.left >= 0 && box.right <= innerWidth;
+  })()`);
+
+  expect(fits).toBe(true);
 });
 
 test('it goes idle when a send receipt arrives after two devices have each started a silent turn', async () => {
@@ -329,6 +781,161 @@ test('it goes idle when a send receipt arrives after two devices have each start
   });
 });
 
+test('it gives the name field focus on a phone and returns to Add an agent on cancel', async () => {
+  const ctx = await setupTest({ conversation: [] });
+
+  await ctx.openPage('Agents');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.clickButton('Add an agent');
+  await ctx.waitForSelector('form[aria-label="Add an agent"] input:focus');
+  await ctx.waitForPaint();
+
+  const form = await ctx.view.evaluate(`(() => {
+    const field = document.activeElement;
+    const box = field.getBoundingClientRect();
+    return {
+      label: field.labels[0].textContent.trim(),
+      visible: box.top >= 0 && box.bottom <= innerHeight,
+      fits: document.documentElement.scrollWidth <= innerWidth,
+    };
+  })()`);
+
+  await ctx.clickButton('Cancel');
+  await ctx.waitForSelector('main button:focus');
+
+  const focused = await ctx.view.evaluate('document.activeElement.textContent.trim()');
+
+  expect({ form, focused }).toStrictEqual({
+    form: { label: 'Name', visible: true, fits: true },
+    focused: 'Add an agent',
+  });
+});
+
+test('it returns from the phone preview to the agent instructions you were editing', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.navigate(`${origin}/instructions`);
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 844,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  const edit = 'button[aria-label="Edit Agent instructions"]';
+  const field = 'textarea[aria-label="New text of Agent instructions"]';
+
+  await ctx.waitForSelector(edit);
+  await ctx.view.evaluate(`document.querySelector('${edit}').focus()`);
+  await ctx.view.press('Enter');
+  await ctx.waitForSelector(field);
+  await ctx.writeField(field, 'Prefer a short shopping list.');
+  await ctx.clickButton('Preview edit');
+  await ctx.waitForSelector('pre[aria-label="Full system prompt"]');
+  await ctx.clickButton('Back to edit');
+  await ctx.waitForSelector(`${field}:focus`);
+  await ctx.waitForPaint();
+
+  const editor: unknown = await ctx.view.evaluate(`(() => {
+    const active = document.activeElement;
+    const box = active.getBoundingClientRect();
+    return {
+      words: active.value,
+      visible: box.bottom > 0 && box.top < innerHeight,
+      fits: document.documentElement.scrollWidth <= innerWidth,
+    };
+  })()`);
+
+  expect(editor).toStrictEqual({
+    words: 'Prefer a short shopping list.',
+    visible: true,
+    fits: true,
+  });
+});
+
+test('it focuses the new file path and fits both skill files on a phone', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.navigate(`${origin}/skills`);
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.clickButton('Add a skill');
+  await ctx.writeField('textarea[aria-label="Text of SKILL.md"]', 'Sort the shopping list.');
+  await ctx.clickButton('Add a file');
+  await ctx.waitForSelector('section[aria-label="Add a skill"] input:focus');
+  await ctx.waitForPaint();
+
+  const added: unknown = await ctx.view.evaluate(`(() => {
+    const path = document.activeElement;
+    return {
+      field: path.labels[0].textContent.trim(),
+      visible: path.getBoundingClientRect().bottom <= innerHeight,
+      fits: document.documentElement.scrollWidth <= innerWidth,
+    };
+  })()`);
+
+  await ctx.updateLabelled('File', '0');
+  await ctx.waitForSelector('textarea[aria-label="Text of SKILL.md"]');
+
+  const words = await ctx.view.evaluate<string>(
+    'document.querySelector(\'textarea[aria-label="Text of SKILL.md"]\').value',
+  );
+
+  expect({ added, words }).toStrictEqual({
+    added: { field: 'Path of file 2', visible: true, fits: true },
+    words: 'Sort the shopping list.',
+  });
+});
+
+test('it checks weekly tool charges on a phone without using the tool', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.navigate(`${origin}/spending`);
+  await ctx.clickButton('Show the charges for Web search');
+  await ctx.clickButton('This week');
+  await ctx.waitForText('No charges.');
+  await ctx.waitForPaint();
+
+  const fits = await ctx.view.evaluate(`(() => {
+    const charges = document.querySelector('li[aria-label="Web search"] section[aria-labelledby]');
+    const period = charges.querySelector('button[aria-pressed=true]');
+    if (period?.textContent !== 'This week') return false;
+    for (let ancestor = charges; ancestor; ancestor = ancestor.parentElement) {
+      if (getComputedStyle(ancestor).overflowX !== 'visible' &&
+          ancestor.scrollWidth > ancestor.clientWidth) return false;
+    }
+    const box = charges.getBoundingClientRect();
+    return box.width > 0 && box.left >= 0 && box.right <= innerWidth &&
+      document.documentElement.scrollWidth <= innerWidth;
+  })()`);
+
+  expect(fits).toBe(true);
+});
+
 test('it adds and removes an agent in an ordinary thread and refreshes another tab when they rejoin', async () => {
   const ctx = await setupTest({
     conversation: [
@@ -360,7 +967,8 @@ test('it adds and removes an agent in an ordinary thread and refreshes another t
   await ctx.waitForText('New thread');
   await ctx.send('Plan the spring border');
   await ctx.waitForText('Plant the bulbs along the wall.');
-  await ctx.openSummary('Options');
+  await ctx.waitForSelector('summary[aria-label^="Participants:"]');
+  await ctx.view.click('summary[aria-label^="Participants:"]');
   await ctx.clickButton('Add agent');
   await ctx.updateLabelled('Agent', willow.agentID);
   await ctx.view.click('form[aria-label="Add agent"] summary');
@@ -371,7 +979,7 @@ test('it adds and removes an agent in an ordinary thread and refreshes another t
     'decodeURIComponent(location.pathname.split("/").at(-1))',
   );
 
-  await ctx.waitForText('Remove Willow');
+  await ctx.waitForSelector('button[aria-label="Remove Willow"]');
 
   const joined = await other.act('conversation.read-thread', { threadID });
 
@@ -383,6 +991,40 @@ test('it adds and removes an agent in an ordinary thread and refreshes another t
 
   invariant(member !== undefined, 'Willow takes part after the browser adds them');
 
+  await ctx.view.press('Escape');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 700,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await ctx.view.click('button[aria-label="Rename thread"]');
+
+  const project = 'Planning the early spring border from the patio all the way to the back fence';
+
+  await ctx.writeLabelled('Thread title', project);
+  await ctx.view.press('Enter');
+  await ctx.waitForSelector('body:not(:has(dialog[open]))');
+  await ctx.waitForText(project);
+  await ctx.waitForPaint();
+
+  const clipped = await ctx.view
+    .evaluate(`[...document.querySelectorAll('main h1, button[aria-label="Rename thread"], main summary')].filter(element => {
+    const box = element.getBoundingClientRect();
+    return box.width && (box.left<0 || box.right > innerWidth);
+  }).map(element=>element.getAttribute('aria-label') ?? element.textContent)`);
+
+  expect(clipped).toStrictEqual([]);
+
+  await ctx.openSummary('Options');
+  await ctx.waitForText('Heartbeat');
+  await ctx.view.press('Escape');
+  await ctx.view.click('summary[aria-label^="Participants:"]');
+  await ctx.waitForSelector('button[aria-label="Remove Willow"]');
+  await ctx.view.cdp('Emulation.clearDeviceMetricsOverride');
+  await ctx.waitForPaint();
   await ctx.clickButton('Remove Willow');
   await ctx.waitForText('0 pending actions');
   await ctx.clickButton('Remove Willow');
@@ -390,13 +1032,14 @@ test('it adds and removes an agent in an ordinary thread and refreshes another t
 
   const observer = await ctx.openThreadInAnotherTab(threadID);
 
-  await observer.openSummary('Options');
+  await observer.waitForSelector('summary[aria-label^="Participants:"]');
+  await observer.view.click('summary[aria-label^="Participants:"]');
   await observer.waitForText('Add agent');
   await ctx.clickButton('Add agent');
   await ctx.updateLabelled('Agent', willow.agentID);
   await ctx.clickButton('Add Willow');
-  await ctx.waitForText('Remove Willow');
-  await observer.waitForText('Remove Willow');
+  await ctx.waitForSelector('button[aria-label="Remove Willow"]');
+  await observer.waitForSelector('button[aria-label="Remove Willow"]');
 
   const history = await other.act('conversation.read-thread', { threadID });
 
@@ -441,7 +1084,8 @@ test('it keeps a draft unsent when an agent joins from another tab until you sen
     (async () => {
       const tab = await ctx.openThreadInAnotherTab(threadID);
 
-      await tab.openSummary('Options');
+      await tab.waitForSelector('summary[aria-label^="Participants:"]');
+      await tab.view.click('summary[aria-label^="Participants:"]');
       await tab.waitForText('Add agent');
       await tab.writeField('main textarea', draft);
 
@@ -470,11 +1114,12 @@ test('it keeps a draft unsent when an agent joins from another tab until you sen
     })(),
   ]);
 
-  await ctx.openSummary('Options');
+  await ctx.waitForSelector('summary[aria-label^="Participants:"]');
+  await ctx.view.click('summary[aria-label^="Participants:"]');
   await ctx.clickButton('Add agent');
   await ctx.updateLabelled('Agent', agentID);
   await ctx.clickButton('Add Alder');
-  await writer.waitForText('Remove Alder');
+  await writer.waitForSelector('summary[aria-label^="Participants:"][aria-label*="Alder"]');
   await writer.view.press('Enter');
 
   const refusal = await writer.waitForText(
@@ -506,6 +1151,94 @@ test('it keeps a draft unsent when an agent joins from another tab until you sen
   });
 });
 
+test('it searches the drawing catalogue on a narrow phone', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.navigate(`${origin}/drawing-settings`);
+  await ctx.clickButton('Add model');
+
+  const search = 'main input[type=search]';
+
+  await ctx.waitForSelector(search);
+  await ctx.writeField(search, 'watercolour');
+  await ctx.view.press('Escape');
+  await ctx.waitForPaint();
+
+  const fits = await ctx.view.evaluate(`(() => {
+    const element = document.querySelector('main input[type=search]');
+    const box = element.getBoundingClientRect();
+    for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
+      if (ancestor.scrollWidth > ancestor.clientWidth) return false;
+    }
+    return box.width > 0 && box.left >= 0 && box.right <= innerWidth;
+  })()`);
+
+  await ctx.clickButton('Close catalogue');
+  await ctx.waitForText('Add model');
+
+  expect(fits).toBe(true);
+});
+
+test('it saves the thread wake limit from the keyboard on a narrow phone', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.navigate(`${origin}/thread-settings`);
+
+  const label = 'Times in a row agents may wake each other';
+
+  await ctx.waitForText(label);
+  await ctx.writeLabelled(label, '2.5');
+  await ctx.waitForText('Write a whole number');
+  await ctx.writeLabelled(label, '3');
+  await ctx.view.press('Enter');
+  await ctx.waitForText('up to 3 times in a row');
+  await ctx.waitForText('Saved.');
+
+  const other = await ctx.openDevice();
+  const changed = await other.act('conversation.set-wake-limit', { times: 4 });
+
+  invariant(changed.kind === 'done', 'the other browser changed the limit');
+
+  await ctx.waitForText('up to 4 times in a row');
+
+  const refreshed = await ctx.waitForText('The limit changed again.');
+
+  expect(refreshed).not.toInclude('Saved.');
+
+  await ctx.writeLabelled(label, '0');
+  await ctx.view.press('Enter');
+  await ctx.waitForText('without a limit');
+  await ctx.view.navigate(`${origin}/thread-settings`);
+  await ctx.waitForText('without a limit');
+  await ctx.waitForPaint();
+
+  const fits = await ctx.view.evaluate(`(() => {
+    const controls = [...document.querySelectorAll('main, main input, main form, main button, main a, main label')].filter((node) => node.checkVisibility());
+    return controls.length > 0 && document.documentElement.scrollWidth <= innerWidth && controls.every((node) => {
+      const box = node.getBoundingClientRect();
+      return box.left >= 0 && box.right <= innerWidth && node.scrollWidth <= node.clientWidth + 1;
+    });
+  })()`);
+
+  expect(fits).toBe(true);
+});
+
 test('it shows the fresh-start marker after returning to the original conversation', async () => {
   const ctx = await setupTest({
     conversation: [
@@ -529,6 +1262,106 @@ test('it shows the fresh-start marker after returning to the original conversati
   const shown = await ctx.waitForText('Started fresh at');
 
   expect(shown).toInclude('I see three seedlings.');
+});
+
+test('it keeps wide tables and code inside both sides of a conversation on a phone', async () => {
+  const text = [
+    '## Print run',
+    '',
+    'Use **matte** for `proof.ts`.',
+    'Allow two days.',
+    '',
+    '> Check the trim first.',
+    '',
+    '```typescript',
+    'const counts = [4, 6, 8];',
+    'return counts.reduce((total, count) => total + count, 0);',
+    '```',
+    '',
+    '| Edition | Paper stock | Copies | Destination | Binding |',
+    '| --- | --- | ---: | --- | --- |',
+    '| Proof | Cotton | 4 | Bindery | Thread |',
+    '| Studio | Vellum | 6 | Workshop | Staple |',
+  ].join('\n');
+
+  const ctx = await setupTest({
+    conversation: [() => ({ blocks: [{ type: 'text', text }], stopReason: 'end_turn' })],
+  });
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 844,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.waitForSelector('form:has(textarea[aria-label="Message"]) button[type=submit]:enabled');
+  await ctx.view.click('textarea[aria-label="Message"]');
+  await ctx.view.cdp('Input.insertText', { text });
+  await ctx.view.press('Enter');
+  await ctx.waitForSelector('ol[aria-label="Conversation"] li:has(table) ~ li:has(table)');
+  await ctx.waitForPaint();
+
+  const layout: unknown = await ctx.view.evaluate(`(() => {
+    const thread = document.querySelector('ol[aria-label="Conversation"]').parentElement;
+    const tables = [...thread.querySelectorAll('table')];
+    const own = tables[0].closest('li');
+    const text = own.querySelector('[data-lines]');
+    const outline = text.parentElement.parentElement;
+    const fill = outline.previousElementSibling;
+    const above = text.getBoundingClientRect().top - fill.getBoundingClientRect().top;
+    const below = outline.getBoundingClientRect().bottom - text.getBoundingClientRect().bottom;
+    return {
+      count: tables.length,
+      balanced: above > 0 && Math.abs(above - below) <= 3,
+      lines: own.querySelector('p').innerText,
+      scrolls: tables.every(table => {
+        const wrapper = table.parentElement;
+        wrapper.scrollLeft = wrapper.scrollWidth;
+        return wrapper.scrollLeft > 0;
+      }),
+      fits: thread.scrollWidth <= thread.clientWidth && [...thread.querySelectorAll('pre')].every(
+        code => code.getBoundingClientRect().right <= innerWidth
+      ),
+      readable: [...thread.querySelectorAll('th')].every(cell =>
+        cell.scrollWidth <= cell.clientWidth && cell.getBoundingClientRect().height < 48
+      ),
+    };
+  })()`);
+
+  expect(layout).toStrictEqual({
+    count: 2,
+    balanced: true,
+    lines: 'Use matte for proof.ts.\nAllow two days.',
+    scrolls: true,
+    fits: true,
+    readable: true,
+  });
+
+  await ctx.view.evaluate(
+    `document.querySelector('ol[aria-label="Conversation"]').parentElement.scrollTop = 0`,
+  );
+
+  await ctx.waitForText('Back to latest');
+
+  const actions = 'li:has(table) button[aria-label="Message actions"]';
+
+  await ctx.view.click(actions);
+  await ctx.clickButton('Show original');
+  await ctx.waitForSelector('li[id^="message-"] button[aria-label="Message actions"]:focus');
+  await ctx.view.click('li[id^="message-"] button[aria-label="Message actions"]:focus');
+  await ctx.waitForText('Show formatted');
+  await ctx.waitForPaint();
+
+  const reachable = await ctx.view.evaluate(`(() => {
+    const button = [...document.querySelectorAll('button')].find(item => item.textContent === 'Show formatted');
+    const box = button.getBoundingClientRect();
+    return [box.left + 8, box.right - 8].every(x =>
+      button.contains(document.elementFromPoint(x, box.top + box.height / 2))
+    );
+  })()`);
+
+  expect(reachable).toBe(true);
 });
 
 test('it keeps the reply in the thread the agent opens when you ask', async () => {
@@ -595,6 +1428,69 @@ test('it keeps the reply in the thread the agent opens when you ask', async () =
   }).toStrictEqual({ answerInSource: false, openingInDestination: true });
 });
 
+test('it fits coding search and the service form on a phone', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.navigate(`${origin}/coding`);
+
+  const search = 'main input[type=search]';
+
+  await ctx.waitForSelector(search);
+  await ctx.writeField(search, 'inventory');
+  await ctx.view.press('Escape');
+  await ctx.waitForPaint();
+
+  const list: unknown = await ctx.view.evaluate(`({
+    words: document.querySelector('main input[type=search]').value,
+    fits: document.documentElement.scrollWidth <= innerWidth,
+  })`);
+
+  await ctx.openPageLink('Coding service');
+  await ctx.waitForSelector('form[aria-label="Connect the coding service"]');
+  await ctx.waitForPaint();
+
+  const fits = await ctx.view.evaluate('document.documentElement.scrollWidth <= innerWidth');
+
+  expect({ list, fits }).toStrictEqual({ list: { words: '', fits: true }, fits: true });
+});
+
+test('it opens ready checks from the keyboard on a narrow phone', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.navigate(`${origin}/health`);
+  await ctx.waitForSelector('main details summary');
+  await ctx.view.evaluate("document.querySelector('main details summary').focus()");
+  await ctx.view.press('Enter');
+  await ctx.waitForSelector('main details[open] ul li');
+  await ctx.waitForPaint();
+
+  const fits = await ctx.view.evaluate(`(() => {
+    const controls = [...document.querySelectorAll('main, main button, main summary, main li, main dd, main dt')].filter((node) => node.checkVisibility());
+    return controls.length > 0 && document.documentElement.scrollWidth <= innerWidth && controls.every((node) => {
+      const box = node.getBoundingClientRect();
+      return box.left >= 0 && box.right <= innerWidth && node.scrollWidth <= node.clientWidth + 1;
+    });
+  })()`);
+
+  expect(fits).toBe(true);
+});
+
 test('it remembers what you tell it, and shows on the Memory page which words of yours it came from', async () => {
   const ctx = await setupTest({
     conversation: [
@@ -628,6 +1524,19 @@ test('it remembers what you tell it, and shows on the Memory page which words of
 
   await ctx.send('The sun is too strong after nine.');
   await ctx.waitForText('I will keep that.');
+
+  const view = 'li[aria-label="Remembered 1 fact"] button[aria-expanded=false]';
+
+  await ctx.waitForSelector(view);
+  await ctx.view.click(view);
+  await ctx.waitForSelector('ul[aria-label="Memory changes"] a[href^="/memory"]');
+
+  const remembered = await ctx.waitForText('Waters before nine');
+
+  expect(remembered).toInclude('Open in memory');
+
+  await ctx.clickButton('Hide');
+  await ctx.waitForSelector(view);
   await ctx.openPage('Memory');
   await ctx.openPageLink('morning watering');
   await ctx.waitForSelector('ul[aria-label=Sources]');
@@ -635,6 +1544,192 @@ test('it remembers what you tell it, and shows on the Memory page which words of
   const item = await ctx.waitForText('The sun is too strong after nine.');
 
   expect(item).toInclude('Waters before nine');
+
+  await ctx.clickButton('Close');
+  await ctx.waitForSelector('a[data-memory-item]:focus');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.writeField('main input[type=search]', 'morning');
+
+  await waitFor(async () => {
+    const query = await ctx.view.evaluate('new URL(location.href).searchParams.get("query")');
+
+    expect(query).toBe('morning');
+  });
+
+  await ctx.waitForSelector('section[aria-label="Search results"]');
+
+  const search: unknown = await ctx.view.evaluate(`(() => ({
+    focus: document.activeElement === document.querySelector('main input[type=search]'),
+    fits: document.documentElement.scrollWidth <= innerWidth,
+  }))()`);
+
+  expect(search).toStrictEqual({ focus: true, fits: true });
+});
+
+test('it keeps the phone search when you open a moment and return', async () => {
+  const ctx = await setupTest({
+    conversation: [
+      buildSearchTurn(['moments_keep']),
+      (body) => {
+        const messageID = /id=\\"(?<id>msg_[a-z0-9]{4})\\"/u.exec(body)?.groups?.['id'];
+
+        invariant(messageID !== undefined, 'the request names no message');
+
+        return {
+          blocks: [
+            {
+              type: 'tool_use',
+              id: 'toolu_moment',
+              name: 'moments_keep',
+              input: { first: messageID, last: messageID, title: 'Painted pebbles' },
+            },
+          ],
+          stopReason: 'tool_use',
+        };
+      },
+      () => ({ blocks: [{ type: 'text', text: 'Saved the moment.' }], stopReason: 'end_turn' }),
+    ],
+  });
+
+  await ctx.send('Keep the story about the painted pebbles.');
+  await ctx.waitForText('Saved the moment.');
+
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.navigate(`${origin}/moments`);
+
+  const search = 'main input[type=search]';
+
+  await ctx.waitForSelector(search);
+  await ctx.writeField(search, 'pebble');
+  await ctx.waitForSelector('main a[href*="query=pebble"]');
+  await ctx.waitForText('Painted pebbles');
+
+  await ctx.view.evaluate(`(() => {
+    const row = () => [...document.querySelectorAll('main a')].some(
+      link => link.textContent.includes('Painted pebbles') && link.checkVisibility()
+    );
+    const observer = new MutationObserver(() => {
+      if (!row()) document.body.dataset.missedMoment = 'true';
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    globalThis.stopWatchingMoments = () => observer.disconnect();
+  })()`);
+
+  await ctx.view.press('s');
+  await ctx.waitForSelector('main a[href*="query=pebbles"]');
+  await ctx.waitForPaint();
+
+  const missed = await ctx.view.evaluate(`(() => {
+    globalThis.stopWatchingMoments();
+    return document.body.dataset.missedMoment === 'true';
+  })()`);
+
+  expect(missed).toBe(false);
+
+  await ctx.openPageLink('Painted pebbles');
+  await ctx.waitForText('Move the edges');
+  await ctx.view.click('main a[href^="/moments?"]');
+  await ctx.waitForSelector(search);
+  await ctx.waitForText('Painted pebbles');
+
+  const returned: unknown = await ctx.view.evaluate(
+    "({ query: document.querySelector('main input[type=search]').value, fits: document.documentElement.scrollWidth <= innerWidth })",
+  );
+
+  expect(returned).toStrictEqual({ query: 'pebbles', fits: true });
+});
+
+test('it keeps the place and the changed skill in the conversation on a narrow phone', async () => {
+  const place = 'catalogue-of-wildflowers-for-the-school-garden.example';
+
+  const ctx = await setupTest({
+    conversation: [
+      () => ({
+        blocks: [
+          {
+            type: 'tool_use',
+            id: 'toolu_find_skill',
+            name: 'tool_search',
+            input: { query: 'skills_write' },
+          },
+          {
+            type: 'tool_use',
+            id: 'toolu_find_place',
+            name: 'tool_search',
+            input: { query: 'places_block' },
+          },
+        ],
+        stopReason: 'tool_use',
+      }),
+      () => ({
+        blocks: [
+          {
+            type: 'tool_use',
+            id: 'toolu_skill',
+            name: 'skills_write',
+            input: {
+              name: 'seed-sorting',
+              files: [
+                {
+                  path: 'SKILL.md',
+                  text: '---\nname: seed-sorting\ndescription: Sorts seeds.\n---\nSort by sowing month.',
+                },
+              ],
+            },
+          },
+          { type: 'tool_use', id: 'toolu_place', name: 'places_block', input: { place } },
+        ],
+        stopReason: 'tool_use',
+      }),
+      () => ({ blocks: [{ type: 'text', text: 'Both changes are in.' }], stopReason: 'end_turn' }),
+    ],
+  });
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 700,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await ctx.send('Save how to sort the seeds and block the old catalogue.');
+  await ctx.waitForText('Both changes are in.');
+  await ctx.waitForText(`Blocked ${place}`);
+  await ctx.waitForSelector('li[role=note] button[aria-expanded=false]');
+  await ctx.view.click('li[role=note] button[aria-expanded=false]');
+  await ctx.waitForText('Sort by sowing month.');
+  await ctx.waitForPaint();
+
+  const layout = await ctx.view.evaluate(`(() => {
+    const list = document.querySelector('ol[aria-label="Conversation"]');
+    const toggle = list.querySelector('li[role=note] button[aria-expanded=true]');
+    const description = document.getElementById(toggle.getAttribute('aria-describedby'));
+    return {
+      fits: list.scrollWidth <= list.clientWidth,
+      named: description?.textContent.includes('seed-sorting'),
+      target: toggle.getBoundingClientRect().height >= 44,
+    };
+  })()`);
+
+  expect(layout).toStrictEqual({ fits: true, named: true, target: true });
+
+  await ctx.view.press('Enter');
+  await ctx.waitForSelector('li[role=note] button[aria-expanded=false]');
 });
 
 test('it shows the picture that you sent from another device, and opens it in full size', async () => {
@@ -701,6 +1796,101 @@ test('it shows the picture that you sent from another device, and opens it in fu
   );
 
   expect(width).toBe(640);
+
+  await ctx.clickButton('Actual size');
+  await ctx.waitForSelector('dialog[open] [aria-label="Image at actual size"]');
+  await ctx.clickButton('Fit image');
+  await ctx.waitForSelector('dialog[open] [aria-label="Fitted image"]');
+  await ctx.view.press('Escape');
+  await ctx.waitForSelector(`${openPicture}:focus`);
+
+  const closed = await ctx.view.evaluate("document.querySelector('dialog[open]') === null");
+
+  expect(closed).toBe(true);
+});
+
+test('it keeps mailbox filters and settings within reach on a phone', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.navigate(`${origin}/mailbox`);
+  await ctx.waitForText('No mail yet.');
+
+  const input = 'main input[type=search]';
+
+  await ctx.writeField(input, 'fern');
+  await ctx.clickButton('Sent');
+  await ctx.waitForText('No matches in sent mail.');
+
+  const filtered: unknown = await ctx.view.evaluate(`({
+    fits: document.documentElement.scrollWidth <= innerWidth,
+    words: document.querySelector('main input[type=search]').value,
+  })`);
+
+  await ctx.openPageLink('Mailbox settings');
+  await ctx.waitForSelector('form[aria-label="Connect a mailbox"]');
+  await ctx.waitForPaint();
+
+  const fits = await ctx.view.evaluate('document.documentElement.scrollWidth <= innerWidth');
+
+  expect({ filtered, fits }).toStrictEqual({ filtered: { fits: true, words: 'fern' }, fits: true });
+});
+
+test('it switches connection methods on a narrow phone', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.navigate(`${origin}/servers`);
+  await ctx.waitForText('No server is connected.');
+
+  const opening = 'main form[aria-label="Connect a server"]';
+
+  await ctx.waitForSelector(opening);
+  await ctx.waitForText('Client ID');
+  await ctx.clickButton('Use a key');
+  await ctx.waitForSelector(`${opening} input[type="password"]`);
+
+  const keyFields = await ctx.view.evaluate(
+    `[...document.querySelectorAll('main form label')].map(label => label.textContent.trim())`,
+  );
+
+  expect(keyFields).toContain('Key');
+  expect(keyFields).not.toContain('Client ID');
+
+  await ctx.clickButton('Sign in with OAuth');
+  await ctx.waitForText('Client ID');
+
+  const hasKeyField = await ctx.view.evaluate<boolean>(
+    "document.querySelector('main form input[type=password]') !== null",
+  );
+
+  expect(hasKeyField).toBe(false);
+
+  await ctx.waitForPaint();
+
+  const fits = await ctx.view.evaluate(`(() => {
+    const controls = [...document.querySelectorAll('main, main button, main form, main form label, main input, main fieldset')].filter((node) => node.checkVisibility());
+    return controls.length > 0 && document.documentElement.scrollWidth <= innerWidth && controls.every((node) => {
+      const box = node.getBoundingClientRect();
+      return box.left >= 0 && box.right <= innerWidth && node.scrollWidth <= node.clientWidth + 1;
+    });
+  })()`);
+
+  expect(fits).toBe(true);
 });
 
 test('it takes your call once you save the key, writes the note that you ask for, and keeps the words', async () => {
@@ -724,15 +1914,129 @@ test('it takes your call once you save the key, writes the note that you ask for
   await ctx.writeField('main form input[type=password]', 'plum-plum-plum-plum');
   await ctx.clickButton('Save the key');
   await ctx.waitForText('Dollars a minute');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 740,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.writeLabelled('Dollars a minute', '0');
+  await ctx.waitForText('Enter a price above zero');
+  await ctx.writeLabelled('Dollars a minute', '0.08');
+  await ctx.view.click('input[aria-label="Do not disturb"]');
+  await ctx.waitForSelector('main [data-quiet="true"]');
+
+  const price = await ctx.view.evaluate(
+    "document.querySelector('input[placeholder=Unknown]').value",
+  );
+
+  expect(price).toBe('0.08');
+
+  await ctx.view.click('input[aria-label="Do not disturb"]');
+  await ctx.waitForSelector('main [data-quiet="false"]');
+  await ctx.clickButton('Save');
+  await ctx.waitForText('at $0.08 a minute');
+
+  await ctx.view.evaluate(
+    "document.querySelector('main summary').scrollIntoView({block:'center'})",
+  );
+
+  await ctx.openSummary('Key and privacy');
+  await ctx.clickButton('Disconnect');
+  await ctx.waitForButton('Disconnect it');
+  await ctx.view.press('Escape');
+  await ctx.waitForButton('Disconnect');
+  await ctx.waitForPaint();
+
+  const settingsFit = await ctx.view
+    .evaluate(`[...document.querySelectorAll('main,main form,main button,main select,main label')].filter(node=>node.checkVisibility()).every(node=>{
+    const box=node.getBoundingClientRect();
+    return box.left >= 0 && box.right<=innerWidth && node.scrollWidth<=node.clientWidth+1;
+  })`);
+
+  expect(settingsFit).toBe(true);
+
+  await ctx.view.cdp('Emulation.clearDeviceMetricsOverride', {});
   await ctx.openPage('Threads');
   await ctx.openPageLink('Conversation');
   await ctx.clickButton('Call');
   await ctx.waitForText('Connected');
 
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 640,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await ctx.view.click('button[aria-label="Session controls"]');
+  await ctx.clickButton('Lock now');
+  await ctx.waitForText('Locking this browser will end your call.');
+  await ctx.waitForPaint();
+
+  const choice = await ctx.view.evaluate('document.activeElement?.textContent');
+
+  expect(choice).toBe('Keep it open');
+
+  await ctx.view.press('Escape');
+  await ctx.waitForSelector('body:not(:has(dialog[open][aria-label="Lock this browser"]))');
+  await ctx.waitForSelector('dialog[open][aria-label="Session controls"]');
+  await ctx.view.press('Escape');
+  await ctx.waitForSelector('body:not(:has(dialog[open]))');
+  await ctx.view.cdp('Emulation.clearDeviceMetricsOverride');
+  await ctx.waitForPaint();
+
   speech.hear('Note the two beds.');
 
   await ctx.clickButton('Show the words');
   await ctx.waitForText('The beds are noted.');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 740,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.clickButton('Call diagnostics');
+  await ctx.clickButton('Mark interruption');
+  await ctx.waitForText('1 interruption marked');
+  await ctx.waitForPaint();
+
+  const markerVisible = await ctx.view.evaluate(`(() => {
+    const message = [...document.querySelectorAll('section[aria-label=Call] [role=status]')]
+      .find(node => node.textContent.includes('interruption marked'));
+    const rect = message.getBoundingClientRect();
+    return message.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.bottom - 1));
+  })()`);
+
+  expect(markerVisible).toBe(true);
+
+  await ctx.clickButton('Mute');
+  await ctx.waitForButton('Unmute');
+  await ctx.view.click('nav[aria-label="Main"] a[href="/tinker"]');
+
+  const bar = '[aria-label="Call in progress"]';
+
+  await ctx.waitForSelector(`${bar} a`);
+  await ctx.waitForPaint();
+
+  const controls = await ctx.view
+    .evaluate(`[...document.querySelectorAll('${bar} :is(button,a)')].filter(el=>{
+    const rect=el.getBoundingClientRect();
+    return rect.left>=0 && rect.right<=innerWidth && el.contains(document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2));
+  }).map(el => el.textContent.trim())`);
+
+  expect(controls).toStrictEqual(['Back to the call', 'Unmute', 'Hang up']);
+
+  await ctx.clickButton('Unmute');
+  await ctx.view.click(`${bar} a`);
+  await ctx.waitForSelector('section[aria-label="Call"]');
+  await ctx.clickButton('Call diagnostics');
+  await ctx.clickButton('Mark interruption');
+  await ctx.waitForText('2 interruptions marked');
   await ctx.clickButton('Hang up');
   await ctx.waitForText('You hung up.');
 
@@ -743,6 +2047,15 @@ test('it takes your call once you save the key, writes the note that you ask for
 
   const words = await ctx.waitForText('Note the two beds.');
 
+  await ctx.waitForText('Back to the thread');
+  await ctx.waitForPaint();
+
+  const transcriptFits = await ctx.view.evaluate(
+    "document.querySelector('main').scrollWidth <= innerWidth",
+  );
+
+  expect(transcriptFits).toBe(true);
+
   await ctx.clickButton('Forget');
   await ctx.clickButton('Forget for good');
   await ctx.waitForText('— forgotten');
@@ -750,6 +2063,7 @@ test('it takes your call once you save the key, writes the note that you ask for
 
   const kept = await ctx.waitForText('— forgotten');
 
+  await ctx.view.cdp('Emulation.clearDeviceMetricsOverride', {});
   await ctx.openPage('Notebook');
   await ctx.waitForText('Beds');
 

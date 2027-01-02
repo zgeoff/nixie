@@ -29,11 +29,19 @@ export function useRevealOnTouch(): RevealOnTouch {
   useEffect(() => {
     const current = timer.current;
 
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Tab') {
+        reveal();
+      }
+    };
+
+    globalThis.addEventListener('keydown', handleKeyDown);
     globalThis.addEventListener('pointerdown', reveal);
     globalThis.addEventListener('pointermove', reveal);
 
     return () => {
       current.stop();
+      globalThis.removeEventListener('keydown', handleKeyDown);
       globalThis.removeEventListener('pointerdown', reveal);
       globalThis.removeEventListener('pointermove', reveal);
     };

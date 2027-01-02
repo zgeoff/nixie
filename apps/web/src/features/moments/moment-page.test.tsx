@@ -1098,3 +1098,132 @@ test('it marks the moment system', async () => {
     });
   });
 });
+
+test('it puts focus in your note when you start writing', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open();
+
+  const add = await rendered.findByRole('button', { name: 'Add a note' });
+
+  await ctx.user.click(add);
+
+  expect(
+    rendered.getByRole('textbox', { name: 'Why this moment matters, in your words' }),
+  ).toHaveFocus();
+});
+
+test('it lets you retry a moment that did not load', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('moments.read', { kind: 'unreachable', operation: 'moments.read' });
+
+  const rendered = ctx.open();
+
+  const retry = await rendered.findByRole('button', { name: 'Try again' });
+
+  ctx.stub.updateValue('moments.read', buildMockMomentRead());
+
+  await ctx.user.click(retry);
+
+  const heading = await rendered.findByRole('heading', { level: 1 });
+
+  expect(heading).toHaveTextContent('How the garden gets watered');
+});
+
+test('it searches memories while you type and hides the old results when you clear', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('moments.find-items', {
+    items: [{ subject: { type: 'memory.item', id: 'item-1' }, words: 'Use a long brush.' }],
+  });
+
+  const rendered = ctx.open();
+
+  const link = await rendered.findByRole('button', { name: 'Link a memory' });
+
+  await ctx.user.click(link);
+
+  const words = rendered.getByRole('textbox', { name: 'Words in the memory' });
+
+  await ctx.user.type(words, 'brush');
+
+  act(() => {
+    ctx.timer.advance(300);
+  });
+
+  await rendered.findByText('Use a long brush.');
+  await ctx.user.clear(words);
+
+  expect(rendered.queryByText('Use a long brush.')).toBeNull();
+  expect(ctx.listInputs('moments.find-items')).toStrictEqual([{ query: 'brush' }]);
+});
+
+test.each(['earlier', 'later'])(
+  'it retries the %s page without replacing the messages already loaded',
+  async (direction) => {
+    const ctx = setupTest();
+
+    ctx.stub.updateValue('threads.read', {
+      entries: [{ messageID: 'message-1', who: 'user', atMs: 1, text: 'Which bed?', isCut: false }],
+      next: 'more',
+    });
+
+    const rendered = ctx.open();
+
+    const move = await rendered.findByRole('button', { name: 'Move the edges' });
+
+    await ctx.user.click(move);
+
+    const more = await rendered.findByRole('button', { name: `Show ${direction} messages` });
+
+    ctx.stub.updateResult('threads.read', { kind: 'unreachable', operation: 'threads.read' });
+
+    await ctx.user.click(more);
+
+    const retry = await rendered.findByRole('button', { name: 'Try again' });
+
+    ctx.stub.updateValue('threads.read', {
+      entries: [{ messageID: 'message-4', who: 'user', atMs: 4, text: 'The herbs.', isCut: false }],
+      next: null,
+    });
+
+    await ctx.user.click(retry);
+    await rendered.findByText('The herbs.');
+
+    expect(ctx.listInputs('threads.read').at(-1)).toMatchObject({ after: 'more' });
+    expect(rendered.getByText('Which bed?')).toBeVisible();
+  },
+);
+
+test('it keeps a failed link visible after the memory search changes', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('moments.find-items', {
+    items: [{ subject: { type: 'memory.item', id: 'rose' }, words: 'Water the roses.' }],
+  });
+
+  ctx.stub.updateResult('moments.link', { kind: 'unreachable', operation: 'moments.link' });
+
+  const gate = ctx.stub.hold('moments.link');
+  const rendered = ctx.open();
+
+  const add = await rendered.findByRole('button', { name: 'Link a memory' });
+
+  await ctx.user.click(add);
+
+  const words = rendered.getByRole('textbox', { name: 'Words in the memory' });
+
+  await ctx.user.type(words, 'rose{Enter}');
+
+  const link = await rendered.findByRole('button', { name: 'Link this memory' });
+
+  await ctx.user.click(link);
+  await ctx.user.clear(words);
+
+  gate.resolve();
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The change did not save.');
+  expect(rendered.queryByText('Water the roses.')).toBeNull();
+});

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { css } from '../../styled-system/css';
 import { formatCallTime } from './format-call-time.ts';
 import { useNow } from './use-now.ts';
 
@@ -9,5 +10,13 @@ export interface CallTimeProps {
 export function CallTime(props: CallTimeProps): ReactNode {
   const nowMs = useNow();
 
-  return <span>{formatCallTime(nowMs - props.startedAtMs)}</span>;
+  return (
+    <span
+      aria-label="Call time"
+      role="timer"
+      className={css({ textStyle: 'noteStrong', fontVariantNumeric: 'tabular-nums' })}
+    >
+      {formatCallTime(nowMs - props.startedAtMs)}
+    </span>
+  );
 }

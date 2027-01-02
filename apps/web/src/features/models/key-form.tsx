@@ -1,9 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -18,11 +19,18 @@ export interface KeyFormProps {
 export function KeyForm(props: KeyFormProps): ReactNode {
   const provider = props.provider;
   const queryClient = useQueryClient();
-  const [isOpen, setOpen] = useState(false);
+  const [form, setForm] = useState<'initial' | 'open' | 'closed'>('initial');
   const [lastDay, setLastDay] = useState('');
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  useLayoutEffect(() => {
+    if (form === 'closed' && document.activeElement === document.body) {
+      trigger.current?.focus();
+    }
+  }, [form]);
 
   const close = () => {
-    setOpen(false);
+    setForm('closed');
     setLastDay('');
   };
 
@@ -35,24 +43,38 @@ export function KeyForm(props: KeyFormProps): ReactNode {
     refresh: () => queryClient.invalidateQueries({ queryKey: buildOperationKey('models.read') }),
   });
 
-  if (!isOpen) {
+  if (form !== 'open') {
     return (
-      <button
-        className={pageStyles.button}
+      <Pressable
+        aria-description={provider.name}
+        ref={trigger}
+        kind={provider.state === 'connected' ? 'plain' : 'pink'}
+        size="small"
         onClick={() => {
-          setOpen(true);
+          setForm('open');
         }}
-        type="button"
-      >
-        {provider.state === 'connected' ? 'Replace the key' : 'Connect'}
-      </button>
+        label={provider.state === 'connected' ? 'Replace the key' : 'Connect'}
+      />
     );
   }
+
+  const cancel = () => {
+    close();
+
+    connect.drop();
+  };
 
   return (
     <form
       aria-label={`Connect ${provider.name}`}
       className={pageStyles.stack}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !connect.isPending) {
+          event.stopPropagation();
+
+          cancel();
+        }
+      }}
       onSubmit={(event) => {
         event.preventDefault();
 
@@ -66,6 +88,7 @@ export function KeyForm(props: KeyFormProps): ReactNode {
       {provider.asks === null ? null : <p>{provider.asks}</p>}
       <div className={fieldStyles.pair}>
         <TextField
+          autoFocus
           label="Key"
           placeholder="Paste your key or token"
           autoComplete="off"
@@ -86,21 +109,17 @@ export function KeyForm(props: KeyFormProps): ReactNode {
       </div>
       {provider.isPlainHTTP ? <p role="note">Anyone on your network can read this key.</p> : null}
       <div className={pageStyles.actions}>
-        <button
-          className={pageStyles.button}
+        <Pressable
+          size="medium"
+          kind="pink"
           disabled={connect.isPending || connect.secret.trim() === ''}
           type="submit"
-        >
-          {connect.isPending ? 'Connecting…' : 'Save the key'}
-        </button>
+          label={connect.isPending ? 'Connecting…' : 'Save the key'}
+        />
         <button
           className={pageStyles.button}
           disabled={connect.isPending}
-          onClick={() => {
-            close();
-
-            connect.drop();
-          }}
+          onClick={cancel}
           type="button"
         >
           Cancel

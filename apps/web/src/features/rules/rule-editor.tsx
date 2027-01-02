@@ -8,15 +8,18 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { isSameValue } from '../../system/utils/is-same-value.ts';
+import { formatRuling } from './format-ruling.ts';
 import type { SaveOutcome } from './pick-save-outcome.ts';
 import { pickSaveOutcome } from './pick-save-outcome.ts';
 import { buildEmptyRuleDraft } from './rule-form/build-empty-rule-draft.ts';
 import { buildRuleBody } from './rule-form/build-rule-body.ts';
 import { buildRuleDraft } from './rule-form/build-rule-draft.ts';
+import { parseLines } from './rule-form/parse-lines.ts';
 import { RuleForm } from './rule-form/rule-form.tsx';
 import type { RuleInput } from './rule-form/types.ts';
 import { RuleTester } from './rule-tester.tsx';
@@ -89,6 +92,7 @@ export function RuleEditor(props: RuleEditorProps): ReactNode {
   });
 
   const outcome = save.isError ? pickSaveOutcome(save.error) : null;
+  const effects = parseLines(draft.effects);
 
   return (
     <section
@@ -104,6 +108,7 @@ export function RuleEditor(props: RuleEditorProps): ReactNode {
         </>
       )}
       <RuleForm
+        canBrowseActions
         agents={choices.agents}
         draft={draft}
         isDisabled={save.isPending}
@@ -116,6 +121,46 @@ export function RuleEditor(props: RuleEditorProps): ReactNode {
         zone={props.zone}
       />
       <RuleTester draft={built} names={props.names} rule={opened?.rule ?? null} />
+      {built.kind === 'built' ? (
+        <div
+          className={css({
+            display: 'grid',
+            gap: '8px',
+            gridTemplateColumns: 'minmax(0,1fr)',
+            paddingBlock: '10px',
+          })}
+        >
+          <h2 className={pageStyles.subheading}>{built.body.name}</h2>
+          <p>
+            <strong>{formatRuling(draft.ruling)}</strong> when the rule matches.
+          </p>
+          {effects.length > 0 ? (
+            <p className={pageStyles.muted}>
+              Actions include <code>{effects.join(', ')}</code>.
+            </p>
+          ) : null}
+          {draft.rest.trim() === '' ? null : (
+            <p className={pageStyles.muted}>
+              You’re also saving advanced settings. Review them in the draft below.
+            </p>
+          )}
+          <Disclosure label="Review the whole draft" detail="JSON">
+            <pre
+              className={css({
+                fontFamily: 'mono',
+                fontSize: 'sm',
+                whiteSpace: 'pre-wrap',
+                overflowWrap: 'anywhere',
+                padding: '14px',
+                backgroundColor: 'bg.slip',
+                borderRadius: 'panelField',
+              })}
+            >
+              {JSON.stringify(built.body, null, 2)}
+            </pre>
+          </Disclosure>
+        </div>
+      ) : null}
       {built.kind === 'invalid' ? (
         <p role="status" className={pageStyles.muted}>
           {built.message}

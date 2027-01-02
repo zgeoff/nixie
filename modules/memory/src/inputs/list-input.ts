@@ -8,6 +8,12 @@ export const listInput = z.strictObject({
       'Which items to list. new is what was first saved in the last 7 days, and ending what ends in the next 30.',
     ),
   whose: whoseInput.optional(),
+  includeInventory: z
+    .boolean()
+    .optional()
+    .describe(
+      'Set true to list and count only items you can forget and get their inventory across all pages. For a checked forget, request active and retired separately without whose.',
+    ),
   includeHistory: z.boolean().optional().describe('true adds every earlier version of each item.'),
   after: z
     .string()

@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
+import { match } from 'ts-pattern';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { PermissionRow } from './permission-row.tsx';
 import { resolveBrowserState } from './resolve-browser-state.ts';
@@ -105,11 +107,38 @@ export function BrowserControl(props: BrowserControlProps): ReactNode {
   }, [pending, refetch]);
 
   const isOn = state.data === 'confirming' || state.data === 'on' || state.data === 'unconfirmed';
+  const changing = change.variables === null ? 'Turning off…' : 'Turning on…';
+
+  const status = match(state.data)
+    .with(undefined, () => (state.isError ? 'Unknown' : 'Checking…'))
+    .with('confirming', () => 'Checking delivery…')
+    .with('unconfirmed', () => 'Unconfirmed')
+    .with('on', () => 'Notices are on for this browser.')
+    .with('blocked', 'blocked-app', () => 'Blocked')
+    .with('install', () => 'Home Screen required')
+    .with('unsupported', () => 'Unsupported')
+    .with('off', () => (publicKey === null ? 'Unavailable' : 'Off'))
+    .exhaustive();
 
   return (
     <PermissionRow
       name="Notifications"
-      description="Get alerts for messages, calls and approvals."
+      icon={
+        <svg
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M12 2v2m0 0a6 6 0 0 1 6 6c0 4 2.5 4.5 2.5 6.5q0 1-1.5 1H5q-1.5 0-1.5-1C3.5 14.5 6 14 6 10a6 6 0 0 1 6-6Zm-2 16.5q2 2 4 0" />
+        </svg>
+      }
+      status={pending ? changing : status}
+      description="Get notices for messages, calls and approvals. You may see the text on your lock screen."
       isOn={isOn}
       isDisabled={
         pending || (!isOn && (state.isFetching || state.data !== 'off' || publicKey === null))
@@ -146,8 +175,10 @@ export function BrowserControl(props: BrowserControlProps): ReactNode {
       {state.data === 'unconfirmed' ? (
         <p role="alert">
           This browser is subscribed, but nixie couldn’t confirm delivery.{' '}
-          <button
-            type="button"
+          <Pressable
+            kind="plain"
+            size="small"
+            label="Try again"
             onClick={() => {
               if (publicKey === null) {
                 void read.refetch();
@@ -155,12 +186,9 @@ export function BrowserControl(props: BrowserControlProps): ReactNode {
                 void refetch();
               }
             }}
-          >
-            Try again
-          </button>
+          />
         </p>
       ) : null}
-      {state.data === 'on' ? <p>Notices are on for this browser.</p> : null}
       {change.isError && state.data === 'off' && change.variables !== null ? (
         <p role="alert">Notices did not turn on. Try again.</p>
       ) : null}
@@ -170,14 +198,14 @@ export function BrowserControl(props: BrowserControlProps): ReactNode {
         (state.data === 'off' && read.data?.isOn === true)) ? (
         <p role="alert">
           This browser stopped notifications, but nixie couldn’t confirm removal of its address.{' '}
-          <button
-            type="button"
+          <Pressable
+            kind="plain"
+            size="small"
+            label="Try again"
             onClick={() => {
               change.mutate(null);
             }}
-          >
-            Try again
-          </button>
+          />
         </p>
       ) : null}
       {change.isError && isOn && change.variables === null ? (

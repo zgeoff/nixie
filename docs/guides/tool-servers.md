@@ -25,14 +25,15 @@ Use an HTTPS address for the sign-in site.
 3. Fill in "Address", such as `https://garden.example/mcp`. For a private host name, enter its range
    in "Private network it is in, if any". If you enter a private IPv4 address directly, nixie can
    use it to set the range.
-4. If the server uses a key, paste it in "Key". If it uses OAuth, copy the return address that the
-   form shows. At the server, or at the service that signs you in to it, register a client with that
-   return address. Fill in "Client ID" and "Scopes, with a space between them".
+4. For a bearer key, press "Use a key". Paste it in "Key". For OAuth, choose "Sign in with OAuth".
+   Copy the return address that the form shows. At the server, or at the service that signs you in
+   to it, register a client with that return address. Fill in "Client ID" and "Scopes, with a space
+   between them".
 5. Press "Connect it", and use your passkey.
 6. For OAuth, press "Sign in" and approve nixie on the server's page.
 
-Expect "Signed in" for OAuth, or "Connected with a key" for a key. Each connection lists the
-server's tools. Each one says whether it only reads or changes things.
+Expect "Signed in" for OAuth, or "Connected with a key" for a key. If the tool list is closed, press
+the tool count. Check which tools only read data, which can make changes and which are unavailable.
 
 ## Decide what it may do
 

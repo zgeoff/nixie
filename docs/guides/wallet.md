@@ -23,7 +23,8 @@ purchases.
 2. If nixie asks you to approve a payment, open it in "Approvals". Check the shop, payment sites,
    item, total, card and how often the payment repeats. If the details match, press "Pay".
    Otherwise, press "Reject", then press "Reject" again to confirm.
-3. Open "Wallet" to check the purchase. Pick a month to check spending by card and shop.
+3. Open "Wallet" to check the purchase. Pick a month. Choose "By card" or "By shop" to compare
+   totals.
 
 The dollar amounts are estimates. For other currencies, nixie uses a daily exchange rate and adds a
 margin. With the starter rules, nixie asks before paying when it has no rate. "Wallet" counts
@@ -44,7 +45,7 @@ Marking it as never charged removes it from spending totals. Marking it as paid 
 stops it from triggering a warning about a repeat payment. You can't undo either mark.
 
 Only when the bank confirms there was no charge, press "Never charged" on the purchase in "Wallet".
-The purchase stays in the list with a note that you marked it.
+Confirm with "Mark as never charged". The purchase stays in the list with a note that you marked it.
 
 ## Cancel a subscription or forget an item
 

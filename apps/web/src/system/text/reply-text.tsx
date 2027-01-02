@@ -1,11 +1,13 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { createContext, use } from 'react';
+import { createContext, use, useId } from 'react';
 import Markdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { css } from '../../styled-system/css';
+import { SourceCode } from './source-code.tsx';
 
 export interface ReplyTextProps {
   readonly text: string;
+  readonly preserveLines?: boolean;
 
   // Draws the stored image that an `image:<short ID>` source names. Without it, every image
   // renders as a link, as in a reply.
@@ -15,35 +17,90 @@ export interface ReplyTextProps {
 const reply = css({
   display: 'flex',
   flexDirection: 'column',
-  gap: '2',
+  gap: '3',
+  minWidth: '0',
+  whiteSpace: 'normal',
   overflowWrap: 'anywhere',
+  '&[data-lines] :is(pre, th), &[data-lines] :not(pre) > code': {
+    backgroundColor: 'bg.card',
+  },
   '& a': { color: 'link', textDecoration: 'underline' },
   '& code': { fontFamily: 'mono', fontSize: 'sm' },
-  '& :not(pre) > code': { backgroundColor: 'surface', borderRadius: 'sm', paddingInline: '1' },
-  '& h1, & h2, & h3, & h4': { fontWeight: 'semibold' },
+  '& :not(pre) > code': {
+    backgroundColor: 'bg.slip',
+    borderRadius: '5px',
+    paddingInline: '1',
+    paddingBlock: '1px',
+  },
+  '& h1, & h2': { textStyle: 'listTitle', _phone: { textStyle: 'listTitlePhone' } },
+  '& h3, & h4': { textStyle: 'panelTitle' },
+  '& :is(h1, h2, h3, h4):not(:first-child)': { marginTop: '2' },
+  '& blockquote': {
+    borderInlineStart: '4px solid',
+    borderColor: 'lip.sky',
+    paddingInline: '3',
+    paddingBlock: '1',
+    '& > * + *': { marginTop: '2' },
+  },
   '& ol': { listStyleType: 'decimal', paddingInlineStart: '6' },
-  '& pre': { backgroundColor: 'surface', borderWidth: '1px', overflowX: 'auto', padding: '2' },
-  '& table': { borderCollapse: 'collapse' },
-  '& td, & th': { borderWidth: '1px', paddingInline: '2' },
+  '& pre': {
+    backgroundColor: 'bg.slip',
+    borderRadius: 'block',
+    overflowX: 'auto',
+    padding: '3',
+    whiteSpace: 'pre',
+  },
+  '& table': {
+    borderCollapse: 'collapse',
+    width: 'full',
+    overflowWrap: 'normal',
+    fontVariantNumeric: 'tabular-nums',
+    fontSize: 'sm',
+  },
+  '& td, & th': {
+    paddingInline: { base: '2', md: '3' },
+    paddingBlock: '2',
+    textAlign: 'start',
+    verticalAlign: 'top',
+  },
+  '& th': { backgroundColor: 'bg.slip', textStyle: 'menuGroup', whiteSpace: 'nowrap' },
+  '& tbody tr + tr': { borderTopWidth: '1px', borderColor: 'border.hairline' },
   '& ul': { listStyleType: 'disc', paddingInlineStart: '6' },
+  '& li + li': { marginTop: '1' },
+  '& li > :is(ol, ul)': { marginTop: '1' },
+  '& hr': { borderColor: 'border.hairline' },
 });
 
 const StoredImageRenderer = createContext<ReplyTextProps['renderStoredImage']>(undefined);
+const FootnoteLabel = createContext('');
 
 // A reply can quote fetched web text, so raw HTML never becomes markup, and an outside link opens
 // in a new tab with no opener and no referrer.
 export function ReplyText(props: ReplyTextProps): ReactNode {
+  const prefix = useId();
+
   return (
-    <div className={reply}>
+    <div className={reply} data-lines={props.preserveLines === true ? '' : undefined}>
       <StoredImageRenderer value={props.renderStoredImage}>
-        <Markdown
-          // oxlint-disable-next-line id-length -- react-markdown keys each component by its HTML tag, here `a`
-          components={{ a: ReplyLink, img: ReplyImage }}
-          remarkPlugins={[remarkGfm]}
-          urlTransform={transformURL}
-        >
-          {props.text}
-        </Markdown>
+        <FootnoteLabel value={`${prefix}-footnotes`}>
+          <Markdown
+            components={{
+              // oxlint-disable-next-line id-length -- react-markdown keys each component by its HTML tag, here `a`
+              a: ReplyLink,
+              img: ReplyImage,
+              table: ReplyTable,
+              h2: ReplyHeading,
+              code: ReplyCode,
+            }}
+            remarkPlugins={
+              props.preserveLines === true ? [remarkGfm, buildMessageTransform] : [remarkGfm]
+            }
+            remarkRehypeOptions={{ clobberPrefix: `${prefix}-` }}
+            urlTransform={transformURL}
+          >
+            {props.text}
+          </Markdown>
+        </FootnoteLabel>
       </StoredImageRenderer>
     </div>
   );
@@ -60,7 +117,11 @@ function ReplyLink(props: ComponentProps<'a'>): ReactNode {
   if (props.href.startsWith('#')) {
     return (
       <a
-        aria-describedby={props['aria-describedby']}
+        aria-describedby={
+          props['aria-describedby'] === 'footnote-label'
+            ? use(FootnoteLabel)
+            : props['aria-describedby']
+        }
         aria-label={props['aria-label']}
         data-footnote-backref={readDataProp(props, 'data-footnote-backref')}
         data-footnote-ref={readDataProp(props, 'data-footnote-ref')}
@@ -111,6 +172,86 @@ function ReplyImage(props: ComponentProps<'img'>): ReactNode {
   return (
     <ReplyLink href={typeof props.src === 'string' ? props.src : undefined}>{label}</ReplyLink>
   );
+}
+
+const tableFrame = css({
+  borderColor: 'border.hairline',
+  borderRadius: 'block',
+  borderWidth: '1px',
+  maxWidth: 'full',
+  minWidth: '0',
+  overflowX: 'auto',
+});
+
+function ReplyTable(props: ComponentProps<'table'>): ReactNode {
+  return (
+    <div className={tableFrame} role="region" aria-label="Table" tabIndex={0}>
+      <table>{props.children}</table>
+    </div>
+  );
+}
+
+// The renderer prefixes the reference and its destination but gives every footnote list the same label ID.
+function ReplyHeading(props: ComponentProps<'h2'>): ReactNode {
+  return (
+    <h2 id={props.id === 'footnote-label' ? use(FootnoteLabel) : props.id}>{props.children}</h2>
+  );
+}
+
+function ReplyCode(props: ComponentProps<'code'>): ReactNode {
+  const language = props.className?.match(/^language-(?<name>\S+)/u)?.groups?.['name'];
+
+  return language === undefined || typeof props.children !== 'string' ? (
+    <code>{props.children}</code>
+  ) : (
+    <SourceCode text={props.children} language={language} />
+  );
+}
+
+interface MessageNode {
+  readonly type: string;
+  readonly value?: string;
+  children?: MessageNode[];
+}
+
+interface MessageFile {
+  readonly toString: () => string;
+}
+
+// Markdown hides unused definitions. A message made entirely of them still has to say something.
+function buildMessageTransform(): (tree: MessageNode, file: MessageFile) => void {
+  return (tree, file) => {
+    if (
+      tree.children?.every(
+        (part) => part.type === 'definition' || part.type === 'footnoteDefinition',
+      ) === true
+    ) {
+      tree.children = [{ type: 'paragraph', children: [{ type: 'text', value: file.toString() }] }];
+    }
+
+    preserveMessageLines(tree);
+  };
+}
+
+// Split only prose. Code, explicit breaks and the spacing between list items have their own rules.
+function preserveMessageLines(node: MessageNode): void {
+  if (node.children === undefined) {
+    return;
+  }
+
+  node.children = node.children.flatMap((part) => {
+    if (part.type !== 'text' || part.value === undefined || !/[\n\r]/u.test(part.value)) {
+      preserveMessageLines(part);
+
+      return part;
+    }
+
+    return part.value.split(/\r\n?|\n/u).flatMap((value, index) => {
+      const text = { type: 'text', value };
+
+      return index === 0 ? [text] : [{ type: 'break' }, text];
+    });
+  });
 }
 
 interface URLNode {

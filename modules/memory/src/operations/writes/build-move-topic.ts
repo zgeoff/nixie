@@ -9,6 +9,7 @@ import { pickItemRefusal } from '../../items/pick-item-refusal.ts';
 import { readLabelRows } from '../../items/read-label-rows.ts';
 import { readMemoryItems } from '../../items/read-memory-items.ts';
 import { readOwnNotesRefusal } from '../../items/read-own-notes-refusal.ts';
+import { toItemID } from '../../items/to-item-id.ts';
 import { buildMovePlan } from '../../move/build-move-plan.ts';
 import type { MovePlan } from '../../move/build-move-plan.ts';
 import type { MemoryScope } from '../../types.ts';
@@ -16,6 +17,7 @@ import { describeMemoryRefusal } from '../describe-memory-refusal.ts';
 import type { MemoryParts } from '../types.ts';
 import { memoryRefusal } from '../written-output.ts';
 import { buildChangeImpact, listChangeEffects } from './build-change-impact.ts';
+import { collectStaleItems } from './collect-stale-items.ts';
 import { writeNextVersion } from './write-next-version.ts';
 
 const NAME = 'memory.move-topic';
@@ -152,6 +154,20 @@ async function readMovePlan(
 ): Promise<MovePlan> {
   const reach = await requireReach(tx.wired, parts.agents, action.actor);
   const rows = await readLabelRows(tx, parts, { reach });
+
+  if (input.expected !== undefined) {
+    const held = new Map(rows.map((row) => [row.itemID, row]));
+
+    const stale = collectStaleItems(input.expected, held);
+
+    if (stale.length > 0) {
+      return refuse({
+        kind: 'stale-items',
+        message: 'Some items changed since you selected them, so nothing moved. Read them again.',
+        items: stale.map((itemID) => toItemID(itemID)),
+      });
+    }
+  }
 
   const plan = buildMovePlan(rows, input);
 

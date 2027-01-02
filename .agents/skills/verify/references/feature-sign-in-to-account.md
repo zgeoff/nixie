@@ -6,9 +6,10 @@ use the [locked-secrets map](feature-locked-secrets.md).
 
 ## Sub-features
 
-- entries: the "Vault" page lists each entry with its group, sites and username. The user adds one,
-  changes its password or group, reveals it, locks it or forgets it.
-- groups: the user adds, removes and picks the default group on the same page.
+- entries: search "Vault" by label, site, username or group. Press "Edit Tide shop" to change the
+  sample entry's password or group, or to forget it. Reveal and lock controls stay on the row.
+- groups: add a group or choose the default under "Groups". You can press "Remove" only for an empty
+  group that isn't the default. Forgotten entries still count.
 - sign-in: the assistant signs in on a page of a site that the entry names. No card shows, because a
   starter rule allows it.
 - change-password: the assistant changes a password, and nixie makes the new one. A card shows for
@@ -19,7 +20,8 @@ use the [locked-secrets map](feature-locked-secrets.md).
 
 ## How a user reaches it
 
-- "Vault" in "Tinker", at `/vault`.
+- Open "Vault" in "Tinker", at `/vault`. Use the links at the top to reach "Entries", "Add an
+  entry", "Groups" or "Locked secrets". If the user can save cards, look for "Add a card" there too.
 - Ask in the conversation to sign in somewhere, or to change a password.
 
 ## How to drive it
@@ -74,6 +76,7 @@ card asks to add only the site that button submits to.
 
 - Revealing a password takes a passkey tap each time. Add a passkey first, as the
   [sign-in map](feature-sign-in.md) says.
-- The page has one "Reveal password", "Lock" and "Forget" button per entry, so click them by ref
-  once it lists two entries.
+- When several entries share a label, check the site and username. Use the button reference on the
+  matching row. The editor button's name includes the entry label. Take a fresh snapshot after
+  opening the editor to find "Forget".
 - The shop keeps its accounts until the test build stops, so a changed password stays changed.

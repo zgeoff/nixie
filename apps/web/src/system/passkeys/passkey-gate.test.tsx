@@ -291,6 +291,7 @@ test('it adds nothing and removes nothing when you leave while nixie still answe
 
 test('it lets you leave no more once nixie stores the passkey', async () => {
   const ctx = setupTest();
+  const user = userEvent.setup();
   const slow = Promise.withResolvers<Finished>();
 
   ctx.answers.finish.push(slow.promise);
@@ -305,11 +306,13 @@ test('it lets you leave no more once nixie stores the passkey', async () => {
   const rendered = ctx.show(true);
 
   await rendered.findByRole('dialog', { name: 'Add a passkey' });
-  await userEvent.click(rendered.getByRole('button', { name: 'Add a passkey' }));
+  await user.click(rendered.getByRole('button', { name: 'Add a passkey' }));
 
   await waitFor(() => {
     expect(ctx.finishes).toHaveLength(1);
   });
+
+  await user.keyboard('{Escape}');
 
   expect(rendered.getByRole('button', { name: 'Not now' })).toBeDisabled();
 
@@ -620,4 +623,43 @@ test('it says that nothing was added when the code of the sign-in is spent as ni
   );
 
   expect(rendered.getByLabelText(/Code from nixie enrol-code/u)).toBeInTheDocument();
+});
+
+test('it lets you decline the sign-in offer with Escape', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+  const rendered = ctx.show(true);
+
+  await rendered.findByRole('dialog', { name: 'Add a passkey' });
+  await user.keyboard('{Escape}');
+
+  expect(rendered.queryByRole('dialog')).toBeNull();
+  expect(ctx.opened).toStrictEqual([]);
+});
+
+test('it reports the added passkey when you dismiss the next steps with Escape', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.sheets.push({
+    kind: 'answered',
+    response: { id: 'birch' },
+    credentialID: 'birch',
+    derived: null,
+  });
+
+  const rendered = ctx.show(false, [
+    { name: 'garden', readPasskeyNote: () => Promise.resolve(<p>Check the seedlings.</p>) },
+  ]);
+
+  const answer = await act(() => Promise.resolve({ waiting: ctx.desk.request() }));
+  const add = await rendered.findByRole('button', { name: 'Add a passkey' });
+
+  await user.click(add);
+  await rendered.findByRole('dialog', { name: 'Passkey added' });
+  await user.keyboard('{Escape}');
+
+  expect(rendered.queryByRole('dialog')).toBeNull();
+
+  await expect(answer.waiting).resolves.toBe('added');
 });

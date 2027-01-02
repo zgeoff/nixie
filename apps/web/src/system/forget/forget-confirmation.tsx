@@ -4,6 +4,8 @@ import { ActionFailureError } from '../act/action-failure-error.ts';
 import { PressWait } from '../act/press-wait.tsx';
 import { runOperation } from '../act/run-operation.ts';
 import { usePress } from '../act/use-press.ts';
+import { ConfirmButtons } from '../design/confirm-buttons/confirm-buttons.tsx';
+import { ConfirmationDialog } from '../design/confirmation-dialog/confirmation-dialog.tsx';
 import { describePressError } from '../errors/describe-press-error.ts';
 import { buildFileInfoKey } from '../files/build-file-info-key.ts';
 import { dropFileBytes } from '../files/drop-file-bytes.ts';
@@ -69,26 +71,29 @@ export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
   });
 
   return (
-    <div aria-label={props.label} className={pageStyles.confirmation} role="group">
-      <span>
-        {props.question} Other records and past conversations stay. {BACKUPS_KEEP_FORGOTTEN_TEXT}
-      </span>
-      <button
-        disabled={isCatchingUp || forget.isPending}
-        onClick={() => {
-          forget.mutate(call);
-        }}
-        type="button"
-      >
-        Forget for good
-      </button>
-      <button disabled={forget.isPending} onClick={props.onClosed} type="button">
-        Keep
-      </button>
-      <PressWait press={press} />
-      {forget.isError ? (
-        <p role="alert">{describePressError('The forget did not finish.', forget.error)}</p>
-      ) : null}
-    </div>
+    <ConfirmationDialog
+      heading={`${props.label}?`}
+      onDismiss={forget.isPending ? null : props.onClosed}
+    >
+      <div aria-label={props.label} className={pageStyles.stack} role="group">
+        <span>
+          {props.question} Other records and past conversations stay. {BACKUPS_KEEP_FORGOTTEN_TEXT}
+        </span>
+        <ConfirmButtons
+          cancelLabel="Keep"
+          confirmLabel="Forget for good"
+          disabled={isCatchingUp || forget.isPending}
+          pending={forget.isPending}
+          onCancel={props.onClosed}
+          onConfirm={() => {
+            forget.mutate(call);
+          }}
+        />
+        <PressWait press={press} />
+        {forget.isError ? (
+          <p role="alert">{describePressError('The forget did not finish.', forget.error)}</p>
+        ) : null}
+      </div>
+    </ConfirmationDialog>
   );
 }

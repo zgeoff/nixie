@@ -198,3 +198,125 @@ test('it asks about, and then writes, the name without the spaces around it', as
     },
   ]);
 });
+
+test('it keeps a pasted draft if you decline a folder import', async () => {
+  const ctx = setupTest();
+  const rendered = render(<AddSkill skills={[]} />, { nixie: ctx.stub.nixie });
+
+  await ctx.user.type(rendered.getByLabelText('Name'), 'lanterns');
+  await ctx.user.type(rendered.getByLabelText('Text of SKILL.md'), 'Hang them high.');
+
+  await ctx.user.upload(rendered.getByLabelText('Take it from a folder'), [
+    ctx.buildFile('tides/SKILL.md', 'Read the table.'),
+  ]);
+
+  const keep = await rendered.findByRole('button', { name: 'Keep my draft' });
+
+  await ctx.user.click(keep);
+
+  expect(rendered.getByLabelText('Name')).toHaveValue('lanterns');
+  expect(rendered.getByLabelText('Text of SKILL.md')).toHaveValue('Hang them high.');
+  expect(ctx.stub.calls).toStrictEqual([]);
+});
+
+test('it keeps the name and explains a failed folder read', async () => {
+  const ctx = setupTest();
+  const rendered = render(<AddSkill skills={[]} />, { nixie: ctx.stub.nixie });
+  const file = ctx.buildFile('tides/SKILL.md', 'Read the table.');
+
+  Object.defineProperty(file, 'arrayBuffer', {
+    value: () => Promise.reject(new Error('Unavailable')),
+  });
+
+  await ctx.user.type(rendered.getByLabelText('Name'), 'lanterns');
+  await ctx.user.upload(rendered.getByLabelText('Take it from a folder'), [file]);
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('Couldn’t read the folder');
+  expect(rendered.getByLabelText('Name')).toHaveValue('lanterns');
+});
+
+test('it shows which version the new files will replace', async () => {
+  const ctx = setupTest();
+
+  const rendered = render(<AddSkill skills={[buildMockListedSkill()]} />, {
+    nixie: ctx.stub.nixie,
+  });
+
+  await ctx.user.type(rendered.getByLabelText('Name'), 'kites');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add the skill' }));
+
+  expect(rendered.getByRole('group', { name: 'Replace the skill' })).toHaveTextContent(
+    '9c1f02ab41d0',
+  );
+});
+
+test('it starts on SKILL.md even when the chosen folder starts with another file', async () => {
+  const ctx = setupTest();
+  const rendered = render(<AddSkill skills={[]} />, { nixie: ctx.stub.nixie });
+
+  await ctx.user.upload(rendered.getByLabelText('Take it from a folder'), [
+    ctx.buildFile('tides/tables/north.md', 'High at noon.'),
+    ctx.buildFile('tides/SKILL.md', 'Check the calendar.'),
+  ]);
+
+  const box = await rendered.findByRole('textbox', { name: 'Text of SKILL.md' });
+
+  expect(box).toHaveValue('Check the calendar.');
+  expect(rendered.getByRole('combobox', { name: 'File' })).toHaveDisplayValue('SKILL.md');
+});
+
+test('it loads the folder over a draft only after you choose to replace it', async () => {
+  const ctx = setupTest();
+  const rendered = render(<AddSkill skills={[]} />, { nixie: ctx.stub.nixie });
+
+  await ctx.user.type(rendered.getByLabelText('Name'), 'lanterns');
+
+  await ctx.user.upload(rendered.getByLabelText('Take it from a folder'), [
+    ctx.buildFile('tides/SKILL.md', 'Read the table.'),
+  ]);
+
+  const replace = await rendered.findByRole('button', { name: 'Use folder' });
+
+  await ctx.user.click(replace);
+
+  expect(rendered.getByLabelText('Name')).toHaveValue('tides');
+  expect(rendered.getByLabelText('Text of SKILL.md')).toHaveValue('Read the table.');
+  expect(ctx.stub.calls).toStrictEqual([]);
+});
+
+test('it explains why you cannot replace a built-in skill', async () => {
+  const ctx = setupTest();
+
+  const rendered = render(
+    <AddSkill skills={[buildMockListedSkill({ skillID: null, name: 'screens:widgets' })]} />,
+    { nixie: ctx.stub.nixie },
+  );
+
+  await ctx.user.type(rendered.getByLabelText('Name'), 'screens:widgets');
+
+  expect(rendered.getByRole('button', { name: 'Add the skill' })).toBeDisabled();
+  expect(rendered.getByRole('alert')).toHaveTextContent('built-in');
+});
+
+test('it keeps the original folder omissions when you decline the next import', async () => {
+  const ctx = setupTest();
+  const rendered = render(<AddSkill skills={[]} />, { nixie: ctx.stub.nixie });
+  const folder = rendered.getByLabelText('Take it from a folder');
+
+  await ctx.user.upload(folder, [
+    ctx.buildFile('tides/SKILL.md', 'Read the tide.'),
+    ctx.buildFile('tides/.notes', 'Soon.'),
+  ]);
+
+  await rendered.findByDisplayValue('tides');
+  await ctx.user.upload(folder, [ctx.buildFile('lights/SKILL.md', 'Turn on the lights.')]);
+
+  const keep = await rendered.findByRole('button', { name: 'Keep my draft' });
+
+  await ctx.user.click(keep);
+
+  expect(rendered.getByText(/\.notes/u)).toBeVisible();
+  expect(rendered.getByLabelText('Name')).toHaveValue('tides');
+});

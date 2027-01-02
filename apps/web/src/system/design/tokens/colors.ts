@@ -1,5 +1,12 @@
 // Each light value repeats under _light, so a light part inside a dark page takes it back.
 export const colors = {
+  syntax: {
+    keyword: { value: { base: '#983460', _dark: '#ff9fc9', _light: '#983460' } },
+    string: { value: { base: '#116554', _dark: '#80dec1', _light: '#116554' } },
+    property: { value: { base: '#195998', _dark: '#91ceff', _light: '#195998' } },
+    literal: { value: { base: '#7143a7', _dark: '#cdb0ff', _light: '#7143a7' } },
+    comment: { value: { base: '#565e7c', _dark: '#adb4cc', _light: '#565e7c' } },
+  },
   bg: {
     page: { value: { base: '#ffffff', _dark: '#131418', _light: '#ffffff' } },
     card: { value: { base: '#ffffff', _dark: '#202125', _light: '#ffffff' } },

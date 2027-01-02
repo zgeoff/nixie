@@ -13,18 +13,18 @@ the assistant can edit, retire or restore the same skill and share its history.
   The user can edit a skill the assistant wrote.
 - history: open "History" to check who made each change. Press "View" to see what changed from the
   preceding version.
-- notice: in the conversation, look for a notice after the assistant saves or brings back a skill
-  under a rule. Press "Undo" after an edit to restore the preceding files. Undo after adding a skill
-  retires it. Undo after bringing back a retired skill retires it again with the same files.
+- notice: in the original conversation, look for the skill name and the rule that let the assistant
+  save it. Press "View" to see the version and changed files. Press "Hide" to close the details.
+  "Undo" restores the previous files after an edit. For a new or restored skill, "Undo" retires it.
 - card: the user reads on the card of a waiting edit what it replaces, and can change the
   replacement.
 - cover: a skill that names tools in its header shows itself before the first call of one of them.
 
 ## How a user reaches it
 
-- Open "Skills" in the main navigation, then a skill's name.
-- The assistant saves a skill during a turn, as the [chat map](feature-chat.md) says. Press "Open
-  the skill" in its notice to reach the page.
+- Open "Skills" in Friends, then a skill's name.
+- After the assistant saves a skill, open the [conversation](feature-chat.md). Press "View" on the
+  notice, then "Open the skill" to reach its page.
 
 ## How to drive it
 
@@ -35,10 +35,10 @@ preceding text:
 ```wringer
 bun verify action script-reply --skill-write '{"name":"kites","description":"Picks a kite for the wind.","text":"Check the wind before you pick a kite."}' --text 'I saved how to pick a kite.'
 bun verify action script-reply --skill-edit '{"name":"kites","find":"the wind before","replace":"the gusts before"}' --text 'I changed the kite skill.'
-bun verify browser snapshot --until-text 'a new version of the skill kites'
+bun verify browser snapshot --until-text 'Updated skill “kites”'
 ```
 
-To undo the first version of a skill, press "Undo" on its first notice before editing it. Find the
+To undo the first version before editing it, press "View" on its notice, then "Undo". Find the
 retired skill under "Show retired skills".
 
 To check the shared history, open the skill the assistant wrote. Press "Edit", change the text and

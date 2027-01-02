@@ -45,8 +45,9 @@ test('it drops a saved key from the page, and says that nixie has it', async () 
     { nixie: ctx.stub.nixie },
   );
 
+  await ctx.user.click(page.getByRole('button', { name: 'Replace the key' }));
   await ctx.user.type(page.getByLabelText('Key'), 'pear-pear-pear');
-  await ctx.user.click(page.getByRole('button', { name: 'Save' }));
+  await ctx.user.click(page.getByRole('button', { name: 'Save the key' }));
 
   const status = await page.findByText(/^nixie has the key\./u);
 
@@ -55,6 +56,9 @@ test('it drops a saved key from the page, and says that nixie has it', async () 
   });
 
   expect(status).toBeInTheDocument();
+
+  await ctx.user.click(page.getByRole('button', { name: 'Replace the key' }));
+
   expect(page.getByLabelText('Key')).toHaveValue('');
 });
 
@@ -77,14 +81,16 @@ test('it no longer says that nixie has the key once another save fails', async (
     { nixie: ctx.stub.nixie },
   );
 
+  await ctx.user.click(page.getByRole('button', { name: 'Replace the key' }));
   await ctx.user.type(page.getByLabelText('Key'), 'pear-pear-pear');
-  await ctx.user.click(page.getByRole('button', { name: 'Save' }));
+  await ctx.user.click(page.getByRole('button', { name: 'Save the key' }));
   await page.findByRole('status');
 
   ctx.stub.updateResult('recordings.connect', { kind: 'stopped', hasBegun: false });
 
+  await ctx.user.click(page.getByRole('button', { name: 'Replace the key' }));
   await ctx.user.type(page.getByLabelText('Key'), 'plum-plum-plum');
-  await ctx.user.click(page.getByRole('button', { name: 'Save' }));
+  await ctx.user.click(page.getByRole('button', { name: 'Save the key' }));
   await page.findByRole('alert');
 
   expect(page.queryByRole('status')).toBeNull();

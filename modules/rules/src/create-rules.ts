@@ -55,7 +55,12 @@ import { buildMandatesMigration } from './schema/build-mandates-migration.ts';
 import { buildMandatesProjection } from './schema/build-mandates-projection.ts';
 import { buildSuggestionsMigration } from './schema/build-suggestions-migration.ts';
 import { buildSuggestionsProjection } from './schema/build-suggestions-projection.ts';
-import { listInputSchema, listOutputSchema } from './schema/constants.ts';
+import {
+  listEffectsInputSchema,
+  listEffectsOutputSchema,
+  listInputSchema,
+  listOutputSchema,
+} from './schema/constants.ts';
 import type { LaterTimes } from './schema/constants.ts';
 import { ruleBodySchema } from './schema/rule-body-schema.ts';
 import type { RulesScope, RulesTables } from './schema/rules-tables.ts';
@@ -65,6 +70,7 @@ import { runSuggestRound } from './suggest/run-suggest-round.ts';
 import type { SuggestOptions, SuggestionDeps } from './suggest/types.ts';
 import { writeAnswer } from './suggest/write-answer.ts';
 import { writeOldAnswersDropped } from './suggest/write-old-answers-dropped.ts';
+import { collectEffectOperations } from './tables/collect-effect-operations.ts';
 import { readNoteWriters } from './tables/read-note-writers.ts';
 import type {
   Callers,
@@ -192,15 +198,7 @@ export function createRules(options: RulesOptions) {
     const installed = wired.readInstalled();
 
     return {
-      // an operation that declares effects is known by them alone; a bare one is its own effect
-      effects: new Set([
-        ...installed.operations.flatMap((listed): readonly string[] =>
-          listed.effects.length === 0 ? [listed.operation] : listed.effects,
-        ),
-
-        // work with no action, such as a poll, which a rule names as an effect
-        ...installed.works,
-      ]),
+      effects: new Set(collectEffectOperations(installed).keys()),
       placeLists: new Set(Object.keys(placeLists)),
       causeTypes: installed.subjectTypes,
       actorIDs: new Set([
@@ -340,6 +338,25 @@ export function createRules(options: RulesOptions) {
         readActiveRules: (tx) => readStoredRules(tx, 'active'),
       }),
     ),
+
+    'rules.list-effects': kit.operation({
+      description:
+        'Lists the effects a rule can match and the operations that can cause each one. Use it to check what a rule would cover. Background work can have an effect with no operation. Seeing an operation here does not mean you can run it.',
+      input: listEffectsInputSchema,
+      output: listEffectsOutputSchema,
+      impact: () => READ_IMPACT,
+      describe: () => ({ sentence: 'List the effects a rule can match', fields: [] }),
+      apply: (tx) => {
+        const grouped = collectEffectOperations(tx.wired.readInstalled());
+
+        return done(
+          Array.from(grouped, ([effect, names]) => ({
+            effect,
+            operations: [...names].toSorted(),
+          })).toSorted((left, right) => left.effect.localeCompare(right.effect)),
+        );
+      },
+    }),
 
     'rules.list': kit.operation({
       toolName: 'rules_list_all',

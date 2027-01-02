@@ -5,12 +5,13 @@ own, the user sees every passkey, adds one and removes one.
 
 ## Sub-features
 
-- browsers: each browser with its name, its kind and whether it is the one in use. The user signs
-  out any other one, and the page first names every browser that ends with it.
+- browsers: look for "This browser" first. Before signing another browser out, check which other
+  sessions might end with it.
 - signed-out-page: after the user signs a browser out from another one, the signed-out browser shows
   the enrolment form. Can't be driven: the harness has one browser, which holds one session at a
   time.
-- passkeys: the user adds a passkey with a code from the host, and removes one with a tap.
+- passkeys: check the active passkeys. Expand "Removed passkeys" to see past ones. If a locked item
+  needs a passkey, check which item prevents removal.
 - second-passkey: the user adds one more passkey. Can't be driven: a tab's virtual authenticator
   refuses to make a second one for nixie.
 - replace-the-others: with ten passkeys, or once nixie's address changed, the user is warned in a
@@ -25,17 +26,20 @@ own, the user sees every passkey, adds one and removes one.
 
 ## How a user reaches it
 
-- Open "Devices" or "Passkeys" in the main navigation.
+- In Tinker, open "Devices" or "Passkeys".
 - Run one of the commands on the host.
 
 ## How to drive it
 
-To put a second browser on the list, sign in again under another name. The first one stays, because
-it never signed out. Then sign the first one out:
+To put a second browser on the list, sign in again under another name. The first browser stays
+signed in. Then sign out the first browser.
 
 ```wringer
 bun verify sign-in --reset --device 'garden phone'
 bun verify browser goto /devices
+bun verify browser click --role button --name 'Sign out hallway tablet'
+bun verify browser press Escape
+bun verify browser snapshot --until-text 'button "Sign out hallway tablet"'
 bun verify browser click --role button --name 'Sign out hallway tablet'
 bun verify browser click --role button --name 'Sign it out'
 ```
@@ -43,10 +47,13 @@ bun verify browser click --role button --name 'Sign it out'
 - To run a host command, take `cli` and `db` from `data.endpoints` of `bun verify status`, and run
   `bun verify exec -- env NIXIE_DATA_PATH=<db> bun <cli> sessions`. To sign a wall screen in, run
   `enrol-code screen` the same way, and type its code as the [screens map](feature-screens.md) says.
-- To add a passkey, open `/passkeys`. Get a code with the host command `enrol-code`, type it into
-  "Code from nixie enrol-code" with `browser type`, and press "Add with the code". Type a made-up
-  code first for the wrong-code path.
-- To remove a passkey, press "Remove" beside it and confirm. The tab answers the tap by itself.
+- To add a passkey, open `/passkeys`. Get a code with the host command `enrol-code`. To check how
+  nixie handles a wrong code, try a made-up code first. Use `browser type` to enter the code in
+  "Code from nixie enrol-code". Press "Add with the code".
+- To cancel removal, press "Remove" beside a passkey. Choose "Keep it". Check that the passkey stays
+  under "Active".
+- To remove the passkey, press "Remove" again. Press "Remove the passkey". The test browser taps for
+  you. Open "Removed passkeys" to find the name.
 
 ## Gotchas
 

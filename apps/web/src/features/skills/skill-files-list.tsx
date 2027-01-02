@@ -14,7 +14,10 @@ const fileText = css({
   lineHeight: '1.65',
   whiteSpace: 'pre-wrap',
   overflowWrap: 'anywhere',
-  padding: '4',
+  padding: { base: '3', md: '4' },
+  maxHeight: '60dvh',
+  maxWidth: 'full',
+  overflowY: 'auto',
   backgroundColor: 'surface',
   borderRadius: 'panel',
 });

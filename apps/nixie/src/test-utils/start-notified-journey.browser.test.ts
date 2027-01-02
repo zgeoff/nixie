@@ -208,6 +208,81 @@ test('it keeps a message on screen when the notice of what waits replaces itself
   );
 });
 
+test('it keeps overnight quiet hours after a reload and lets you clear them on a phone', async () => {
+  const ctx = await setupTest();
+
+  const page = ctx.page;
+
+  await ctx.stubPushService(ctx.registration, null);
+  await page.signIn();
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 740,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await page.view.navigate(`${ctx.url}/permissions`);
+
+  const link = 'main a[href="/notices"]';
+
+  await page.waitForSelector(link);
+  await page.view.evaluate(`document.querySelector('${link}').scrollIntoView({block:'center'})`);
+  await page.view.click(link);
+  await page.waitForText('Quiet hours are off.');
+
+  // Setting the time in milliseconds uses the browser's own time control in any locale.
+  const chooseHour = async (label: string, hour: number) => {
+    await page.view.evaluate(`(() => {
+      const time = [...document.querySelectorAll('main label')].find(
+        label => label.textContent.trim() === ${JSON.stringify(label)}
+      ).control;
+      time.valueAsNumber = ${String(hour * 3_600_000)};
+      time.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+  };
+
+  await chooseHour('From', 22);
+  await chooseHour('Until', 22);
+
+  await page.waitForText('Choose a different end time.');
+  await page.waitForSelector('form button[type=submit]:disabled');
+
+  await chooseHour('Until', 7);
+
+  await page.waitForText('Unsaved changes');
+  await page.clickButton('Save');
+
+  const saved = 'Every day from 22:00 to 07:00 the next day.';
+
+  await page.waitForText(saved);
+  await page.view.reload();
+  await page.waitForText(saved);
+  await page.waitForPaint();
+
+  const fits = await page.view
+    .evaluate(`[...document.querySelectorAll('main form, main input, main svg, main button')].every(node => {
+    const rect = node.getBoundingClientRect();
+    return rect.left >= 0 && rect.right <= innerWidth;
+  })`);
+
+  expect(fits).toBe(true);
+
+  await chooseHour('Until', 8);
+
+  const changed = await page.waitForText('Unsaved changes');
+
+  expect(changed).toInclude(saved);
+
+  await page.clickButton('Clear');
+  await page.waitForText('Quiet hours are off.');
+  await page.view.reload();
+  await page.waitForText('Quiet hours are off.');
+  await page.view.click('main a[href="/permissions"]');
+  await page.waitForText('Device permissions');
+});
+
 test('it remembers Continue on a phone and lets you stop pushes from the menu', async () => {
   const ctx = await setupTest();
 
@@ -216,8 +291,8 @@ test('it remembers Continue on a phone and lets you stop pushes from the menu', 
   await ctx.stubPushService(ctx.registration, null);
 
   await page.view.cdp('Emulation.setDeviceMetricsOverride', {
-    width: 390,
-    height: 844,
+    width: 320,
+    height: 700,
     deviceScaleFactor: 1,
     mobile: true,
   });
@@ -231,6 +306,16 @@ test('it remembers Continue on a phone and lets you stop pushes from the menu', 
   await page.clickButton('Not now');
   await page.waitForText('Device permissions');
   await page.waitForSelector('[role=switch][aria-label=Notifications]:enabled');
+  await page.waitForPaint();
+
+  const visible = await page.view.evaluate(`(() => {
+    const next = [...document.querySelectorAll('main button')].find(button => button.textContent === 'Continue');
+    const box = next.getBoundingClientRect();
+    return box.bottom <= innerHeight && next.contains(document.elementFromPoint(box.x + box.width/2, box.y + box.height/2));
+  })()`);
+
+  expect(visible).toBe(true);
+
   await page.view.click('[role=switch][aria-label=Notifications]');
   await page.waitForText('Notices are on for this browser.');
   await page.clickButton('Continue');

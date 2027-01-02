@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test';
-import { readAttachedFiles } from './read-attached-files.ts';
+import { describeAttachmentLimits, readAttachedFiles } from './read-attached-files.ts';
 import type { AttachRequest } from './read-attached-files.ts';
 
 function setupTest() {
@@ -16,6 +16,24 @@ function setupTest() {
       }),
   };
 }
+
+test('it flags five pictures from two drafts until you take one off', async () => {
+  const ctx = setupTest();
+
+  const first = await ctx.read({
+    picked: Array.from(
+      { length: 4 },
+      (_, index) => new File(['x'], `leaf-${index}.png`, { type: 'image/png' }),
+    ),
+  });
+
+  const second = await ctx.read({ picked: [new File(['x'], 'stem.png', { type: 'image/png' })] });
+
+  const combined = [...first.files, ...second.files];
+
+  expect(describeAttachmentLimits(combined)).toStrictEqual(['A message takes up to 4 pictures.']);
+  expect(describeAttachmentLimits(combined.slice(1))).toStrictEqual([]);
+});
 
 test('it opens no more of a large pick than the message has room for, and says so', async () => {
   const ctx = setupTest();

@@ -21,7 +21,11 @@ tool or a model because of its cost.
 
 ## How a user reaches it
 
-- Open "Spending" in the main navigation.
+- In "Tinker", open "Spending" under "Costs and health". To find it by group and page, type
+  `costs spending` in "Find a setting or service". The list narrows as you type.
+- Press "Clear the search" to bring back the other groups. Focus stays in the search field.
+- The search covers only the settings this browser can open. On a build without grouped navigation,
+  use the "Spending" link in the main navigation.
 
 ## How to drive it
 

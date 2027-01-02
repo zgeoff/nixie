@@ -39,7 +39,7 @@ export function ScheduledThreadsRoute(): ReactNode {
       }}
       renderOrigin={(threadID) => (
         <Link className={pageStyles.link} to={buildThreadPath(threadID)}>
-          Opening message source
+          Source
         </Link>
       )}
       useActions={useScheduleActions}

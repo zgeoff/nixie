@@ -25,10 +25,12 @@
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",
     "@zgeoff/std": "catalog:",
+    "prettier": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-markdown": "catalog:",
     "remark-gfm": "catalog:",
+    "sugar-high": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:"
   },

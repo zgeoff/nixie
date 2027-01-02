@@ -116,3 +116,20 @@ test('it drops the previous save from the cache when a machine has no target', a
     expect(ctx.queryClient.getMutationCache().getAll()).toHaveLength(0);
   });
 });
+
+test('it stops showing Saved as soon as you change the machines', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('coding.connect', { serviceID: 'service-1' });
+
+  const machines = ctx.page.getByLabelText('Machines, the usual one first');
+
+  await ctx.user.type(ctx.page.getByLabelText('Address'), 'https://coding.example');
+  await ctx.user.type(ctx.page.getByLabelText('Key'), 'pear-pear-pear');
+  await ctx.user.type(machines, 'studio/default');
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Save' }));
+  await ctx.page.findByText('Saved.');
+  await ctx.user.type(machines, ', loft/default');
+
+  expect(ctx.page.queryByText('Saved.')).toBeNull();
+});

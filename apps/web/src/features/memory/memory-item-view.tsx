@@ -7,11 +7,13 @@ import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { MemoryCard } from '../../system/design/memory-card/memory-card.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { formatOwnerParts } from '../../system/owners/format-owner-parts.ts';
 import { SystemSwitch } from '../../system/owners/system-switch.tsx';
+import { toWhoseInput } from '../../system/owners/to-whose-input.ts';
 import { useItemOwners } from '../../system/owners/use-item-owners.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
@@ -28,6 +30,7 @@ import { useRefreshMemory } from './use-refresh-memory.ts';
 
 export interface MemoryItemViewProps {
   readonly itemID: string;
+  readonly whose?: string | undefined;
   readonly onClosed: () => void;
 }
 
@@ -48,6 +51,7 @@ export function MemoryItemView(props: MemoryItemViewProps): ReactNode {
   const read = useQuery({
     ...buildOperationQuery(nixie, 'memory.recall', {
       itemIDs: [props.itemID],
+      ...toWhoseInput(props.whose),
       includeRetired: true,
       includeHistory: true,
     }),
@@ -59,24 +63,43 @@ export function MemoryItemView(props: MemoryItemViewProps): ReactNode {
   );
 
   return (
-    <MemoryCard
-      aria-label="Opened item"
-
-      ref={panel}
-      tabIndex={-1}
-    >
-      <h2 className={pageStyles.subheading}>Opened item</h2>
+    <MemoryCard aria-label="Opened item" ref={panel} tabIndex={-1}>
+      <div
+        className={css({
+          display: 'grid',
+          gridTemplateColumns: 'minmax(0,1fr) auto',
+          gap: '3',
+          alignItems: 'start',
+        })}
+      >
+        <h2 className={pageStyles.subheading}>
+          {!isForgotten && item !== undefined && item.gist !== '' ? item.gist : 'Opened item'}
+        </h2>
+        <Pressable kind="plain" size="small" label="Close" onClick={props.onClosed} />
+      </div>
       {isForgotten ? <p role="status">The item is forgotten.</p> : null}
       {isForgotten ? <AfterForgetLines /> : null}
       {!isForgotten && read.isPending ? (
         <p className={pageStyles.muted}>Loading the item…</p>
       ) : null}
       {!isForgotten && read.isError ? (
-        <p role="alert">The item did not load. {describeRequestError(read.error)}</p>
+        <div className={pageStyles.actions}>
+          <p role="alert">The item did not load. {describeRequestError(read.error)}</p>
+          <Pressable
+            kind="plain"
+            size="small"
+            label="Reload item"
+            onClick={() => {
+              void read.refetch();
+            }}
+          />
+        </div>
       ) : null}
       {!isForgotten && read.isSuccess && item === undefined ? (
         <p role="alert">
-          This item is forgotten, or nixie can't read its words. Tick it in its list to forget it.
+          {props.whose === undefined
+            ? "This item is forgotten, or nixie can't read its words. Tick it in its list to forget it."
+            : 'This item isn’t available in this selection. Check Whose or open it from another list.'}
         </p>
       ) : null}
       {isForgotten || item === undefined ? null : (
@@ -87,9 +110,6 @@ export function MemoryItemView(props: MemoryItemViewProps): ReactNode {
           }}
         />
       )}
-      <button className={pageStyles.button} onClick={props.onClosed} type="button">
-        Close
-      </button>
     </MemoryCard>
   );
 }
@@ -128,20 +148,23 @@ function MemoryItemBody(props: MemoryItemBodyProps): ReactNode {
       <p className={pageStyles.muted}>
         {[formatMemoryMeta(item), ...formatOwnerParts(item, owners)].join(' · ')}
       </p>
-      <SystemSwitch
-        change={async (isSystem) => {
-          try {
-            await runOperation(mark, {
-              items: [{ itemID: item.itemID, version: item.version }],
-              isSystem,
-            });
-          } finally {
-            await refresh();
-          }
-        }}
-        isDisabled={isCatchingUp}
-        isSystem={item.isSystem}
-      />
+      <div className={pageStyles.actions}>
+        <SystemSwitch
+          change={async (isSystem) => {
+            try {
+              await runOperation(mark, {
+                items: [{ itemID: item.itemID, version: item.version }],
+                isSystem,
+              });
+            } finally {
+              await refresh();
+            }
+          }}
+          isDisabled={isCatchingUp}
+          isSystem={item.isSystem}
+        />
+        <span className={pageStyles.muted}>Every agent can use a system memory.</span>
+      </div>
       <PressWait press={mark} />
       <p className={pageStyles.muted}>
         Topic {item.topic === '' ? 'none' : item.topic}
@@ -156,6 +179,7 @@ function MemoryItemBody(props: MemoryItemBodyProps): ReactNode {
       </p>
       {item.quote === undefined ? null : <q>{item.quote}</q>}
       <MemorySources sources={item.sources} />
+      <MemoryHistory item={item} />
       {openedChange === null ? (
         <div className={pageStyles.actions}>
           {changes.map((next) => (
@@ -184,7 +208,6 @@ function MemoryItemBody(props: MemoryItemBodyProps): ReactNode {
         />
       )}
       <MemoryEditForm item={item} />
-      <MemoryHistory item={item} />
     </>
   );
 }

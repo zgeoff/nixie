@@ -626,6 +626,7 @@ test('it opens the reply’s tools and reads their contents and model request on
 
   expect(ctx.stub.calls.filter((call) => call.operation === 'kernel.result')).toStrictEqual([]);
 
+  await ctx.user.click(detail.getByRole('button', { name: '1 tool call' }));
   await ctx.user.click(detail.getByRole('button', { name: /Test the soil of the ferns/u }));
 
   const result = await detail.findByRole('region', { name: 'Result' });
@@ -633,7 +634,7 @@ test('it opens the reply’s tools and reads their contents and model request on
   expect(result).toHaveTextContent('dry');
   expect(selections).toStrictEqual([]);
 
-  await ctx.user.click(detail.getByRole('button', { name: 'Inspect model input' }));
+  await ctx.user.click(detail.getByRole('button', { name: /^Inspect model input/u }));
 
   const notice = await detail.findByText('Model input unavailable.');
 
@@ -895,7 +896,7 @@ test('it shows transcript records only with the switch on, and keeps the switch 
 
   const page = renderConversation(ctx.stub);
 
-  const choice = await page.rendered.findByLabelText('Show transcript records');
+  const choice = await page.rendered.findByLabelText('Transcript records');
 
   expect(page.rendered.queryByText('Model record: tool use input')).toBeNull();
 
@@ -911,7 +912,7 @@ test('it shows the records that a turn wrote while the switch was off once you t
   const ctx = setupTest();
   const page = renderConversation(ctx.stub);
 
-  const choice = await page.rendered.findByLabelText('Show transcript records');
+  const choice = await page.rendered.findByLabelText('Transcript records');
 
   await waitFor(() => {
     expect(ctx.stub.calls.filter((call) => call.operation === 'agent.transcript')).toHaveLength(1);

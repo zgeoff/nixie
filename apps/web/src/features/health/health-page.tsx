@@ -1,102 +1,109 @@
+import type { OutputOf } from '@heynixie/contract';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
+import { Ground } from '../../system/design/ground/ground.tsx';
+import { ListHeading } from '../../system/design/list-heading/list-heading.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatSentenceStart } from '../../system/utils/format-sentence-start.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 
-// The line that each part of nixie writes about itself, then each part that isn't ready, with its
-// reason.
 export function HealthPage(): ReactNode {
+  const nixie = useNixieClient();
+  const health = useQuery(buildOperationQuery(nixie, 'health.read', {}));
+
   return (
     <main className={pageStyles.page}>
-      <h1 className={pageStyles.heading}>Health</h1>
-      <HealthReport />
+      <header className={pageStyles.rowHeader}>
+        <h1 className={pageStyles.heading}>Health</h1>
+        <Pressable
+          label={health.isRefetching ? 'Reloading…' : 'Reload'}
+          size="medium"
+          kind="plain"
+          disabled={health.isFetching}
+          onClick={() => void health.refetch()}
+        />
+      </header>
+      {health.isError && (
+        <p role="alert">
+          {health.data === undefined
+            ? 'The health report did not load. Reload to try again.'
+            : 'The health report did not reload. Showing the previous report.'}
+        </p>
+      )}
+      {health.isPending && (
+        <p role="status" className={pageStyles.muted}>
+          Reading the health report…
+        </p>
+      )}
+      {health.data !== undefined && <HealthReport {...health.data} />}
     </main>
   );
 }
 
-const summary = css({
-  display: 'flex',
-  alignItems: 'center',
-  flexWrap: 'wrap',
-  gap: '16px',
-  justifyContent: 'space-between',
-  paddingBlock: '12px',
-  '& > div': { flex: '1 1 12rem', minWidth: '0' },
-});
+type Report = OutputOf<'health.read'>;
+
+const summaries = {
+  ready: 'nixie is ready',
+  degraded: 'nixie is running with problems',
+  unready: 'nixie is not ready',
+} satisfies Record<Report['status'], string>;
 
 const blocks = css({
   display: 'flex',
-  gap: '3px',
+  alignItems: 'flex-end',
   flexWrap: 'wrap',
-  width: 'fit-content',
-  marginTop: '8px',
-  borderBottomWidth: '1px',
-  borderColor: 'border.ground',
-  paddingBottom: '2px',
+  gap: '4px',
+  paddingInline: '6px',
   '& span': {
-    display: 'block',
-    width: '19px',
-    height: '12px',
-    borderRadius: '5px',
+    width: '24px',
+    height: '29px',
+    borderTopRadius: '9px',
+    borderBottomRadius: '5px',
     backgroundColor: 'bright.pink',
     borderWidth: 'picture',
     borderColor: 'border.block',
   },
-  '& [data-ready=true]': { backgroundColor: 'bright.sky' },
+  '& [data-ready=true]': { height: '16px', backgroundColor: 'bright.sky' },
 });
 
-function HealthReport(): ReactNode {
-  const nixie = useNixieClient();
-  const health = useQuery(buildOperationQuery(nixie, 'health.read', {}));
+function HealthReport(report: Report): ReactNode {
+  const parts = report.parts;
 
-  if (health.isError) {
+  if (parts.length === 0) {
     return (
-      <div className={pageStyles.stack}>
-        <p role="alert">The health did not load. Reload to try again.</p>
-        <div>
-          <Pressable
-            size="medium"
-            kind="plain"
-            label="Reload"
-            disabled={health.isFetching}
-            onClick={() => void health.refetch()}
-          />
-        </div>
+      <div role="status" className={pageStyles.stack}>
+        <p className={pageStyles.subheading}>nixie reports {report.status}</p>
+        <p>No checks reported.</p>
       </div>
     );
   }
 
-  if (!health.isSuccess) {
-    return <p className={pageStyles.muted}>Reading the health…</p>;
-  }
-
-  const parts = health.data.parts;
   const ready = parts.filter((part) => part.isReady);
+  const other = ready.filter((part) => part.note === undefined);
 
-  const noted = parts.flatMap((part) =>
-    part.isReady && part.note !== undefined ? [{ part: part.part, text: part.note }] : [],
+  const noted = ready.flatMap((part) =>
+    part.note === undefined ? [] : [{ part: part.part, text: part.note }],
   );
 
-  const failing = parts.flatMap((part) =>
-    part.isReady ? [] : [{ part: part.part, text: formatSentenceStart(part.reason) }],
-  );
+  const failing = parts.filter((part) => !part.isReady);
+  const label = noted.length === 0 ? 'Ready checks' : 'Other ready checks';
 
   return (
     <>
-      <div className={summary}>
-        <div role="status">
-          <p className={css({ textStyle: 'panelTitle' })}>
-            {parts.length === 0
-              ? 'No checks reported.'
-              : `${String(ready.length)} of ${String(parts.length)} ready`}
+      <div role="status" className={pageStyles.stack}>
+        <div className={pageStyles.rowHeader}>
+          <p className={pageStyles.subheading}>{summaries[report.status]}</p>
+          <p className={css({ textStyle: 'panelTitle', color: 'text.muted' })}>
+            {`${String(ready.length)} of ${String(parts.length)} ready`}
           </p>
-          <div aria-hidden="true" className={blocks}>
-            {parts.map((part) => (
+        </div>
+        <div aria-hidden="true">
+          <div className={blocks}>
+            {[...failing, ...ready].map((part) => (
               <span
                 key={part.part}
                 data-ready={part.isReady}
@@ -104,29 +111,23 @@ function HealthReport(): ReactNode {
               />
             ))}
           </div>
+          <Ground />
         </div>
-        <Pressable
-          label="Check again"
-          size="medium"
-          kind="plain"
-          disabled={health.isFetching}
-          onClick={() => void health.refetch()}
-        />
       </div>
-      {failing.length === 0 ? null : (
-        <section className={pageStyles.stack}>
-          <h2 className={pageStyles.subheading}>Not ready</h2>
-          <PartLines label="Not ready" lines={failing} />
-        </section>
+      {failing.length > 0 && (
+        <PartLines
+          label="Not ready"
+          lines={failing.map((part) => ({
+            part: part.part,
+            text: formatSentenceStart(part.reason),
+          }))}
+        />
       )}
-      {noted.length === 0 ? null : <PartLines label="Health" lines={noted} />}
-      {ready.length === 0 ? null : (
-        <Disclosure label="Ready checks">
-          <ul
-            aria-label="Ready checks"
-            className={css({ display: 'flex', flexWrap: 'wrap', gap: '2', marginTop: '3' })}
-          >
-            {ready.map((part) => (
+      {noted.length > 0 && <PartLines label="Notes from ready checks" lines={noted} />}
+      {other.length > 0 && (
+        <Disclosure label={label} detail={other.length}>
+          <ul aria-label={label} className={css({ display: 'flex', flexWrap: 'wrap', gap: '2' })}>
+            {other.map((part) => (
               <li
                 key={part.part}
                 className={css({
@@ -135,6 +136,7 @@ function HealthReport(): ReactNode {
                   textStyle: 'noteStrong',
                   paddingBlock: '2',
                   paddingInline: '3',
+                  maxWidth: 'full',
                 })}
               >
                 {formatSentenceStart(part.part)}
@@ -183,13 +185,16 @@ const term = css({ textStyle: 'panelTitle' });
 
 function PartLines(props: PartLinesProps): ReactNode {
   return (
-    <dl aria-label={props.label} className={list}>
-      {props.lines.map((line) => (
-        <div key={line.part}>
-          <dt className={term}>{formatSentenceStart(line.part)}</dt>
-          <dd>{line.text}</dd>
-        </div>
-      ))}
-    </dl>
+    <section>
+      <ListHeading title={props.label} detail={props.lines.length} />
+      <dl aria-label={props.label} className={list}>
+        {props.lines.map((line) => (
+          <div key={line.part}>
+            <dt className={term}>{formatSentenceStart(line.part)}</dt>
+            <dd>{line.text}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }

@@ -12,6 +12,7 @@ import { describeRequestError } from '../errors/describe-request-error.ts';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../forget/constants.ts';
 import { useCatchingUp } from '../live/use-catching-up.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
+import { pageStyles } from '../shell/page-styles.ts';
 import type { GivenAnswer } from './build-answer-input.ts';
 import { buildAnswerInput } from './build-answer-input.ts';
 import { CardFieldList } from './card-field-list.tsx';
@@ -93,45 +94,25 @@ interface CardAnswer extends GivenAnswer {
 }
 
 const title = css({ textStyle: 'openedTitle' });
-const meta = css({ color: 'textMuted', fontSize: 'sm' });
+const meta = css({ color: 'text.muted', textStyle: 'note' });
 
 const changed = css({
-  borderColor: 'borderStrong',
-  borderInlineStartWidth: '4px',
-  fontSize: 'sm',
-  paddingInlineStart: '3',
+  backgroundColor: 'bg.raised',
+  borderRadius: 'panelField',
+  textStyle: 'noteStrong',
+  padding: '3',
 
   // clear of the screen's edge, where a part of a pixel would be cut off
   scrollMargin: '2',
 });
 
 const controls = css({
-  alignItems: 'flex-start',
+  alignItems: 'center',
   display: 'flex',
   flexWrap: 'wrap',
-  fontSize: 'sm',
+  minWidth: '0',
   gap: '2',
-  '& button:not([data-choice])': {
-    borderRadius: 'md',
-    borderWidth: '1px',
-    borderColor: 'borderStrong',
-    cursor: 'pointer',
-    fontWeight: 'medium',
-    minHeight: '11',
-    paddingBlock: '2',
-    paddingInline: '3',
-    _hover: { textDecoration: 'underline' },
-    _disabled: { cursor: 'not-allowed', opacity: '0.55', textDecoration: 'none' },
-  },
-  '& textarea, & input[type=datetime-local]': {
-    backgroundColor: 'canvas',
-    borderColor: 'borderStrong',
-    borderRadius: 'md',
-    borderWidth: '1px',
-    color: 'text',
-    maxWidth: '100%',
-    padding: '2',
-  },
+  '& > *': { maxWidth: 'full' },
 });
 
 // One question as a card. Its words come from the drawn description, the rule that asked and the
@@ -153,6 +134,14 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const [schemaDrafts, setSchemaDrafts] = useState<ReadonlyMap<string, SchemaDraft>>(new Map());
   const [isEditing, setEditing] = useState(false);
   const [isRejecting, setRejecting] = useState(false);
+  const [customTime, setCustomTime] = useState<string | null>(null);
+
+  const laterChoice =
+    question.description.kind === 'drawn'
+      ? question.choices.find((choice) => choice.choice === 'later')
+      : undefined;
+
+  const isDeferring = customTime !== null && laterChoice !== undefined;
   const [note, setNote] = useState('');
   const [ruleError, setRuleError] = useState<string | null>(null);
   const [savedRule, setSavedRule] = useState<SavedRule | null>(null);
@@ -227,7 +216,15 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
     onSettled: (result) => {
       const isSettled = result !== undefined && isSettledAnswer(result);
 
-      props.onBusy?.(question, !isSettled && (isEditing || isRejecting || hasTicksOff));
+      if (isSettled) {
+        setCustomTime(null);
+      }
+
+      props.onBusy?.(
+        question,
+        !isSettled && (isEditing || isRejecting || isDeferring || hasTicksOff),
+      );
+
       void queryClient.invalidateQueries({ queryKey: buildOperationKey('kernel.questions') });
     },
   });
@@ -281,11 +278,11 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
 
   // A rule that nixie suggests asks for nothing, so leaving it is one press with nothing to say.
   const isSuggestion = question.operation === ruleParts?.suggestOperation;
-  const isPutOffOffered = question.description.kind === 'drawn';
+  const hasDetails = question.description.kind === 'drawn';
 
   // Rejecting is the only answer to an action whose details are gone.
   const choices = question.choices.filter(
-    (choice) => choice.choice !== 'later' && (isPutOffOffered || choice.choice === 'reject'),
+    (choice) => choice.choice !== 'later' && (hasDetails || choice.choice === 'reject'),
   );
 
   const rejectLabel =
@@ -312,7 +309,16 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       waiting={isWhole && outcome === null}
       ref={cardRef}
     >
-      {props.fold === undefined ? null : <CardLine fold={props.fold} sentence={sentence} />}
+      {props.fold === undefined ? null : (
+        <CardLine
+          asker={names.asker}
+          fold={props.fold}
+          isPutOff={props.isPutOff === true}
+          isWaiting={outcome === null}
+          question={question}
+          sentence={sentence}
+        />
+      )}
       {outcome === null && isWhole && hasChanged && !isCatchingUp ? (
         <div aria-label="What changed" className={changed} ref={changedRef} role="alert">
           <p>This changed after you opened it. Check it before you answer.</p>
@@ -344,13 +350,19 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
                     : field
                 }
                 isEditing={isEditing && outcome === null}
-                isReadOnly={props.outcome !== null || answer.isPending}
+                isReadOnly={
+                  props.outcome !== null || answer.isPending || props.isBeingAnswered === true
+                }
                 isRule={isSuggestion}
                 schemaDraft={schemaDrafts.get(toFieldKey(field)) ?? null}
                 ticks={outcome === null ? (lists.ticks.get(toFieldKey(field)) ?? null) : null}
                 onTick={(item, isOn) => {
                   lists.update(toFieldKey(field), item, isOn);
-                  props.onBusy?.(question, isEditing || isRejecting || !isOn || lists.offCount > 1);
+
+                  props.onBusy?.(
+                    question,
+                    isEditing || isRejecting || isDeferring || !isOn || lists.offCount > 1,
+                  );
                 }}
                 onSchemaDraft={(draft) => {
                   setSchemaDrafts(
@@ -399,14 +411,22 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       ) : null}
       {outcome === null ? <OfferWarnings warnings={offered?.warnings ?? []} /> : null}
       {canCancelHeld && isWhole && !isRejecting ? (
-        <button disabled={areChoicesOff} onClick={setRejecting.bind(null, true)} type="button">
-          Cancel approved action
-        </button>
+        <div>
+          <button
+            className={pageStyles.button}
+            disabled={areChoicesOff}
+            onClick={setRejecting.bind(null, true)}
+            type="button"
+          >
+            Cancel approved action
+          </button>
+        </div>
       ) : null}
       {(props.outcome === null || canCancelHeld) && isWhole && isRejecting ? (
         <div className={controls}>
           {noteField}
           <button
+            className={pageStyles.button}
             disabled={areChoicesOff}
             name="reject"
             onClick={() => {
@@ -416,16 +436,16 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
           >
             {rejectLabel}
           </button>
-          <button
+          <Pressable
+            kind="plain"
+            size="medium"
+            label="Keep it"
             disabled={answer.isPending}
             onClick={() => {
               setRejecting(false);
               props.onBusy?.(question, isEditing || hasTicksOff);
             }}
-            type="button"
-          >
-            Keep it
-          </button>
+          />
         </div>
       ) : null}
       {props.outcome === null && isWhole && !isRejecting ? (
@@ -436,7 +456,9 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
               size="medium"
               kind={choice.choice === 'approve' ? 'sky' : 'plain'}
               label={pickChoiceLabel(choice, description, isSuggestion)}
-              disabled={areChoicesOff || (choice.choice === 'approve' && isUnsendable)}
+              disabled={
+                areChoicesOff || isDeferring || (choice.choice === 'approve' && isUnsendable)
+              }
               key={choice.choice}
               name={choice.choice}
               onClick={() => {
@@ -451,10 +473,10 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
             />
           ))}
           <OfferButtons
-            isDisabled={areChoicesOff || isUnsendable}
+            isDisabled={areChoicesOff || isDeferring || isUnsendable}
             offers={offered?.offers ?? []}
             onBusy={(isBusy) => {
-              props.onBusy?.(question, isBusy || isEditing || hasTicksOff);
+              props.onBusy?.(question, isBusy || isEditing || isDeferring || hasTicksOff);
             }}
             onDone={() => {
               answer.mutate({ choice: 'approve' });
@@ -462,8 +484,13 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
             question={question}
           />
           {takesEdits && fields.some((field) => 'value' in field && isEditableField(field)) ? (
-            <button
-              disabled={isCatchingUp || answer.isPending}
+            <Pressable
+              size="small"
+              kind="plain"
+              label={isEditing ? 'Cancel edit' : 'Edit'}
+              disabled={
+                isCatchingUp || answer.isPending || isDeferring || props.isBeingAnswered === true
+              }
               name="edit"
               onClick={() => {
                 setEditing(!isEditing);
@@ -478,29 +505,28 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
                   ),
                 );
               }}
-              type="button"
-            >
-              {isEditing ? 'Cancel edit' : 'Edit'}
-            </button>
+            />
           ) : null}
-          {question.choices
-            .filter((choice) => choice.choice === 'later' && isPutOffOffered)
-            .map((choice) => (
-              <QuestionLaterMenu
-                deadlineMs={question.expiry?.source === 'operation' ? question.expiry.atMs : null}
-                isDisabled={areChoicesOff}
-                key={choice.choice}
-                label={choice.label}
-                onLater={(untilMs) => {
-                  answer.mutate({ choice: 'later', laterUntilMs: untilMs });
-                }}
-              >
-                {noteField}
-              </QuestionLaterMenu>
-            ))}
+          {laterChoice === undefined ? null : (
+            <QuestionLaterMenu
+              custom={customTime}
+              onCustom={(time) => {
+                setCustomTime(time);
+                props.onBusy?.(question, time !== null || isEditing || hasTicksOff);
+              }}
+              deadlineMs={question.expiry?.source === 'operation' ? question.expiry.atMs : null}
+              isDisabled={areChoicesOff}
+              label={laterChoice.label}
+              onLater={(untilMs) => {
+                answer.mutate({ choice: 'later', laterUntilMs: untilMs });
+              }}
+            >
+              {noteField}
+            </QuestionLaterMenu>
+          )}
           {offer === null ? null : (
             <PermissionOffer
-              isDisabled={areChoicesOff}
+              isDisabled={areChoicesOff || isDeferring}
               onAllow={() => {
                 answer.mutate({ choice: 'approve', offer });
               }}

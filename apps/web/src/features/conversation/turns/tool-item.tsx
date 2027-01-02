@@ -7,40 +7,127 @@ import type { PlacedTool } from './types.ts';
 
 export interface ToolItemProps {
   readonly tool: PlacedTool;
+  readonly order?: number;
+  readonly expanded?: boolean;
+  readonly onExpand?: (open: boolean) => void;
 }
 
-const opener = css({
-  cursor: 'pointer',
+const row = css({
+  display: 'flex',
+  alignItems: 'baseline',
+  gap: '2',
+  minHeight: '44px',
+  paddingBlock: '2',
+  width: 'full',
   textAlign: 'start',
-  _before: { content: '"▸ "' },
-  _expanded: { _before: { content: '"▾ "' } },
-  _hover: { textDecoration: 'underline' },
+  overflowWrap: 'anywhere',
+  '&:is(button)': {
+    cursor: 'pointer',
+    _hover: { color: 'link' },
+    _after: {
+      content: '""',
+      flexShrink: '0',
+      width: '8px',
+      height: '8px',
+      marginInlineStart: 'auto',
+      marginInlineEnd: '1',
+      borderBlockStartWidth: '2px',
+      borderInlineEndWidth: '2px',
+      borderColor: 'textMuted',
+      transform: 'rotate(45deg)',
+    },
+    _expanded: { _after: { transform: 'rotate(135deg)' } },
+  },
+});
+
+const number = css({
+  display: 'inline-grid',
+  placeItems: 'center',
+  flexShrink: '0',
+  minWidth: '23px',
+  minHeight: '23px',
+  paddingInline: '1',
+  textStyle: 'noteStrong',
+  fontVariantNumeric: 'tabular-nums',
+  backgroundColor: 'bright.sky',
+  color: 'text.onBright',
+  borderWidth: 'thin',
+  borderRadius: '8px',
+  borderColor: 'border.block',
+  _before: { content: 'attr(data-order)' },
+  '&[data-failed]': {
+    backgroundColor: 'transparent',
+    borderStyle: 'dashed',
+    borderColor: 'textMuted',
+    color: 'text',
+  },
+});
+
+const detail = css({
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0,1fr)',
+  gap: '2',
+  paddingBlockEnd: '3',
+  '& section[aria-label] > p:first-child': { textStyle: 'noteStrong' },
+  '& pre': { borderRadius: 'block', padding: '3', fontSize: 'sm', userSelect: 'text' },
 });
 
 // One tool of a turn. It opens in place to what it was given and what came back, which loads only
 // then. A tool that began no action has neither.
 export function ToolItem(props: ToolItemProps): ReactNode {
-  const [isOpen, setOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useState(false);
+  const isOpen = props.expanded ?? localOpen;
+  const setOpen = props.onExpand ?? setLocalOpen;
   const actionID = props.tool.actionID;
-  const words = formatToolOutcome(props.tool);
+  const result = props.tool.record?.result ?? props.tool.outcome;
+
+  const label = (
+    <>
+      {props.order === undefined ? null : (
+        <span
+          aria-hidden="true"
+          className={number}
+          data-order={props.order}
+          data-failed={result === 'failed' || undefined}
+        />
+      )}
+      <span>{formatToolOutcome(props.tool)}</span>
+    </>
+  );
 
   if (actionID === null) {
-    return <li>{words}</li>;
+    return (
+      <li>
+        <div className={row}>{label}</div>
+      </li>
+    );
   }
 
   return (
     <li>
       <button
         aria-expanded={isOpen}
-        className={opener}
+        className={row}
         onClick={() => {
           setOpen(!isOpen);
         }}
         type="button"
       >
-        {words}
+        {label}
       </button>
-      {isOpen ? <ActionContents actionID={actionID} offersForget shows="input-and-result" /> : null}
+      {isOpen ? (
+        <div className={detail}>
+          <code className={css({ color: 'textMuted', fontSize: 'sm', overflowWrap: 'anywhere' })}>
+            {props.tool.name}
+          </code>
+          <ActionContents
+            actionID={actionID}
+            operation={props.tool.record?.operation}
+            offersForget
+            shows="input-and-result"
+          />
+        </div>
+      ) : null}
     </li>
   );
 }

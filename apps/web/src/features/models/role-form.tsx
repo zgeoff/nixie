@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -36,11 +37,12 @@ export function RoleForm(props: RoleFormProps): ReactNode {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [windowDraft, setWindowDraft] = useState<string | null>(null);
 
-  const saving = useModelsChange('models.choose', models, () => {
+  const discard = () => {
     setDraft(null);
     setWindowDraft(null);
-  });
+  };
 
+  const saving = useModelsChange('models.choose', models, discard);
   const picked = draft === null ? current : draft.choice;
 
   const most =
@@ -52,6 +54,13 @@ export function RoleForm(props: RoleFormProps): ReactNode {
 
   // A number typed for another model counts for nothing once the field is gone.
   const isWindowTyped = hasWindow && windowDraft !== null;
+  const isChanged = draft !== null || isWindowTyped;
+  const canSave = isChanged && (!isWindowTyped || tokens !== undefined) && !saving.isPending;
+
+  const limitHint =
+    !isWindowTyped && kept !== null && kept > most
+      ? `This model holds ${formatCount(most)} tokens. Your saved limit of ${formatCount(kept)} still applies to larger models.`
+      : `Leave blank to use all ${formatCount(most)} tokens. A lower limit brings summaries forward, including for named models.`;
 
   return (
     <form
@@ -70,6 +79,10 @@ export function RoleForm(props: RoleFormProps): ReactNode {
       onSubmit={(event) => {
         event.preventDefault();
 
+        if (!canSave) {
+          return;
+        }
+
         saving.mutate({
           ...(draft === null ? {} : { [role]: picked }),
           ...(isWindowTyped && tokens !== undefined ? { contextWindows: { [role]: tokens } } : {}),
@@ -79,43 +92,51 @@ export function RoleForm(props: RoleFormProps): ReactNode {
       <h3 className={css({ textStyle: 'panelTitle' })} id={headingID}>
         {props.label}
       </h3>
+      <p className={pageStyles.muted}>
+        {role === 'conversation'
+          ? 'Agents use this unless you pick a model for the agent or thread.'
+          : 'During a long turn, this model describes what the assistant is doing. Turn it off to hide that line.'}
+      </p>
       {waiting === null ? null : <p role="alert">{waiting}</p>}
-      <ChoiceFields
-        current={current}
-        none={props.none}
-        onPick={(choice) => {
-          setDraft({ choice });
-        }}
-        picked={picked}
-        providers={models.providers}
-      />
-      {hasWindow ? (
-        <TextField
-          hint={`Leave blank to use all ${formatCount(most)} tokens. With fewer, a summary comes sooner.`}
-          label="Most tokens in one request"
-          inputMode="numeric"
-          onChange={(event) => {
-            setWindowDraft(event.target.value);
+      <fieldset disabled={saving.isPending} className={pageStyles.stack}>
+        <ChoiceFields
+          current={current}
+          none={props.none}
+          onPick={(choice) => {
+            setDraft({ choice });
           }}
-          placeholder={String(most)}
-          {...(isWindowTyped && tokens === undefined
-            ? { error: `Enter a whole number from 1 to ${formatCount(most)}.` }
-            : {})}
-          type="text"
-          value={windowDraft ?? (kept === null ? '' : String(kept))}
+          picked={picked}
+          providers={models.providers}
         />
-      ) : null}
-      <button
-        className={pageStyles.button}
-        disabled={
-          (draft === null && !isWindowTyped) ||
-          (isWindowTyped && tokens === undefined) ||
-          saving.isPending
-        }
-        type="submit"
-      >
-        Use it
-      </button>
+        {hasWindow ? (
+          <TextField
+            hint={limitHint}
+            label="Most tokens in one request"
+            inputMode="numeric"
+            onChange={(event) => {
+              setWindowDraft(event.target.value);
+            }}
+            placeholder={String(most)}
+            {...(isWindowTyped && tokens === undefined
+              ? { error: `Enter a whole number from 1 to ${formatCount(most)}.` }
+              : {})}
+            type="text"
+            value={windowDraft ?? (kept === null ? '' : String(kept))}
+          />
+        ) : null}
+      </fieldset>
+      <div className={pageStyles.actions}>
+        <Pressable size="small" kind="sky" disabled={!canSave} type="submit" label="Use it" />
+        {isChanged ? (
+          <Pressable
+            kind="plain"
+            size="small"
+            label="Discard changes"
+            disabled={saving.isPending}
+            onClick={discard}
+          />
+        ) : null}
+      </div>
       <PressWait press={saving.press} />
       {saving.isError ? (
         <p role="alert">{describePressError('The choice was not saved.', saving.error)}</p>

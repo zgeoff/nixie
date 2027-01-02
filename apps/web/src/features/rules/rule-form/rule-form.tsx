@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { css } from '../../../styled-system/css';
+import { css, cx } from '../../../styled-system/css';
 import { Disclosure } from '../../../system/design/disclosure/disclosure.tsx';
 import { Pressable } from '../../../system/design/pressable/pressable.tsx';
 import { TextField } from '../../../system/design/text-field/text-field.tsx';
 import { TickBox } from '../../../system/design/tick-box/tick-box.tsx';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
+import { ActionPicker } from './action-picker.tsx';
 import { isDraftAgent, toggleDraftAgent } from './toggle-draft-agent.ts';
 import type { AgentChoice, CheckDraft, RuleDraft } from './types.ts';
 
@@ -23,6 +24,7 @@ export interface RuleFormProps {
 
   // A rule of a mandate always allows, and takes its name and its end from the mandate.
   readonly isInMandate?: boolean;
+  readonly canBrowseActions?: boolean;
   readonly isDisabled?: boolean;
 }
 
@@ -48,6 +50,17 @@ const pair = css({
   gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%, 15rem),1fr))',
   gap: '16px',
   alignItems: 'start',
+});
+
+const decision = css({
+  backgroundColor: 'bg.slip',
+  borderRadius: 'panel',
+  padding: { base: '14px', md: '20px' },
+  '& select': { textStyle: 'menuGroup', color: 'text.onBright' },
+  '& select option': { color: 'text', backgroundColor: 'bg.raised' },
+  '&[data-ruling=allow] select': { backgroundColor: 'bright.sky' },
+  '&[data-ruling=ask] select': { backgroundColor: 'bright.pink' },
+  '&[data-ruling=deny] select': { backgroundColor: 'bright.blank' },
 });
 
 const box = css({
@@ -123,7 +136,10 @@ export function RuleForm(props: RuleFormProps): ReactNode {
   return (
     <fieldset aria-label={props.label} className={form} disabled={props.isDisabled === true}>
       {isInMandate ? null : (
-        <div className={pair}>
+        <div
+          className={props.canBrowseActions === true ? cx(pair, decision) : pair}
+          data-ruling={draft.ruling}
+        >
           <TextField
             label="Name"
             placeholder="Mail to the shop"
@@ -192,12 +208,9 @@ export function RuleForm(props: RuleFormProps): ReactNode {
             ))}
           </fieldset>
         )}
-        <div className={pair}>
+        <div className={pageStyles.stack}>
           <label className={field}>
             Actions
-            <span className={pageStyles.muted}>
-              Use mail.send for one action or mail.* for the whole group.
-            </span>
             <textarea
               aria-label="Actions, one a line, such as mail.send or mail.*"
               placeholder="One action per line"
@@ -209,12 +222,22 @@ export function RuleForm(props: RuleFormProps): ReactNode {
               rows={2}
               value={draft.effects}
             />
+            <span className={pageStyles.muted}>
+              Use <code>mail.send</code> for one action or <code>mail.*</code> for the whole group.
+            </span>
           </label>
+          {props.canBrowseActions === true ? (
+            <ActionPicker
+              effects={draft.effects}
+              onChange={(effects) => {
+                props.onDraft({ ...draft, effects });
+              }}
+            />
+          ) : null}
+        </div>
+        <div className={pair}>
           <label className={field}>
             Places
-            <span className={pageStyles.muted}>
-              Write a kind and an ID. Use <code>nowhere</code> alone for no outside destination.
-            </span>
             <textarea
               aria-label="Places, one a line, such as address sam@shop.example, or nowhere"
               placeholder="address orders@shop.example"
@@ -226,24 +249,28 @@ export function RuleForm(props: RuleFormProps): ReactNode {
               rows={2}
               value={draft.places}
             />
+            <span className={pageStyles.muted}>
+              Enter a kind and an ID. A kind alone covers every place of that kind. Use{' '}
+              <code>nowhere</code> alone for no outside destination.
+            </span>
+          </label>
+          <label className={field}>
+            Part of
+            <textarea
+              placeholder="threads.thread"
+              spellCheck={false}
+              className={box}
+              onChange={(event) => {
+                props.onDraft({ ...draft, partOf: event.target.value });
+              }}
+              rows={2}
+              value={draft.partOf}
+            />
+            <span className={pageStyles.muted}>
+              Enter a type like threads.thread. Add a space and an ID to pick one thread.
+            </span>
           </label>
         </div>
-        <label className={field}>
-          Part of
-          <span className={pageStyles.muted}>
-            Enter a type like threads.thread. Add a space and an ID to pick one thread.
-          </span>
-          <textarea
-            placeholder="threads.thread"
-            spellCheck={false}
-            className={box}
-            onChange={(event) => {
-              props.onDraft({ ...draft, partOf: event.target.value });
-            }}
-            rows={2}
-            value={draft.partOf}
-          />
-        </label>
       </div>
       <div className={group}>
         <h3 className={pageStyles.subheading}>Limits</h3>

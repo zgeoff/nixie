@@ -5,6 +5,7 @@ import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { BackLink } from '../../system/design/back-link/back-link.tsx';
 import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
+import { SlippedCard } from '../../system/design/slipped-card/slipped-card.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -12,7 +13,7 @@ import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { useNixieZone } from '../../system/utils/use-nixie-zone.ts';
 import { collectRuleNames } from './collect-rule-names.ts';
-import { formatRuling } from './format-ruling.ts';
+import { RuleDecision } from './rule-decision.tsx';
 import type { OpenedRule } from './rule-editor.tsx';
 import { RuleEditor } from './rule-editor.tsx';
 import { RuleFacts } from './rule-facts.tsx';
@@ -77,7 +78,18 @@ export function RulePage(props: RulePageProps): ReactNode {
       <BackLink to="/rules" label="Rules" />
       {listed.isPending ? <p className={pageStyles.muted}>Loading the rule…</p> : null}
       {listed.isError ? (
-        <p role="alert">The rule did not load. {describeRequestError(listed.error)}</p>
+        <div role="alert" className={pageStyles.actions}>
+          <p>The rule did not load. {describeRequestError(listed.error)}</p>
+          <button
+            className={pageStyles.button}
+            type="button"
+            onClick={() => {
+              void listed.refetch();
+            }}
+          >
+            Retry rule
+          </button>
+        </div>
       ) : null}
       {isGone && opened === null ? (
         <p role="alert">No rule has this ID. It may be forgotten.</p>
@@ -91,6 +103,9 @@ export function RulePage(props: RulePageProps): ReactNode {
           rule={rule}
         />
       )}
+      {opened === null && rule?.state === 'active' && rule.body !== null ? (
+        <p role="status">{zone === null ? 'Waiting for the time zone…' : 'Loading agents…'}</p>
+      ) : null}
       {opened === null ? null : (
         <RuleEditor
           blockedBy={listed.data === undefined ? null : describeBlock(rule)}
@@ -127,24 +142,36 @@ function RuleView(props: RuleViewProps): ReactNode {
 
   return (
     <article aria-label={name ?? rule.rule} className={pageStyles.stack}>
-      <h1 className={pageStyles.heading}>{name ?? `Rule ${rule.rule}`}</h1>
-      <p className={pageStyles.muted}>
-        {rule.state === 'retired' ? 'Retired · ' : ''}
-        {rule.body === null ? '' : `${formatRuling(rule.body.ruling)} · `}
-        {rule.rule} · version {rule.version} · changed <ShownTime atMs={rule.atMs} />
-      </p>
-      {rule.words === null ? (
-        <p className={pageStyles.muted}>This rule would not open, so it can't be shown.</p>
-      ) : (
-        <RuleWordsText words={rule.words} />
-      )}
-      <RuleFacts nowMs={props.nowMs} rule={rule} />
-      {rule.body === null ? null : (
-        <Disclosure label="Show it as JSON">
-          <pre className={code}>{JSON.stringify(rule.body, null, 2)}</pre>
-        </Disclosure>
-      )}
-      <RuleStateControls onForgotten={props.onForgotten} rule={rule} />
+      <div className={pageStyles.rowHeader}>
+        <h1 className={pageStyles.heading}>{name ?? `Rule ${rule.rule}`}</h1>
+        <RuleDecision rule={rule} nowMs={props.nowMs} />
+      </div>
+      <SlippedCard variant="panel">
+        <div
+          className={css({
+            display: 'grid',
+            gridTemplateColumns: 'minmax(0, 1fr)',
+            gap: '12px',
+            padding: { base: '14px', md: '20px' },
+          })}
+        >
+          <p className={pageStyles.muted}>
+            {rule.rule} · version {rule.version} · changed <ShownTime atMs={rule.atMs} />
+          </p>
+          {rule.words === null ? (
+            <p className={pageStyles.muted}>This rule would not open, so it can't be shown.</p>
+          ) : (
+            <RuleWordsText words={rule.words} />
+          )}
+          <RuleFacts nowMs={props.nowMs} rule={rule} />
+          {rule.body === null ? null : (
+            <Disclosure label="Show it as JSON">
+              <pre className={code}>{JSON.stringify(rule.body, null, 2)}</pre>
+            </Disclosure>
+          )}
+          <RuleStateControls onForgotten={props.onForgotten} rule={rule} />
+        </div>
+      </SlippedCard>
     </article>
   );
 }

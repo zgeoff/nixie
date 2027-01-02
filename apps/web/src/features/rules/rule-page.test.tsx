@@ -15,6 +15,7 @@ function setupTest() {
       erasedEvents: 1,
     },
     'rules.list': [buildMockListedRule()],
+    'rules.list-effects': [],
     'rules.history': [],
     'rules.change': { rule: 'rul_4k2p', version: 4 },
   });

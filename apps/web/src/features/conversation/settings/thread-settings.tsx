@@ -7,6 +7,7 @@ import {
 import { PressWait } from '../../../system/act/press-wait.tsx';
 import { runOperation } from '../../../system/act/run-operation.ts';
 import { usePress } from '../../../system/act/use-press.ts';
+import { Pressable } from '../../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../../system/errors/describe-request-error.ts';
 import { useCatchingUp } from '../../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
@@ -24,27 +25,32 @@ export function ThreadSettings(): ReactNode {
     return <p role="status">Loading thread settings…</p>;
   }
 
-  if (read.data === undefined) {
-    return (
-      <p role="alert">
-        The thread settings did not load. {describeRequestError(read.error)}{' '}
-        <button
-          className={pageStyles.button}
+  const failure = read.isError ? (
+    <div className={pageStyles.stack} role="alert">
+      <p>The thread settings did not load. {describeRequestError(read.error)}</p>
+      <div className={pageStyles.actions}>
+        <Pressable
+          kind="plain"
+          size="medium"
+          disabled={read.isFetching}
+          label={read.isFetching ? 'Loading…' : 'Load them again'}
           onClick={() => {
             void read.refetch();
           }}
-          type="button"
-        >
-          Load them again
-        </button>
-      </p>
-    );
+        />
+      </div>
+    </div>
+  ) : null;
+
+  if (read.data === undefined) {
+    return failure;
   }
 
   return (
     <WakeLimitSetting
       isCatchingUp={isCatchingUp}
       limit={read.data}
+      readFailure={failure}
       waitingForPress={<PressWait press={press} />}
       writeLimit={async (times) => {
         try {

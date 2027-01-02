@@ -16,6 +16,7 @@ import { useSession } from '../session/use-session.ts';
 import { makeSignInFinish } from '../sign-in/make-sign-in-finish.ts';
 import { SignInFinishContext } from '../sign-in/sign-in-finish-context.ts';
 import type { SignInReturn } from '../sign-in/types.ts';
+import { useDocumentTheme } from '../theme/use-theme-choice.ts';
 import type { NixieClient } from '../types.ts';
 import { browserTabStorage } from '../unsent/browser-tab-storage.ts';
 import { startPlatformTimer } from '../utils/start-platform-timer.ts';
@@ -39,6 +40,8 @@ const underCover = css({ visibility: 'hidden' });
 
 // The whole client: the form that signs this browser in, the pages, and the cover of a lock.
 export function WebApp(props: WebAppProps): ReactNode {
+  useDocumentTheme();
+
   const client = props.client;
   const lock = props.lock;
   const now = props.now;

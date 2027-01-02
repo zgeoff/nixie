@@ -10,10 +10,15 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 - turn: the "Conversation" list shows the message after "You", then the reply after "nixie ·
   assistant".
-- tool-calls: while the agent works, open a line of tools in the conversation. After a reply, press
-  the blocks below it to see how the agent answered. Open a tool to read its input and result. For
-  text over 600 characters, press "Show all" with the character count. Reload and open the same
-  reply again.
+- tool-calls: while the agent works, open the line of tools in the conversation. After a reply,
+  press the counts below it and expand the tool count. Open a call to read its input and result.
+  Press "Show all" to expand clipped text. Reload and open the same reply again.
+- reply details: press "Inspect model input" to read what the model received. Switch between "Show
+  raw turn record" and "Show reply details". Use "Earlier" and "Later" to compare replies without
+  closing the panel.
+- scripts: open a JavaScript call and read the recorded input while the formatter loads. When the
+  formatting changes, press "Show original" and "Show formatted" above the code. Check that the
+  result stays the same. If the formatter fails or leaves the code unchanged, expect no button.
 - memories: when a turn was shown memories, its line counts them. Open the line to see the list.
 - cut-in: when you send a message while the assistant writes, that answer ends. The words it had
   stay under a name that ends in "· unfinished", until you reload or leave the page. "This turn was
@@ -23,40 +28,52 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   partway through the turn shows it too. Press it, and the page shows "This turn was interrupted."
   below any words of the answer it had shown. Your next message starts a turn. In a thread with
   several agents, each agent that works has a button of its own, such as "Interrupt Wren".
-- options: open "Options" at the top of a thread for its agents and their models, "Start fresh",
-  "Show what the model was sent", "Show transcript records", "Pause", "Stop" and "Queued sends and
-  timers". Press "Options" again to close it.
+- live work: press "Show what nixie is doing" to check work without moving the conversation. Expand
+  a recent file or check the computer when available. Press Escape to close the window. To leave the
+  conversation, open an active thread or follow "See all activity" to Gossip.
+- options: open "Options" to inspect model input, show transcript records, start fresh, pause or
+  stop this thread, or cancel outgoing sends and timers. Press "Options" again to close the menu. To
+  change a model, open "Participants" and choose a model beside an agent.
 - heartbeat: under "Heartbeat" in "Options", enter minutes and press "Save". Each agent in the
   thread then gets a turn of its own once it has been idle that long. Clear the field and press
   "Save" to turn it off.
-- pause: open "Options" and press "Pause", and your messages in that thread wait until you press
-  "Resume". The pause holds every agent in the thread and no other thread. When all of nixie is
-  paused, you can also press "Resume" here to let the thread through. After a restore, press "Resume
-  nixie" on the banner.
-- stop: the button "Stop" stands beside "Pause". Press it, then press "Stop the conversation", or
-  "Keep it running" to change nothing. The stop interrupts the running turn of every agent in the
-  thread and pauses the thread. The thread then reads "Paused" and offers "Resume", also after a
-  reload. Its timers and queued sends stay.
-- cancel: open "Queued sends and timers" in "Options", and press "Cancel queued send" or "Cancel
-  timer". The list holds the sends and timers of the thread on the page. It leaves out a send that
-  has started, and a trigger that waits for something other than a time, such as a mail.
+- messages between agents: open "Thread settings" in "Tinker" or follow the link from "Threads".
+  Read how many times agents can wake each other in a row. Enter a different whole number. Use 0 for
+  no limit. Press "Save". If nixie asks for approval, follow the link to "Approvals". After a
+  change, reload `/thread-settings` to check the saved number. If another tab changes the limit,
+  check the current limit above the field.
+- pause: open "Options" and press "Pause thread". Check that your messages wait until you press
+  "Resume thread". The pause holds every agent in this thread and leaves other threads alone. When
+  all of nixie is paused, press "Resume thread" to let this thread continue. After a restore, press
+  "Resume nixie" on the banner.
+- stop: beside "Pause thread", press "Stop now". Press "Stop thread" to confirm or "Cancel" to
+  change nothing. Check that nixie interrupts every agent's running turn and pauses the thread. Look
+  for "Paused" and "Resume thread" before and after a reload. Check that the timers and queued sends
+  remain.
+- cancel: open "Options" and press "Cancel" beside the outgoing send or timer. Check that only sends
+  and timers for the current thread appear. The list excludes sends that have started and triggers
+  that wait for something other than a time, such as an email.
 - sent-file: a file that the assistant sends shows under the reply it came with. Send one as the
   [files map](feature-files.md) says.
-- plain-words: a message that the model didn't write, such as the news of a mail, shows as it came.
-  A code such as `12*34*56` keeps its stars, and a link shows its address. The page formats the
-  assistant's replies.
-- Read the [trigger's note](feature-triggers.md#how-to-drive-it) in the transcript and check that
-  you see plain text.
+- Markdown: send `**Proof**` followed by a second line. Check that "Proof" is bold and the line
+  break stays. Open "Message actions" beside the sent message. Press "Show original" to read the
+  stars, then reopen the menu and select "Show formatted". Check tables and fenced code in both
+  messages and replies.
+- plain-words: read a message from an outside source, such as an email. Check that `12*34*56` keeps
+  its stars and that links show their addresses.
+- trigger-note: follow the [triggers map](feature-triggers.md) to set a trigger. After it fires,
+  check that its note stays out of the conversation. Turn on "Transcript records" in "Options" to
+  read the note.
 - from another thread: read who wrote the message and follow the link to its source thread.
 - crash: when nixie dies in the middle of a turn, it goes on with that turn once it runs again. An
   open page loses "Interrupt" when the turn ends, with no reload.
 - failed-turn: when the model gives no answer, read why in the message after "nixie · conversation".
   In any thread, press "Retry" in the alert above the composer. When several agents take part, each
   agent that failed has an alert with its name and its own "Retry". A retired agent has neither.
-- forget: each message and reply has a "Forget" button. When you press it, nixie says what text
-  stays, and asks you to choose "Forget for good" or "Keep". A forgotten message stays in the list
-  as "— forgotten". Open a tool to find its own "Forget" button, which erases the action's input and
-  result. Check the transcript separately. It can still hold both.
+- forget: open "Message actions" for a message or reply and press "Forget". Read what text stays,
+  then choose "Forget for good" or "Keep". A forgotten message stays in the list as "— forgotten".
+  Open a tool to find its own "Forget" button, which erases the action's input and result. Check the
+  transcript separately because it can still hold both.
 - forget-asked: the assistant can ask to forget a message, or a tool call of its own. A card on
   "Approvals" asks you first. Once you approve it, the conversation shows "Removed a message of
   yours at nixie’s request." Type the curved apostrophe when you wait for that text.
@@ -67,9 +84,10 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - composer: the textbox "Message", the button "Send", and "+". Press "+" for "Photos", "Camera",
   "Recording", "File" and voice typing. What you paste or drop reaches the model marked as pasted.
   Can't be driven: the commands can't paste or pick a file.
-- switch: the checkbox "Show transcript records" in "Options" shows each record of the model's
-  transcript in its place, and stays on after a reload. Under the record of a request that nixie
-  kept a copy of, the button "Download the copy of this request" saves the copy.
+- switch: in "Options", turn on "Transcript records". Check that each record from the model's
+  transcript appears in its place in the conversation. Reload and check that the setting stays on.
+  If nixie kept a copy of a request, press "Download the copy of this request" under its record to
+  save the copy.
 - link: open `/?message=` with a message's long ID, and the conversation opens at that message,
   however many earlier pages it has to load. When you open a dead link, the page says that the
   message isn't in the conversation.
@@ -88,7 +106,13 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - Press "Yap" for the original conversation. On a phone, press "Browse threads" to see the list.
   Choose a recent thread or press "All threads". Type into "Message" and press "Send".
 - Pin a thread and reload in the same browser. Reopen it under "Pinned", then unpin it and find it
-  by subject.
+  by title.
+- In a thread, press "Rename thread" beside the title. Enter a single line of up to 120 characters
+  in "Thread title". Press "Save" in the dialog. Find the same thread by its new title.
+- Open "New thread" in "All threads". Type the first message. Pick an agent and model or keep the
+  defaults. Visit another page in the app. Return to "New thread" in the same tab. Check the
+  message, agent and model. If a choice is no longer available, pick another. Press "Start thread"
+  to send.
 
 ## How to drive it
 
@@ -191,19 +215,20 @@ Check that the original conversation has no new turn. An agent that has already 
 wait gets its heartbeat as soon as you save. To check that it is off, clear the field, save, move
 the clock on with no reply queued, and check that the thread gets no new turn.
 
-To stop the conversation, open "Options", press "Stop", then "Stop the conversation", and read the
-event that nixie stored:
+To stop the conversation, open "Options". Press "Stop now", then "Stop thread". Read the event that
+nixie stored.
 
 ```wringer
 bun verify browser click --text Options
-bun verify browser click --role button --name Stop
-bun verify browser click --role button --name 'Stop the conversation'
-bun verify browser snapshot --until-text 'button "Resume"'
+bun verify browser click --role button --name 'Stop now'
+bun verify browser click --role button --name 'Stop thread'
+bun verify browser snapshot --until-text 'button "Resume thread"'
 bun verify db query "select kind, clear from events_log where kind = 'conversation.stopped' order by seq desc limit 1"
 ```
 
-While it is stopped, queue a reply and send a message, and read that no reply comes. Press "Resume",
-and read the reply. To check a pause, do the same with "Pause" and "Resume".
+While the thread is stopped, queue a reply and send a message. Check that no reply arrives. Press
+"Resume thread" and read the reply. To check a pause, repeat with "Pause thread" and "Resume
+thread".
 
 To cancel a timer, queue a reply that sets one, and send a message. Read the conversation's triggers
 before and after you cancel it, and check that the timer's row is gone:
@@ -218,8 +243,7 @@ bun verify db query "select trigger_name from threads_waits where target_id = 'c
 
 ```wringer
 bun verify browser click --text Options
-bun verify browser click --text 'Queued sends and timers'
-bun verify browser click --role button --name 'Cancel timer'
+bun verify browser click --text 'Cancel'
 bun verify browser snapshot --until-text 'Timer cancelled.'
 bun verify db query "select trigger_name from threads_waits where target_id = 'conversation'"
 ```
@@ -229,10 +253,10 @@ so a fifth waits in the queue while the stand-in is silent. Connect the mailbox 
 [mail map](feature-mail.md) says, and run `action answer-sends --as taken-in-silence`. Queue one
 reply whose `--tool-calls` makes 5 `mail_send` calls, each to a different unknown address, and send
 a message. Queue 5 plain replies for the turns that your approvals can start. Then approve all 5
-cards with one press on `/approvals`, go to `/`, open "Options" and then "Queued sends and timers".
+cards with one press on `/approvals`, go to `/`, open "Options" and find the outgoing sends.
 
-You have about a minute before nixie gives up on the first mails and sends the fifth. Press "Cancel
-queued send" beside the one send in the list, and wait for "Send cancellation recorded." Then run
+You have about a minute before nixie gives up on the first mails and sends the fifth. Press "Cancel"
+beside the one send in the list, and wait for "Send cancellation recorded." Then run
 `action answer-sends --as taken`. Read the state of each send until the fifth is `abandoned`, and
 check that the fifth mail never reached the stand-in:
 
@@ -274,7 +298,7 @@ bun verify model input
 To forget a message, find it in `data.records` of `conversation turn`, and read its event in the log
 with
 `db query "select kind, erased, payload is null as is_empty from events_log where seq = <sequence>"`.
-Press the message's "Forget" by ref, then "Forget for good", and read the same event again:
+Open "Message actions" beside the message and choose "Forget". Confirm and read the event again.
 
 ```wringer
 bun verify browser click --role button --name 'Forget for good'
@@ -287,7 +311,7 @@ turn on the switch and press the button under the request's record:
 
 ```wringer
 bun verify browser click --text Options
-bun verify browser click --role checkbox --name 'Show transcript records'
+bun verify browser click --role checkbox --name 'Transcript records'
 bun verify browser snapshot --until-text 'Download the copy of this request'
 bun verify browser click --role button --name 'Download the copy of this request'
 bun verify db query "select operation, state from kernel_actions where operation = 'models.read-copy'"

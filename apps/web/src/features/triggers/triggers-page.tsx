@@ -1,6 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { SearchField } from '../../system/design/search-field/search-field.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -13,25 +17,74 @@ export function TriggersPage(): ReactNode {
   const listed = useQuery(buildOperationQuery(nixie, 'threads.list-waits', {}));
   const agentNames = useAgentNames();
   const triggers = listed.data ?? [];
+  const [search, setSearch] = useState('');
+  const query = search.trim().toLowerCase();
+
+  const rows = triggers.map((trigger) => {
+    const name = trigger.note ?? trigger.waitsFor ?? trigger.on;
+
+    const wakes =
+      trigger.agentID === null
+        ? 'all agents'
+        : (agentNames.get(trigger.agentID) ?? trigger.agentID);
+
+    return {
+      trigger,
+      name,
+      wakes,
+      words: [name, trigger.on, trigger.waitsFor ?? '', wakes, trigger.setBy],
+    };
+  });
+
+  const matches = new Set(
+    rows.filter((row) => row.words.some((word) => word.toLowerCase().includes(query))),
+  );
 
   return (
     <main className={pageStyles.page}>
       <h1 className={pageStyles.heading}>Triggers</h1>
 
-      {listed.isPending ? <p className={pageStyles.muted}>Loading the triggers…</p> : null}
+      {triggers.length === 0 ? null : (
+        <p className={pageStyles.muted}>
+          Times in {new Intl.DateTimeFormat().resolvedOptions().timeZone} unless marked otherwise.
+        </p>
+      )}
+      {triggers.length > 1 || search !== '' ? (
+        <div
+          className={css({
+            backgroundColor: 'canvas',
+            position: 'sticky',
+            top: '0',
+            zIndex: '1',
+            paddingBlock: '2',
+          })}
+        >
+          <SearchField
+            label="Find a trigger"
+            placeholder="Search notes, names or conditions"
+            words={search}
+            onSearch={setSearch}
+          />
+        </div>
+      ) : null}
+      {listed.isPending ? (
+        <p role="status" className={pageStyles.muted}>
+          Loading the triggers…
+        </p>
+      ) : null}
       {listed.isError ? (
-        <p role="alert">
-          The triggers did not load. {describeRequestError(listed.error)}{' '}
-          <button
-            className={pageStyles.button}
+        <div role="alert" className={pageStyles.actions}>
+          <p>The triggers did not load. {describeRequestError(listed.error)}</p>
+          <Pressable
+            kind="plain"
+            size="small"
+            label="Try again"
             onClick={() => {
               void listed.refetch();
             }}
             type="button"
-          >
-            Load them again
-          </button>
-        </p>
+          />
+        </div>
       ) : null}
       {listed.isSuccess && triggers.length === 0 ? (
         <div>
@@ -41,9 +94,18 @@ export function TriggersPage(): ReactNode {
           </p>
         </div>
       ) : null}
+      {listed.isSuccess && triggers.length > 0 && matches.size === 0 ? (
+        <p role="status">No triggers match your search.</p>
+      ) : null}
       <ul aria-label="Triggers" className={pageStyles.list}>
-        {triggers.map((trigger) => (
-          <TriggerRow agentNames={agentNames} key={trigger.triggerID} trigger={trigger} />
+        {rows.map((row) => (
+          <TriggerRow
+            matches={matches.has(row)}
+            name={row.name}
+            wakes={row.wakes}
+            key={row.trigger.triggerID}
+            trigger={row.trigger}
+          />
         ))}
       </ul>
     </main>

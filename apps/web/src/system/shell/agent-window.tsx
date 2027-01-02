@@ -6,6 +6,7 @@ import { PictureBlock } from '../design/picture-block/picture-block.tsx';
 import { Pressable } from '../design/pressable/pressable.tsx';
 import { SlippedCard } from '../design/slipped-card/slipped-card.tsx';
 import { useWebModules } from '../modules/use-web-modules.ts';
+import { pageStyles } from './page-styles.ts';
 
 export function AgentWindow(): ReactNode {
   const desktop = useSyncExternalStore(subscribeWidth, readWidth);
@@ -149,16 +150,35 @@ function Stack(): ReactNode {
 }
 
 const card = css({
-  maxHeight: 'min(80dvh, calc(100dvh - 10rem))',
+  display: 'flex',
+  flexDirection: 'column',
+  maxHeight: 'min(80dvh, calc(100dvh - {sizes.appBar} - 2rem))',
+  '@media (max-height: 28rem)': {
+    overflowY: 'auto',
+    overscrollBehavior: 'contain',
+    '& > div': { overflowY: 'visible' },
+  },
   color: 'text',
-  padding: '4',
-  borderRadius: '2xl',
   fontSize: 'sm',
   overflowWrap: 'anywhere',
+});
+
+const content = css({
+  paddingInline: '4',
   overflowY: 'auto',
+  overscrollBehavior: 'contain',
   scrollbarWidth: 'thin',
-  '& > section': { borderTopWidth: '1px', borderColor: 'border', marginTop: '3', paddingTop: '3' },
-  '& h3': { color: 'textMuted', fontSize: 'sm', fontWeight: 'medium', marginBottom: '1' },
+  '& > *': { paddingBlock: '3' },
+  '& > * + *': { borderTopWidth: '1px', borderColor: 'border.hairline' },
+  '& > section > div:has(> h3)': {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '2',
+    flexWrap: 'wrap',
+    marginBottom: '2',
+  },
+  '& h3': { textStyle: 'menuPlace' },
 });
 
 interface AgentPanelProps {
@@ -166,7 +186,9 @@ interface AgentPanelProps {
 }
 
 function AgentPanel(props: AgentPanelProps): ReactNode {
-  const modules = useWebModules();
+  const modules = useWebModules().toSorted(
+    (left, right) => (left.glanceOrder ?? 0) - (right.glanceOrder ?? 0),
+  );
 
   return (
     <SlippedCard variant="panel">
@@ -181,21 +203,27 @@ function AgentPanel(props: AgentPanelProps): ReactNode {
         <div
           className={css({
             display: 'flex',
+            flexShrink: '0',
+            borderBottomWidth: '1px',
+            borderColor: 'border.hairline',
+            paddingInline: '4',
+            paddingBlock: '3',
+            gap: '2',
             alignItems: 'center',
             justifyContent: 'space-between',
-            marginBottom: '3',
+            '& button': { flexShrink: '0' },
           })}
         >
           <h2
             className={css({
-              textStyle: 'cardName',
+              textStyle: 'panelTitle',
               display: 'flex',
               gap: '3',
               alignItems: 'center',
             })}
           >
             <Stack />
-            nixie
+            What nixie is doing
           </h2>
           <Pressable
             type="button"
@@ -207,10 +235,23 @@ function AgentPanel(props: AgentPanelProps): ReactNode {
             onClick={props.onClose}
           />
         </div>
-        {modules.map((module) => (module.Glance ? <module.Glance key={module.name} /> : null))}
-        <Link className={css({ display: 'block', paddingTop: '3', color: 'link' })} to="/activity">
-          See all activity →
-        </Link>
+        <div className={content}>
+          {modules.map((module) => (module.Glance ? <module.Glance key={module.name} /> : null))}
+        </div>
+        <div
+          className={css({
+            display: 'flex',
+            justifyContent: 'center',
+            borderTopWidth: '1px',
+            borderColor: 'border.hairline',
+            paddingBlock: '3',
+            paddingInline: '4',
+          })}
+        >
+          <Link className={pageStyles.sectionLink} to="/activity">
+            See all activity
+          </Link>
+        </div>
       </div>
     </SlippedCard>
   );

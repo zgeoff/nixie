@@ -1,10 +1,14 @@
 # Work in threads
 
 1. Open **Threads** and choose **New thread**.
-2. Pick an agent or leave **Default agent** selected.
+2. Pick an agent or keep the default. When nixie knows the default agent's name, look for
+   **(default)** beside it.
 3. Write your first message and press **Start thread**. nixie opens the thread.
 
-Reopen a thread from **Threads**, or use **Find threads** to search by subject.
+If you visit another page in nixie before sending, return to **New thread** in the same tab. Your
+draft keeps the agent and model you chose. If either is unavailable, pick another before you send.
+
+Reopen a thread from **Threads**, or use **Find threads** to search by title.
 
 You can keep writing in the thread while an approval card waits. Answer the request on the card.
 While the agent is writing a reply, press **Interrupt** to stop its turn. If the thread has several
@@ -15,17 +19,22 @@ participants, press the button that names the agent, such as **Interrupt Fern**.
 In the thread, open **Options**. Each button acts on every agent in that thread and on no other
 thread.
 
-- To hold the agents' turns, press **Pause**. To let them go on, press **Resume**.
-- To end the running turns and hold the thread, press **Stop**, then **Stop the conversation**. The
-  thread reads **Paused** until you press **Resume**.
+- To hold the agents' turns, press **Pause thread**. To let them go on, press **Resume thread**.
+- To end the running turns and hold the thread, press **Stop now**, then **Stop thread**. The thread
+  reads **Paused** until you press **Resume thread**.
 - While a thread is paused or stopped, a queued send that has not started waits until you press
-  **Resume**. A send that has started can still finish.
-- To cancel a queued send or a timer, open **Queued sends and timers** and cancel it there.
+  **Resume thread**. A send that has started can still finish.
+- To cancel a queued send or a timer, open **Options** and press **Cancel** beside it.
 - To have each agent skip the earlier messages from its next turn, press **Start fresh**. Every
   message stays on the page.
 
 When an agent fails to answer, press **Retry** above the box where you write. In a thread with
 several agents, each agent that failed has its own **Retry**.
+
+## Rename a thread
+
+Open the thread and press the pencil beside its title. Enter up to 120 characters on one line and
+press **Save**. You can use the new title on all your devices.
 
 ## Add or remove an agent
 
@@ -44,9 +53,9 @@ If nixie asks you to review the participants, check who is in the thread. To try
 ## Use a model in one thread
 
 If the model you want is missing, [add a named model](models.md#choose-what-runs-on-it) on
-**Models**. Choose a model when you start a thread. In a thread with one agent, open **Options**,
-then **Change model**. With several agents, open the control by name, such as **Change model for
-Fern**. Pick a model and press **Use this model**. Read how nixie handles a
+**Models**. Choose a model when you start a thread. Open the participants at the top of the thread
+and choose a model beside the agent’s name. The change takes effect when you choose it. Read how
+nixie handles a
 [model change during a turn](../architecture/assistant/models.md#what-an-empty-choice-means).
 
 ## Set a heartbeat
@@ -66,13 +75,13 @@ saves the message without waking an agent.
 ## Schedule a thread
 
 Ask an agent to schedule a new thread with an opening message and a time. Open **Scheduled threads**
-from **Threads**. To change the message or time, press **Edit schedule**, make the change and press
-**Save changes**. To stop future openings, press **Cancel schedule**. To change the agent, cancel
-the schedule and ask for another.
+from **Threads**. Open the schedule’s menu. To change the message or time, press **Edit schedule**,
+make the change and press **Save changes**. To stop future openings, press **Cancel schedule** and
+confirm. To change the agent, cancel the schedule and ask for another.
 
 ## Inspect a model request
 
-1. In a thread, open **Options** and press the **Show what the model was sent** button.
+1. In a thread, open **Options** and press **Model input**.
 2. Press **Inspect model input** on the reply you want. To inspect a turn that ended without one,
    pick the turn under **Turn without a final reply**.
 3. Use **Request** to select another request from the same turn.

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { TextField } from '../../system/design/text-field/text-field.tsx';
@@ -21,7 +22,29 @@ export function SettingsForm(props: SettingsFormProps): ReactNode {
   const save = useCallsChange('calls.change', props.settings);
   const change = save.change;
   const [draft, setDraft] = useState(() => toSettingsDraft(props.settings));
-  const next = buildSettingsChange(props.settings, draft);
+  const model = draft.model.trim();
+
+  const baseline =
+    model === props.settings.model ? props.settings : { ...props.settings, dollarsPerMinute: null };
+
+  const next = buildSettingsChange(baseline, {
+    ...draft,
+    model,
+    reconnectLine: draft.reconnectLine.trim(),
+  });
+
+  const priceError =
+    draft.dollarsPerMinute !== '' && Number(draft.dollarsPerMinute) <= 0
+      ? 'Enter a price above zero or leave it blank.'
+      : undefined;
+
+  const unavailable = !props.voices.includes(draft.voice);
+
+  const canSave =
+    !change.isPending &&
+    !priceError &&
+    (!unavailable || draft.voice === props.settings.voice) &&
+    Object.keys(next).length > 0;
 
   const edit = (patch: Partial<SettingsDraft>): void => {
     setDraft({ ...draft, ...patch });
@@ -33,81 +56,130 @@ export function SettingsForm(props: SettingsFormProps): ReactNode {
       className={pageStyles.stack}
       onSubmit={(event) => {
         event.preventDefault();
-        change.mutate(next);
+
+        if (canSave) {
+          change.mutate(next);
+        }
       }}
     >
       <h2 className={pageStyles.subheading}>Settings</h2>
-      <p className={pageStyles.muted}>A new voice, model or price counts from the next call.</p>
-      <TextField
-        label="Model"
-        placeholder="Model ID"
-        required
-        type="text"
-        onChange={(event) => {
-          edit({ model: event.target.value });
-        }}
-        value={draft.model}
-      />
-      <label className={pageStyles.field}>
-        Voice{' '}
-        <select
-          className={pageStyles.select}
-          onChange={(event) => {
-            edit({ voice: event.target.value });
-          }}
-          value={draft.voice}
+      <div
+        className={css({
+          display: 'grid',
+          gap: '4',
+          gridTemplateColumns: {
+            base: 'minmax(0, 1fr)',
+            md: 'minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr)',
+          },
+        })}
+      >
+        <label
+          className={css({
+            display: 'flex',
+            flexDirection: 'column',
+            minWidth: '0',
+            gap: '6px',
+            textStyle: 'menuGroup',
+          })}
         >
-          {props.voices.map((voice) => (
-            <option key={voice} value={voice}>
-              {voice}
-            </option>
-          ))}
-        </select>
-      </label>
-      <TextField
-        label="Dollars a minute"
-        placeholder="0.05"
-        max="1000"
-        min="0"
-        onChange={(event) => {
-          edit({ dollarsPerMinute: event.target.value });
-        }}
-        step="any"
-        type="number"
-        value={draft.dollarsPerMinute}
-      />
-      <p className={pageStyles.muted}>
-        Another model clears the price. The cost of a call is unknown until you set one.
-      </p>
-      <TextField
-        label="Seconds a ring waits"
-        hint="Choose between 10 and 120 seconds."
-        max="120"
-        min="10"
-        onChange={(event) => {
-          edit({ ringSeconds: event.target.value });
-        }}
-        required
-        type="number"
-        value={draft.ringSeconds}
-      />
-      <TextField
-        label="What the call says after a dropped connection"
-        required
-        type="text"
-        onChange={(event) => {
-          edit({ reconnectLine: event.target.value });
-        }}
-        value={draft.reconnectLine}
-      />
-      <div>
-        <Pressable
-          kind="sky"
-          size="medium"
-          label="Save"
-          disabled={change.isPending || Object.keys(next).length === 0}
-          type="submit"
+          Voice
+          <select
+            className={css({ width: 'full', fontWeight: 'normal', fontFamily: 'words' })}
+            onChange={(event) => {
+              edit({ voice: event.target.value });
+            }}
+            value={draft.voice}
+          >
+            {unavailable ? (
+              <option disabled value={draft.voice}>
+                {draft.voice} (unavailable)
+              </option>
+            ) : null}
+            {props.voices.map((voice) => (
+              <option key={voice} value={voice}>
+                {voice}
+              </option>
+            ))}
+          </select>
+        </label>
+        <TextField
+          label="Model"
+          placeholder="Model ID"
+          required
+          type="text"
+          autoCapitalize="none"
+          spellCheck={false}
+          onChange={(event) => {
+            const value = event.target.value;
+
+            const savedPrice =
+              value.trim() === props.settings.model
+                ? toSettingsDraft(props.settings).dollarsPerMinute
+                : '';
+
+            edit({
+              model: value,
+              dollarsPerMinute: value.trim() === model ? draft.dollarsPerMinute : savedPrice,
+            });
+          }}
+          value={draft.model}
         />
+        <TextField
+          label="Dollars a minute"
+          placeholder="Unknown"
+          hint={
+            draft.dollarsPerMinute === ''
+              ? 'Without a price, you’ll see an unknown cost in Spending.'
+              : 'Enter a new price if you switch models.'
+          }
+          max="1000"
+          min="0"
+          inputMode="decimal"
+          {...(priceError ? { error: priceError } : {})}
+          onChange={(event) => {
+            edit({ dollarsPerMinute: event.target.value });
+          }}
+          step="any"
+          type="number"
+          value={draft.dollarsPerMinute}
+        />
+      </div>
+
+      <div
+        className={css({
+          display: 'grid',
+          gap: '4',
+          gridTemplateColumns: { base: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) minmax(0, 2.5fr)' },
+        })}
+      >
+        <TextField
+          label="Seconds a ring waits"
+          hint="10 to 120 seconds"
+          inputMode="numeric"
+          max="120"
+          min="10"
+          onChange={(event) => {
+            edit({ ringSeconds: event.target.value });
+          }}
+          required
+          type="number"
+          value={draft.ringSeconds}
+        />
+        <TextField
+          label="What the call says after a dropped connection"
+          required
+          type="text"
+          onChange={(event) => {
+            edit({ reconnectLine: event.target.value });
+          }}
+          value={draft.reconnectLine}
+        />
+      </div>
+      <div className={pageStyles.actions}>
+        <Pressable kind="sky" size="medium" label="Save" disabled={!canSave} type="submit" />
+        <p className={pageStyles.muted}>
+          Changes to the voice, model and price apply to the next call.
+        </p>
       </div>
       <PressWait press={save.press} />
       {change.isError ? (

@@ -67,12 +67,25 @@ test('it asks you to add a passkey first when you have none, and opens the page 
   const rendered = ctx.show();
 
   await rendered.findByText('Add a passkey first. It is what will open your locked secrets.');
-  await userEvent.click(rendered.getByRole('button', { name: 'Add another passkey' }));
+  await userEvent.click(rendered.getByRole('button', { name: 'Add a passkey' }));
 
   expect({
     requests: ctx.requests,
     setUp: rendered.queryByRole('button', { name: 'Set up locks' }),
   }).toStrictEqual({ requests: ['add a passkey'], setUp: null });
+});
+
+test('it names the only passkey you can use to set up locks', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('devices.list-passkeys', [ctx.buildPasskey('passkey-1', 'Porch tablet')]);
+
+  const rendered = ctx.show();
+
+  const form = await rendered.findByRole('form', { name: 'Set up locks' });
+
+  expect(form).toHaveTextContent('Porch tablet');
+  expect(rendered.getByRole('button', { name: 'Add another passkey' })).toBeEnabled();
 });
 
 test('it offers to set up locks with one of your passkeys, and none that you removed', async () => {
@@ -94,6 +107,57 @@ test('it offers to set up locks with one of your passkeys, and none that you rem
     names,
     recovery: rendered.queryByRole('button', { name: 'Make a new recovery code' }),
   }).toStrictEqual({ names: ['Shed laptop', 'Greenhouse tablet'], recovery: null });
+});
+
+test('it submits the passkey named after the one you chose was removed', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+  const remaining = ctx.buildPasskey('passkey-2', 'Orchard tablet');
+
+  ctx.stub.updateValue('devices.list-passkeys', [
+    ctx.buildPasskey('passkey-1', 'Barn phone'),
+    remaining,
+  ]);
+
+  const rendered = ctx.show();
+
+  const select = await rendered.findByRole('combobox', { name: 'Passkey' });
+
+  await user.selectOptions(select, 'Barn phone');
+
+  ctx.stub.updateValue('devices.list-passkeys', [remaining]);
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  await rendered.findByText('Orchard tablet', { selector: 'strong' });
+  await user.click(rendered.getByRole('button', { name: 'Set up locks' }));
+  await rendered.findByRole('alert');
+
+  const input = pickField(ctx.stub.askedTaps[0], 'input');
+
+  expect(pickField(input, 'passkeyID')).toBe('passkey-2');
+});
+
+test('it drops setup when the passkey you chose and all others are removed', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.stub.updateValue('devices.list-passkeys', [
+    ctx.buildPasskey('passkey-1', 'Barn phone'),
+    ctx.buildPasskey('passkey-2', 'Orchard tablet'),
+  ]);
+
+  const rendered = ctx.show();
+
+  const select = await rendered.findByRole('combobox', { name: 'Passkey' });
+
+  await user.selectOptions(select, 'Barn phone');
+
+  ctx.stub.updateValue('devices.list-passkeys', []);
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  await rendered.findByRole('button', { name: 'Add a passkey' });
+
+  expect(rendered.queryByRole('form', { name: 'Set up locks' })).toBeNull();
 });
 
 test('it offers a copy to a passkey that holds none, by another passkey or by the recovery code', async () => {
@@ -138,6 +202,10 @@ test('it takes only the recovery code when no passkey holds a copy', async () =>
 
   expect(rendered.queryByRole('button', { name: 'Use a passkey that does' })).toBeNull();
   expect(rendered.getByRole('button', { name: 'Make a new recovery code' })).toBeDisabled();
+
+  expect(
+    rendered.getByText('Use your current recovery code to give a passkey access first.'),
+  ).toBeVisible();
 });
 
 test('it says that a typed text is no recovery code, and asks nixie for nothing', async () => {

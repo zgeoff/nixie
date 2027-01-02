@@ -8,6 +8,7 @@ export function useThreadAgents() {
 
   return {
     agents: query.data?.agents,
+    defaultAgentID: query.data?.defaultAgentID,
     isError: query.isError,
     refetch: () => void query.refetch(),
   };

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { formatFileSize } from '../../system/files/format-file-size.ts';
 import { useFileInfo } from '../../system/files/use-file-info.ts';
 import { useBlobURL } from '../../system/utils/use-blob-url.ts';
@@ -22,6 +23,9 @@ const wrapper = css({
   flexDirection: 'column',
   gap: '1',
   marginTop: '1',
+  maxWidth: 'full',
+  minWidth: '0',
+  overflowWrap: 'anywhere',
 });
 
 const muted = css({ color: 'textMuted', fontSize: 'sm' });
@@ -65,7 +69,8 @@ interface FileViewProps {
 }
 
 const inlineImage = css({
-  borderColor: 'border',
+  borderRadius: 'panelField',
+  borderColor: 'border.slip',
   borderWidth: '1px',
   cursor: 'zoom-in',
   maxHeight: '96',
@@ -90,16 +95,31 @@ function InlineImage(props: FileViewProps): ReactNode {
   if (read.isError || (read.data !== undefined && read.data.kind !== 'opened')) {
     const failure = describeFileFailure(read.error ?? read.data ?? { kind: 'missing' });
 
-    return <span className={muted}>{`${props.label} · ${failure}`}</span>;
+    return (
+      <>
+        <span className={muted}>{`${props.label} · ${failure}`}</span>
+        {failure === 'Forgotten' ? null : (
+          <Pressable
+            kind="plain"
+            size="small"
+            label="Retry image"
+            onClick={() => {
+              void read.refetch();
+            }}
+          />
+        )}
+      </>
+    );
   }
 
-  if (url === null) {
+  if (url === null || opened === undefined) {
     return <span className={muted}>{`${props.label} · Loading…`}</span>;
   }
 
   return (
     <>
       <button
+        className={css({ maxWidth: 'full' })}
         aria-label={`Open ${props.file.name} full size`}
         onClick={() => {
           setOpen(true);
@@ -111,6 +131,7 @@ function InlineImage(props: FileViewProps): ReactNode {
       <span className={muted}>{props.label}</span>
       {isOpen ? (
         <ImageViewer
+          file={opened}
           alt={props.file.name}
           onClose={() => {
             setOpen(false);
@@ -128,11 +149,30 @@ function DownloadChip(props: FileViewProps): ReactNode {
   if (download.failure !== null) {
     const failure = describeFileFailure(download.failure);
 
-    return <span className={muted}>{`${props.label} · ${failure}`}</span>;
+    return (
+      <>
+        <span role="alert" className={muted}>{`${props.label} · ${failure}`}</span>
+        {failure === 'Forgotten' ? null : (
+          <Pressable kind="plain" size="small" label="Retry download" onClick={download.start} />
+        )}
+      </>
+    );
   }
 
   return (
     <button
+      className={css({
+        textStyle: 'noteStrong',
+        maxWidth: 'full',
+        paddingInline: '3',
+        paddingBlock: '2',
+        minHeight: '44px',
+        borderRadius: 'panelField',
+        backgroundColor: 'bg.slip',
+        textAlign: 'start',
+        overflowWrap: 'anywhere',
+        cursor: 'pointer',
+      })}
       aria-label={`Download ${props.label}`}
       disabled={download.isPending}
       onClick={download.start}

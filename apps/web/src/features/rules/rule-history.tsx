@@ -33,8 +33,21 @@ export function RuleHistory(props: RuleHistoryProps): ReactNode {
   return (
     <section aria-label="History">
       <h2 className={pageStyles.subheading}>History</h2>
+      {history.isPending ? <p role="status">Loading versions…</p> : null}
+      {history.isSuccess && history.data.length === 0 ? <p>No versions to show.</p> : null}
       {history.isError ? (
-        <p role="alert">The history did not load. {describeRequestError(history.error)}</p>
+        <div role="alert" className={pageStyles.actions}>
+          <p>The history did not load. {describeRequestError(history.error)}</p>
+          <button
+            className={pageStyles.button}
+            type="button"
+            onClick={() => {
+              void history.refetch();
+            }}
+          >
+            Retry history
+          </button>
+        </div>
       ) : null}
       <ol className={pageStyles.list}>
         {(history.data ?? []).toReversed().map((version) => (

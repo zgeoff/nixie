@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
+import { ConfirmButtons } from '../../system/design/confirm-buttons/confirm-buttons.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { findShownModel } from './find-shown-model.ts';
@@ -46,32 +48,31 @@ export function NamedModelRow(props: NamedModelRowProps): ReactNode {
     <li className={pageStyles.row}>
       <div className={pageStyles.rowHeader}>
         <div>
-          <h4>
-            {name}: {shown?.model.name ?? model.choice.model}
-          </h4>
-          <span className={pageStyles.muted}>
-            {model.about} {formatPrices(shown?.model.prices ?? null)}
-          </span>
+          <h3 className={css({ textStyle: 'panelTitle' })}>{name}</h3>
+          <p>{model.about}</p>
+          <p className={pageStyles.muted}>
+            {shown?.model.name ?? model.choice.model} ·{' '}
+            {shown?.provider.name ?? model.choice.provider} · {model.choice.effort} effort
+          </p>
+          <p className={pageStyles.muted}>{formatPrices(shown?.model.prices ?? null)}</p>
           {model.waiting === null ? null : <span role="alert">{model.waiting}</span>}
         </div>
         {open === 'remove' ? (
-          <div aria-label={`Remove ${name}`} className={pageStyles.confirmation} role="group">
+          <div aria-label={`Remove ${name}`} className={pageStyles.stack} role="group">
             <span>
               Remove {name}? Any thread using it waits on its next turn until you restore the name
               or choose another model.
             </span>
-            <button
+            <ConfirmButtons
+              confirmLabel="Remove it"
+              cancelLabel="Keep"
               disabled={saving.isPending}
-              onClick={() => {
+              pending={saving.isPending}
+              onCancel={close}
+              onConfirm={() => {
                 saving.mutate({ agentModels: { [name]: null } });
               }}
-              type="button"
-            >
-              Remove it
-            </button>
-            <button disabled={saving.isPending} onClick={close} type="button">
-              Keep
-            </button>
+            />
           </div>
         ) : (
           <div className={pageStyles.actions}>

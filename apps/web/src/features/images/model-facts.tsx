@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { css } from '../../styled-system/css';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { ImageModel } from './types.ts';
 
@@ -30,21 +31,49 @@ export function ModelFacts(props: ModelFactsProps): ReactNode {
   const facts = [
     props.provider,
     cost,
-    ...(included > 0 ? [`${String(included)} included`] : []),
+    ...(included > 0
+      ? [`${String(included)} ${included === 1 ? 'reference' : 'references'} included`]
+      : []),
     ...(extra === undefined ? [] : [`+${formatDollars(extra)} per extra reference`]),
     ...(model?.generate === true ? ['Generate'] : []),
     ...(edit ? ['Edit'] : []),
-    ...Object.keys(model?.resolutions ?? {}),
+
     ...(references !== undefined && references > 0
       ? [`Up to ${String(references)} ${references === 1 ? 'reference' : 'references'}`]
       : []),
   ];
 
+  const sizes = Object.entries(model?.resolutions ?? {});
+  const ratios = model?.aspectRatios ?? [];
+
   return (
     <>
       <p className={pageStyles.muted}>{facts.join(' · ')}</p>
-      {model?.aspectRatios !== undefined && model.aspectRatios.length > 0 ? (
-        <p className={pageStyles.muted}>{model.aspectRatios.join(' · ')}</p>
+      {sizes.length > 0 || ratios.length > 0 ? (
+        <details className={pageStyles.muted}>
+          <summary
+            className={css({
+              cursor: 'pointer',
+              textStyle: 'noteStrong',
+              width: 'fit-content',
+              maxWidth: 'full',
+              paddingBlock: '1',
+              _touch: { minHeight: '44px', paddingBlock: '3' },
+            })}
+          >
+            Picture sizes
+          </summary>
+          {sizes.length > 0 ? (
+            <p>
+              {sizes
+                .map(([size, price]) =>
+                  price === null ? `${size} price unknown` : `${size} for ${formatDollars(price)}`,
+                )
+                .join(' · ')}
+            </p>
+          ) : null}
+          {ratios.length > 0 ? <p>{ratios.join(' · ')}</p> : null}
+        </details>
       ) : null}
     </>
   );

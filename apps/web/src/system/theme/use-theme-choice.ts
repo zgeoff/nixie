@@ -16,6 +16,11 @@ export function useThemeChoice(): ThemeChoiceState {
     () => 'system',
   );
 
+  return { choice, setChoice: writeThemeChoice };
+}
+
+// The lock and connection pages follow the system too, even though neither shows the picker.
+export function useDocumentTheme(): void {
   useEffect(() => {
     const query = globalThis.matchMedia('(prefers-color-scheme: dark)');
 
@@ -23,16 +28,18 @@ export function useThemeChoice(): ThemeChoiceState {
       updateDocumentTheme(themeStorageKey);
     };
 
-    update();
+    const unsubscribe = subscribeToThemeChoice(update);
 
     query.addEventListener('change', update);
 
+    update();
+
     return () => {
+      unsubscribe();
+
       query.removeEventListener('change', update);
     };
-  }, [choice]);
-
-  return { choice, setChoice: writeThemeChoice };
+  }, []);
 }
 
 // A storage event reaches only the other tabs, so this tab announces its own writes with this one.

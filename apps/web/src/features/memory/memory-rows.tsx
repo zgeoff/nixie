@@ -15,6 +15,8 @@ import type { MemoryRow, MemorySearch } from './types.ts';
 
 export interface MemoryRowsProps {
   readonly label: string;
+  readonly onPicked?: () => void;
+  readonly isSearching?: boolean;
   readonly rows: readonly MemoryRow[];
 
   // what the page shows now, which stays as an item opens
@@ -25,6 +27,7 @@ export interface MemoryRowsProps {
 }
 
 const selection = css({
+  _empty: { display: 'none' },
   bottom: '2',
   position: 'sticky',
   zIndex: '2',
@@ -38,6 +41,13 @@ const selection = css({
 export function MemoryRows(props: MemoryRowsProps): ReactNode {
   const [tickedIDs, setTickedIDs] = useState<ReadonlySet<string>>(new Set());
   const [didForget, setForgot] = useState(false);
+  const [query, setQuery] = useState(props.search.query);
+
+  if (query !== props.search.query) {
+    setQuery(props.search.query);
+    setTickedIDs(new Set());
+    setForgot(false);
+  }
 
   // a change of the ticks would take the forget they started off the page
   const isForgetting = useIsMutating({ mutationKey: MEMORY_FORGET_KEY }) > 0;
@@ -59,7 +69,7 @@ export function MemoryRows(props: MemoryRowsProps): ReactNode {
             key={row.itemID}
             label={row.shortID}
             detail={[row.meta, ...formatOwnerParts(row.owned, owners)].join(' · ')}
-            isDisabled={isForgetting}
+            isDisabled={isForgetting || props.isSearching === true}
             isPicked={tickedIDs.has(row.itemID)}
             onPick={
               row.held === null
@@ -68,6 +78,7 @@ export function MemoryRows(props: MemoryRowsProps): ReactNode {
                     const next = new Set(tickedIDs);
 
                     if (picked) {
+                      props.onPicked?.();
                       next.add(row.itemID);
                     } else {
                       next.delete(row.itemID);
@@ -80,7 +91,11 @@ export function MemoryRows(props: MemoryRowsProps): ReactNode {
             {row.subject === null ? (
               <span>{row.title}</span>
             ) : (
-              <Link search={{ ...props.search, item: row.itemID }} to="/memory">
+              <Link
+                data-memory-item={row.itemID}
+                search={{ ...props.search, item: row.itemID }}
+                to="/memory"
+              >
                 {row.title}
               </Link>
             )}
@@ -93,6 +108,9 @@ export function MemoryRows(props: MemoryRowsProps): ReactNode {
         <div className={selection}>
           <MemoryBulkActions
             key={[...tickedIDs].join(' ')}
+            onClear={() => {
+              setTickedIDs(new Set());
+            }}
             onDone={(change) => {
               setTickedIDs(new Set());
               setForgot(change === 'forget');

@@ -1,6 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { TextAction } from '../../system/design/text-action/text-action.tsx';
@@ -14,6 +13,9 @@ import type { ListedMail } from './types.ts';
 
 export interface MailRowProps {
   readonly mail: ListedMail;
+  readonly isForgetting: boolean;
+  readonly isDisabled: boolean;
+  readonly onForgetChange: (id: string | null) => void;
   readonly onForgotten: () => void;
 }
 
@@ -24,31 +26,63 @@ export function MailRow(props: MailRowProps): ReactNode {
   const state = describeMailState(mail.state);
   const queryClient = useQueryClient();
   const isCatchingUp = useCatchingUp('mail.list');
-  const [isForgetting, setForgetting] = useState(false);
 
   return (
-    <li
-      aria-label={`Mail: ${subject}`}
-      className={css({
-        display: 'grid',
-        gridTemplateColumns: 'minmax(0,1fr) auto',
-        gap: '1',
-        paddingBlock: '4',
-        borderBottomWidth: '1px',
-        '& > span': { gridColumn: '1' },
-        '& > [role=group]': { gridColumn: '1 / -1' },
-      })}
-    >
-      <span className={pageStyles.muted}>
-        {describePeople(mail)} · <ShownTime atMs={mail.atMs} />
-      </span>
+    <li aria-label={`Mail: ${subject}`} className={pageStyles.row}>
+      <div className={pageStyles.rowHeader}>
+        <span className={pageStyles.muted}>{describePeople(mail)}</span>
+        <span className={pageStyles.muted}>
+          <ShownTime atMs={mail.atMs} />
+        </span>
+      </div>
       <span className={css({ textStyle: 'panelTitle' })}>{subject}</span>
-      {state === null ? null : <span className={pageStyles.muted}>{state}</span>}
-      {isForgetting ? (
+      <div className={pageStyles.rowHeader}>
+        {mail.state === undefined && mail.isUnread ? (
+          <span
+            className={css({
+              textStyle: 'noteStrong',
+              borderRadius: 'round',
+              backgroundColor: 'bright.sky',
+              color: 'text.onBright',
+              paddingInline: '2',
+              paddingBlock: '1',
+            })}
+          >
+            Unread
+          </span>
+        ) : null}
+        {state === null ? null : (
+          <span
+            className={css({
+              textStyle: 'noteStrong',
+              borderInlineStartWidth: '4px',
+              borderColor: 'bright.pink',
+              paddingInlineStart: '2',
+            })}
+          >
+            {state}
+          </span>
+        )}
+        {props.isForgetting ? null : (
+          <div className={css({ marginInlineStart: 'auto' })}>
+            <TextAction
+              size="quiet"
+              disabled={isCatchingUp || props.isDisabled}
+              onClick={() => {
+                props.onForgetChange(mail.mailID);
+              }}
+              type="button"
+            >
+              Forget
+            </TextAction>
+          </div>
+        )}
+      </div>
+      {props.isForgetting ? (
         <ForgetConfirmation
           label="Forget this mail"
           onClosed={() => {
-            setForgetting(false);
+            props.onForgetChange(null);
           }}
           onForgotten={() => {
             props.onForgotten();
@@ -58,27 +92,7 @@ export function MailRow(props: MailRowProps): ReactNode {
           shownBy="mail.list"
           subject={{ type: MAIL_SUBJECT_TYPE, id: mail.mailID }}
         />
-      ) : (
-        <div
-          className={css({
-            gridColumn: '2',
-            gridRow: '1 / 3',
-            alignSelf: 'center',
-            paddingInlineStart: '3',
-          })}
-        >
-          <TextAction
-            size="quiet"
-            disabled={isCatchingUp}
-            onClick={() => {
-              setForgetting(true);
-            }}
-            type="button"
-          >
-            Forget
-          </TextAction>
-        </div>
-      )}
+      ) : null}
     </li>
   );
 }

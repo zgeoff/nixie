@@ -11,9 +11,20 @@ export interface RuleFactsProps {
 
 const warning = css({
   textStyle: 'noteStrong',
-  paddingInlineStart: '12px',
-  borderInlineStartWidth: '4px',
-  borderColor: 'bright.pink',
+  padding: '12px',
+  borderRadius: 'panelField',
+  backgroundColor: 'bg.needsYou',
+  _before: {
+    content: '"!"',
+    display: 'inline-grid',
+    placeItems: 'center',
+    width: '22px',
+    height: '22px',
+    borderRadius: 'round',
+    backgroundColor: 'bright.pink',
+    color: 'text.onBright',
+    marginInlineEnd: '8px',
+  },
 });
 
 // What is wrong with a rule, and when it ends. An ask or a deny that reached its end no longer holds
@@ -26,6 +37,9 @@ export function RuleFacts(props: RuleFactsProps): ReactNode {
 
   return (
     <>
+      {rule.body?.note !== undefined && rule.body.note !== rule.words?.condition?.note ? (
+        <p className={pageStyles.muted}>{rule.body.note}</p>
+      ) : null}
       {rule.issues.length === 0 ? null : (
         <p role="alert" className={warning}>
           {rule.issues.join(' ')}

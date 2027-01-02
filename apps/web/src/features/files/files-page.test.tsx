@@ -406,7 +406,9 @@ test('it opens the full size from the keyboard', async () => {
 
   const open = await ctx.showPicture(rendered);
 
-  // The three filters come before the first tile.
+  // The search box, filters and sort order come before the first tile.
+  await user.tab();
+  await user.tab();
   await user.tab();
   await user.tab();
   await user.tab();
@@ -444,6 +446,7 @@ test('it closes the full size on a press', async () => {
   await user.click(close);
 
   expect(rendered.queryByRole('dialog')).toBeNull();
+  expect(open).toHaveFocus();
 });
 
 test.each<[string, () => Promise<OpenedFile>]>([
@@ -848,6 +851,8 @@ test('it removes a forgotten file from the agent window before the next read ret
 
   await rendered.findByRole('button', { name: 'plan.csv' });
 
+  expect(rendered.getByRole('link', { name: 'All files' })).toHaveAttribute('href', '/files');
+
   act(() => {
     ctx.pushErases(1, 'plan');
   });
@@ -1088,4 +1093,171 @@ test('it takes only the forgotten file away', async () => {
       clientActionID: expect.any(String),
     },
   ]);
+});
+
+test('it searches loaded names and types without opening full files', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('files.list', {
+    files: [
+      ctx.buildFile('plan'),
+      ctx.buildFile('coast', { name: 'coast.map', mediaType: 'application/json' }),
+    ],
+    next: null,
+  });
+
+  const rendered = ctx.renderPage();
+
+  await rendered.findByRole('listitem', { name: 'plan.csv' });
+  await user.type(rendered.getByRole('searchbox', { name: 'Find a file' }), 'JSON');
+
+  expect(ctx.listTiles(rendered)).toStrictEqual(['coast.map']);
+  expect(ctx.openFile).not.toHaveBeenCalled();
+});
+
+test('it includes older files in an active search when you ask for them', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('files.list', { files: [ctx.buildFile('seed')], next: 41 });
+
+  const rendered = ctx.renderPage();
+
+  await rendered.findByRole('listitem', { name: 'seed.csv' });
+  await user.type(rendered.getByRole('searchbox', { name: 'Find a file' }), 'LAMP');
+  await rendered.findByText('No matches in the files loaded so far.');
+
+  ctx.updateValue('files.list', { files: [ctx.buildFile('lamp')], next: null });
+
+  await user.click(rendered.getByRole('button', { name: 'Show older files' }));
+  await rendered.findByRole('listitem', { name: 'lamp.csv' });
+
+  expect(ctx.listTiles(rendered)).toStrictEqual(['lamp.csv']);
+  expect(ctx.countLists()).toBe(2);
+});
+
+test('it sorts the files by size and keeps the download controls with their files', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('files.list', {
+    files: [ctx.buildFile('tiny', { bytes: 8 }), ctx.buildFile('wide', { bytes: 16 })],
+    next: null,
+  });
+
+  const rendered = ctx.renderPage();
+
+  await rendered.findByRole('listitem', { name: 'tiny.csv' });
+  await user.selectOptions(rendered.getByRole('combobox', { name: 'Sort files' }), 'Largest first');
+
+  expect(ctx.listTiles(rendered)).toStrictEqual(['wide.csv', 'tiny.csv']);
+
+  expect(rendered.getByRole('listitem', { name: 'wide.csv' })).toContainElement(
+    rendered.getByRole('button', { name: 'Download wide.csv' }),
+  );
+});
+
+test('it leaves SVG files as downloads in the images gallery', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('files.list', {
+    files: [ctx.buildFile('map', { name: 'map.svg', mediaType: 'image/svg+xml' })],
+    next: null,
+  });
+
+  const rendered = ctx.renderPage('image');
+
+  await rendered.findByRole('button', { name: 'Download map.svg' });
+
+  expect(rendered.queryByRole('img')).toBeNull();
+  expect(rendered.queryByRole('button', { name: /full size/u })).toBeNull();
+  expect(ctx.openThumbnail).not.toHaveBeenCalled();
+});
+
+test('it opens the requested picture only when its file matches again', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+  const pending = Promise.withResolvers<OpenedFile>();
+
+  ctx.openFile.mockReturnValue(pending.promise);
+
+  ctx.updateValue('files.list', {
+    files: [ctx.buildFile('bed', { name: 'bed.png', mediaType: 'image/png' })],
+    next: null,
+  });
+
+  const rendered = ctx.renderPage();
+
+  const open = await ctx.showPicture(rendered);
+
+  const search = rendered.getByRole('searchbox', { name: 'Find a file' });
+
+  await user.click(open);
+  await user.type(search, 'kites');
+
+  await act(async () => {
+    pending.resolve({ kind: 'opened', file: new File(['x'], 'bed.png') });
+
+    await pending.promise;
+  });
+
+  const hidden = rendered.baseElement.querySelector('dialog[open]');
+
+  await user.clear(search);
+
+  const picture = await rendered.findByRole('dialog', { name: 'bed.png' });
+
+  expect(hidden).toBeNull();
+  expect(picture).toBeVisible();
+  expect(ctx.openFile).toHaveBeenCalledTimes(1);
+});
+
+test('it keeps an image failure when you filter the file out and back in', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('files.list', {
+    files: [ctx.buildFile('bed', { name: 'bed.png', mediaType: 'image/png' })],
+    next: null,
+  });
+
+  const rendered = ctx.renderPage();
+
+  const open = await ctx.showPicture(rendered);
+
+  const search = rendered.getByRole('searchbox', { name: 'Find a file' });
+
+  await user.click(open);
+  await rendered.findByRole('alert');
+  await user.type(search, 'kites');
+  await user.clear(search);
+
+  expect(rendered.getByRole('alert')).toHaveTextContent('The image did not open.');
+  expect(ctx.openFile).toHaveBeenCalledTimes(1);
+});
+
+test('it waits to see the end of the unfiltered list after you clear a search', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('files.list', { files: [ctx.buildFile('field')], next: 41 });
+
+  const rendered = ctx.renderPage();
+
+  const search = await rendered.findByRole('searchbox', { name: 'Find a file' });
+
+  await user.type(search, 'kites');
+
+  const button = rendered.getByRole('button', { name: 'Show older files' });
+
+  invariant(button.parentElement !== null, 'the end of the list holds the button');
+
+  ctx.view.setIntersecting(button.parentElement, true);
+  ctx.updateValue('files.list', { files: [ctx.buildFile('pond')], next: null });
+
+  await user.clear(search);
+
+  expect(ctx.countLists()).toBe(1);
+  expect(ctx.listTiles(rendered)).toStrictEqual(['field.csv']);
 });

@@ -11,11 +11,13 @@ const rowStyles = css({
   justifyContent: 'flex-end',
 });
 
+// Centre the words between the top of the coloured fill and the bottom of the outline.
 const wordsStyles = css({
   whiteSpace: 'pre-wrap',
   overflowWrap: 'anywhere',
   _phone: { textStyle: 'messagePhone' },
-  paddingBlock: '13px',
+  paddingTop: '17px',
+  paddingBottom: '9px',
   paddingLeft: '23px',
   paddingRight: '19px',
   textStyle: 'message',

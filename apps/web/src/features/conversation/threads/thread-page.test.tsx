@@ -1,5 +1,6 @@
 import { expect, mock, onTestFinished, spyOn, test } from 'bun:test';
-import { fireEvent, waitFor, within } from '@testing-library/react';
+import { Outlet, createRoute } from '@tanstack/react-router';
+import { fireEvent, act as renderAct, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { useEffect } from 'react';
 import invariant from 'tiny-invariant';
@@ -14,6 +15,7 @@ import { buildMockActionRecord } from '../../../system/test-utils/build-mock-act
 import { buildMockQuestion } from '../../../system/test-utils/build-mock-question.ts';
 import { buildMockWireEvent } from '../../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
+import { renderLivePages } from '../../../system/test-utils/render-live-pages.tsx';
 import { renderWithRouter } from '../../../system/test-utils/render-with-router.tsx';
 import type { ReadInspectedInput } from '../../../system/timeline/inspection/types.ts';
 import type { LiveEvent } from '../../../system/types.ts';
@@ -76,6 +78,7 @@ function setupTest(
       ],
     },
     'agent.transcript': [],
+    'threads.list-waits': [],
     'agent.turns': [],
     'kernel.activity': {
       records: [],
@@ -88,6 +91,7 @@ function setupTest(
     'agent.interrupt': { kind: 'interrupted' },
     'kernel.actors': [],
     'kernel.questions': [],
+    'conversation.rename-thread': null,
     'conversation.send': {
       threadID: 'orchard',
       messageID: 'next-post',
@@ -146,8 +150,267 @@ function setupTest(
     },
   );
 
-  return { stub, streams, act, rendered, readInspection, user: userEvent.setup() };
+  const user = userEvent.setup();
+
+  const openParticipants = async () => {
+    const people = await rendered.findByRole('button', { name: /^Participants: Larch/u });
+
+    await user.click(people);
+  };
+
+  return { stub, streams, act, rendered, readInspection, user, openParticipants };
 }
+
+test('it drops the untouched title when another device forgets the opening', async () => {
+  const ctx = setupTest();
+
+  const rename = await ctx.rendered.findByRole('button', { name: 'Rename thread' });
+
+  await ctx.user.click(rename);
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      thread: { ...buildMockThreadRead().thread, threadID: 'orchard', subject: 'Thread' },
+    }),
+  );
+
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+  await ctx.rendered.findByRole('heading', { name: 'Thread' });
+
+  const dialog = within(ctx.rendered.getByRole('dialog', { name: 'Rename thread' }));
+
+  await ctx.user.click(dialog.getByRole('button', { name: 'Save' }));
+
+  expect(
+    ctx.stub.calls
+      .filter((call) => call.operation === 'conversation.rename-thread')
+      .map((call) => call.input),
+  ).toStrictEqual([{ threadID: 'orchard', title: 'Thread' }]);
+});
+
+test('it keeps the title you are editing when another device changes the title', async () => {
+  const ctx = setupTest();
+
+  const rename = await ctx.rendered.findByRole('button', { name: 'Rename thread' });
+
+  await ctx.user.click(rename);
+
+  const field = ctx.rendered.getByRole('textbox', { name: 'Thread title' });
+
+  await ctx.user.clear(field);
+  await ctx.user.type(field, 'Pear trees');
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      thread: { ...buildMockThreadRead().thread, threadID: 'orchard', subject: 'Fall harvest' },
+    }),
+  );
+
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+  await ctx.rendered.findByRole('heading', { name: 'Fall harvest' });
+
+  expect(field).toHaveValue('Pear trees');
+});
+
+test('it follows changes to the public title and heartbeat when you opened an inbox link', async () => {
+  const ctx = setupTest();
+  const thread = { ...buildMockThreadRead().thread, threadID: 'fruit', subject: 'Stone fruit' };
+
+  ctx.stub.updateValue('conversation.read-thread', buildMockThreadRead({ thread }));
+
+  await ctx.rendered.findByRole('heading', { name: 'Stone fruit' });
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({ thread: { ...thread, subject: 'Apricots' } }),
+  );
+
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+  await ctx.rendered.findByRole('heading', { name: 'Apricots' });
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({ thread: { ...thread, subject: 'Peaches', hasCustomTitle: true } }),
+  );
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({
+      eventKind: 'conversation.thread-renamed',
+      subject: { type: 'conversation.thread', id: 'fruit' },
+      clear: { reset: false },
+    }),
+  });
+
+  const heading = await ctx.rendered.findByRole('heading', { name: 'Peaches' });
+
+  await ctx.user.click(ctx.rendered.getByText('Options'));
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      thread: { ...thread, subject: 'Peaches', hasCustomTitle: true, heartbeatMinutes: 25 },
+    }),
+  );
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({
+      seq: 2,
+      eventKind: 'conversation.thread-heartbeat-changed',
+      subject: { type: 'conversation.thread', id: 'fruit' },
+      clear: { minutes: 25 },
+    }),
+  });
+
+  await ctx.rendered.findByDisplayValue('25');
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      thread: { ...thread, subject: 'Peaches', membershipVersion: 2 },
+      messages: [buildMockThreadMessage({ text: 'Pick the fruit.' })],
+    }),
+  );
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({
+      seq: 3,
+      eventKind: 'conversation.membership-opened',
+      subject: { type: 'conversation.membership', id: 'pear-member' },
+      clear: { threadID: 'fruit' },
+    }),
+  });
+
+  await ctx.rendered.findByText('Pick the fruit.');
+
+  expect(heading).toBeVisible();
+});
+
+test('it saves a trimmed thread title with Enter and shows the title nixie kept', async () => {
+  const ctx = setupTest();
+
+  const rename = await ctx.rendered.findByRole('button', { name: 'Rename thread' });
+
+  await ctx.user.click(rename);
+
+  const field = ctx.rendered.getByRole('textbox', { name: 'Thread title' });
+
+  await ctx.user.clear(field);
+  await ctx.user.type(field, '  Apple trees  ');
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      thread: {
+        ...buildMockThreadRead().thread,
+        threadID: 'orchard',
+        subject: 'Apple trees',
+        hasCustomTitle: true,
+      },
+    }),
+  );
+
+  await ctx.user.keyboard('{Enter}');
+  await ctx.rendered.findByRole('heading', { name: 'Apple trees' });
+
+  expect(
+    ctx.stub.calls
+      .filter((call) => call.operation === 'conversation.rename-thread')
+      .map((call) => call.input),
+  ).toStrictEqual([{ threadID: 'orchard', title: 'Apple trees' }]);
+
+  expect(ctx.rendered.queryByRole('dialog', { name: 'Rename thread' })).toBeNull();
+});
+
+test('it lets you rename a custom title without offering to reset it', async () => {
+  const ctx = setupTest();
+  const thread = { ...buildMockThreadRead().thread, threadID: 'orchard', subject: 'Plum trees' };
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      thread: { ...thread, hasCustomTitle: true },
+    }),
+  );
+
+  const rename = await ctx.rendered.findByRole('button', { name: 'Rename thread' });
+
+  await ctx.user.click(rename);
+
+  const dialog = within(ctx.rendered.getByRole('dialog', { name: 'Rename thread' }));
+
+  expect(dialog.getByRole('textbox', { name: 'Thread title' })).toHaveValue('Plum trees');
+  expect(dialog.queryByRole('button', { name: 'Reset to automatic' })).toBeNull();
+});
+
+test('it keeps your title to try again when nixie cannot rename the thread', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('conversation.rename-thread', { kind: 'stopped', hasBegun: false });
+
+  const rename = await ctx.rendered.findByRole('button', { name: 'Rename thread' });
+
+  await ctx.user.click(rename);
+
+  const field = ctx.rendered.getByRole('textbox', { name: 'Thread title' });
+
+  await ctx.user.clear(field);
+  await ctx.user.type(field, 'Peach varieties');
+
+  const dialog = within(ctx.rendered.getByRole('dialog', { name: 'Rename thread' }));
+
+  await ctx.user.click(dialog.getByRole('button', { name: 'Save' }));
+
+  const alert = await ctx.rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The title did not change.');
+  expect(field).toHaveValue('Peach varieties');
+});
+
+test('it dismisses a rename without saving and returns focus to the pencil', async () => {
+  const ctx = setupTest();
+
+  const rename = await ctx.rendered.findByRole('button', { name: 'Rename thread' });
+
+  await ctx.user.click(rename);
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Cancel' }));
+
+  expect(ctx.rendered.queryByRole('dialog', { name: 'Rename thread' })).toBeNull();
+  expect(rename).toHaveFocus();
+
+  expect(
+    ctx.stub.calls.filter((call) => call.operation === 'conversation.rename-thread'),
+  ).toStrictEqual([]);
+});
+
+test.each([
+  ['blank', '   '],
+  ['over 120 characters', 'a'.repeat(121)],
+  ['on two lines', 'Seed\u2028stock'],
+])('it stops you saving a thread title that is %s', async (_name, value) => {
+  const ctx = setupTest();
+
+  const rename = await ctx.rendered.findByRole('button', { name: 'Rename thread' });
+
+  await ctx.user.click(rename);
+
+  const field = ctx.rendered.getByRole('textbox', { name: 'Thread title' });
+
+  fireEvent.change(field, { target: { value } });
+
+  const dialog = within(ctx.rendered.getByRole('dialog', { name: 'Rename thread' }));
+
+  expect(field).toHaveAttribute('aria-invalid', 'true');
+  expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
+  expect(ctx.rendered.queryByRole('button', { name: 'Reset to automatic' })).toBeNull();
+});
 
 test('it shows trigger notes only in the transcript and keeps notices visible', async () => {
   const ctx = setupTest();
@@ -189,7 +452,7 @@ test('it shows trigger notes only in the transcript and keeps notices visible', 
 
   await ctx.user.click(ctx.rendered.getByText('Options'));
 
-  const toggle = ctx.rendered.getByRole('checkbox', { name: 'Show transcript records' });
+  const toggle = ctx.rendered.getByRole('checkbox', { name: 'Transcript records' });
 
   await ctx.user.click(toggle);
 
@@ -228,6 +491,31 @@ test('it opens a direct link to one trigger note without showing other notes', a
   await ctx.rendered.findByText('Record the apple count.');
 
   expect(ctx.rendered.queryByText('Record the pear count.')).toBeNull();
+});
+
+test('it shows who is in the thread and lets you open and dismiss their controls from the header', async () => {
+  const ctx = setupTest();
+
+  const people = await ctx.rendered.findByRole('button', { name: 'Participants: Larch' });
+
+  expect(people).toHaveAttribute('aria-expanded', 'false');
+
+  await ctx.user.click(people);
+
+  expect(people).toHaveAttribute('aria-expanded', 'true');
+  expect(ctx.rendered.getByRole('region', { name: 'Participants' })).toBeVisible();
+  expect(ctx.rendered.getByText('Options').closest('details')).not.toHaveAttribute('open');
+  expect(people.closest('details')).toHaveAttribute('open');
+
+  await ctx.user.keyboard('{Escape}');
+
+  expect(people).toHaveFocus();
+  expect(ctx.rendered.getByText('Options').closest('details')).not.toHaveAttribute('open');
+
+  await ctx.user.click(ctx.rendered.getByText('Options'));
+  await ctx.user.click(ctx.rendered.getByRole('heading', { name: 'Orchard layout' }));
+
+  expect(ctx.rendered.getByText('Options').closest('details')).not.toHaveAttribute('open');
 });
 
 test('it leaves thread navigation to the Yap sidebar when the distribution provides it', async () => {
@@ -342,10 +630,10 @@ test('it opens the latest reply by its public ID and lets you see an earlier req
   await ctx.rendered.findByText('Leave room for the rain barrel.');
   await ctx.user.click(ctx.rendered.getByText('Options'));
 
-  expect(ctx.rendered.getAllByText('Show what the model was sent')).toHaveLength(1);
-  expect(ctx.rendered.getByRole('checkbox', { name: 'Show transcript records' })).toBeVisible();
+  expect(ctx.rendered.getAllByRole('checkbox', { name: 'Model input' })).toHaveLength(1);
+  expect(ctx.rendered.getByRole('checkbox', { name: 'Transcript records' })).toBeVisible();
 
-  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Show what the model was sent' }));
+  await ctx.user.click(ctx.rendered.getByRole('checkbox', { name: 'Model input' }));
 
   const pane = within(ctx.rendered.getByRole('complementary', { name: 'What the model was sent' }));
 
@@ -451,7 +739,7 @@ test.each([
   });
 
   await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
-  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Show what the model was sent' }));
+  await ctx.user.click(ctx.rendered.getByRole('checkbox', { name: 'Model input' }));
 
   const pane = within(ctx.rendered.getByRole('complementary', { name: 'What the model was sent' }));
 
@@ -508,11 +796,15 @@ test('it adds an available agent with the earlier message you select', async () 
 
   ctx.stub.updateValue('conversation.read-thread', { thread, messages: [message], next: null });
 
+  await ctx.openParticipants();
+
   const openAdd = await ctx.rendered.findByRole('button', { name: 'Add agent' });
 
   await ctx.user.click(openAdd);
 
   const choices = ctx.rendered.getByRole('combobox', { name: 'Agent' });
+
+  expect(choices).toHaveFocus();
 
   expect(
     within(choices)
@@ -549,7 +841,9 @@ test('it adds an available agent with the earlier message you select', async () 
 
   await within(participants).findByText('Aspen');
 
-  expect(within(participants).getByText('deep', { selector: 'span' })).toBeInTheDocument();
+  expect(
+    within(participants).getByRole('combobox', { name: 'Model for Aspen' }),
+  ).toHaveDisplayValue('deep (default)');
 
   expect(
     ctx.stub.calls
@@ -721,7 +1015,8 @@ test('it reads the thread again for a file that its own agent sent', async () =>
 test('it shows the new model of an agent that another device changed', async () => {
   const ctx = setupTest();
 
-  await ctx.rendered.findByText('clear', { selector: 'span' });
+  await ctx.openParticipants();
+  await ctx.rendered.findByDisplayValue('clear');
 
   ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
 
@@ -754,7 +1049,7 @@ test('it shows the new model of an agent that another device changed', async () 
     }),
   });
 
-  await expect(ctx.rendered.findByText('swift', { selector: 'span' })).resolves.toBeInTheDocument();
+  await expect(ctx.rendered.findByDisplayValue('swift')).resolves.toBeInTheDocument();
 });
 
 test('it offers no model for a retired agent, and no removal of the only one that can answer', async () => {
@@ -787,12 +1082,13 @@ test('it offers no model for a retired agent, and no removal of the only one tha
     next: null,
   });
 
+  await ctx.openParticipants();
   await ctx.rendered.findByRole('button', { name: 'Remove Birch' });
 
   expect({
     removesLarch: ctx.rendered.queryByRole('button', { name: 'Remove Larch' }),
-    changesBirch: ctx.rendered.queryByText('Change model for Birch'),
-    changesLarch: ctx.rendered.queryAllByText('Change model for Larch').length,
+    changesBirch: ctx.rendered.queryByRole('combobox', { name: 'Model for Birch' }),
+    changesLarch: ctx.rendered.queryAllByRole('combobox', { name: 'Model for Larch' }).length,
   }).toStrictEqual({ removesLarch: null, changesBirch: null, changesLarch: 1 });
 });
 
@@ -841,6 +1137,8 @@ test('it leaves out of the messages you can share what nixie told only you', asy
     ],
     next: null,
   });
+
+  await ctx.openParticipants();
 
   const openAdd = await ctx.rendered.findByRole('button', { name: 'Add agent' });
 
@@ -1041,7 +1339,7 @@ test('it says that a thread already on the page did not load again, and loads it
   expect(alert).not.toBeInTheDocument();
 });
 
-test('it reads the transcript of an inbox only, and no models until you open a model control', async () => {
+test('it reads the transcript of an inbox only, and no models until you open the participants', async () => {
   const ctx = setupTest();
 
   await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
@@ -1052,7 +1350,7 @@ test('it reads the transcript of an inbox only, and no models until you open a m
 
   const readBefore = ctx.stub.calls.map((call) => call.operation);
 
-  await ctx.user.click(ctx.rendered.getByText('Change model'));
+  await ctx.openParticipants();
   await ctx.rendered.findByRole('option', { name: 'deep' });
 
   expect({
@@ -1128,6 +1426,8 @@ test('it shows changed pending work before removing the displayed membership', a
   };
 
   ctx.stub.updateValue('conversation.read-thread', { thread, messages: [message], next: null });
+
+  await ctx.openParticipants();
 
   const openRemoval = await ctx.rendered.findByRole('button', { name: 'Remove Aspen' });
 
@@ -1674,7 +1974,7 @@ test('it replaces a streamed answer when the same reply arrives under its public
     }),
   });
 
-  await ctx.rendered.findByRole('button', { name: 'Forget' });
+  await ctx.rendered.findByRole('button', { name: 'Message actions' });
 
   expect(ctx.rendered.getAllByText('The pears need thinning.')).toHaveLength(1);
 });
@@ -1709,7 +2009,11 @@ test('it asks the conversation to forget a message by its public ID', async () =
 
   ctx.stub.updateValue('conversation.forget', { kind: 'forgotten' });
 
-  const forget = await ctx.rendered.findByRole('button', { name: 'Forget' });
+  const actions = await ctx.rendered.findByRole('button', { name: 'Message actions' });
+
+  await ctx.user.click(actions);
+
+  const forget = await ctx.rendered.findByRole('menuitem', { name: 'Forget' });
 
   await ctx.user.click(forget);
   await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Forget for good' }));
@@ -1753,7 +2057,7 @@ test('it displays a fresh start as a marker even though it has no words', async 
 
   await ctx.rendered.findByText(/Started fresh at/u);
 
-  expect(ctx.rendered.queryByRole('button', { name: 'Forget' })).toBeNull();
+  expect(ctx.rendered.queryByRole('button', { name: 'Message actions' })).toBeNull();
 });
 
 test('it shows the wake limit notice beside the saved post without a working indicator', async () => {
@@ -2057,7 +2361,6 @@ test('it keeps the audience of a draft through a live refresh until you send the
   await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
 
   const composer = ctx.rendered.getByRole('textbox', { name: 'Message' });
-  const participants = within(ctx.rendered.getByRole('region', { name: 'Participants' }));
 
   await ctx.user.type(composer, 'Check the soil');
 
@@ -2106,6 +2409,10 @@ test('it keeps the audience of a draft through a live refresh until you send the
     }),
   });
 
+  await ctx.openParticipants();
+
+  const participants = within(ctx.rendered.getByRole('region', { name: 'Participants' }));
+
   await participants.findByText('Aspen');
   await ctx.user.type(composer, '.{Enter}');
 
@@ -2147,61 +2454,124 @@ test('it keeps the audience of a draft through a live refresh until you send the
   });
 });
 
-test('it applies the chosen model to the agent in this thread', async () => {
+test('it shows the current model once even when the list does not include it', async () => {
   const ctx = setupTest();
 
-  ctx.stub.updateResult('conversation.change-model', {
-    kind: 'done',
-    actionID: 'switch-model',
-    value: null,
-  });
+  await ctx.openParticipants();
 
-  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
-  await ctx.user.click(ctx.rendered.getByText('Change model'));
-  await ctx.rendered.findByRole('option', { name: 'deep' });
-  await ctx.user.selectOptions(ctx.rendered.getByLabelText('Model'), 'deep');
-  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Use this model' }));
+  const roster = within(ctx.rendered.getByRole('region', { name: 'Participants' }));
 
-  await waitFor(() => {
-    const changes = ctx.stub.calls.filter((call) => call.operation === 'conversation.change-model');
+  await roster.findByRole('option', { name: 'deep' });
 
-    expect(changes.map((call) => call.input)).toStrictEqual([
-      { threadID: 'orchard', agentID: 'agent-larch', model: 'deep' },
-    ]);
-  });
+  expect(roster.getByRole('combobox', { name: 'Model for Larch' })).toHaveDisplayValue('clear');
+  expect(roster.getAllByText('clear')).toHaveLength(1);
+  expect(roster.queryByText(/Change model|Use this model/u)).toBeNull();
 });
 
-test('it clears the thread model when you choose the agent’s default', async () => {
+test('it keeps the current model visible and waits for the choices to load', async () => {
   const ctx = setupTest();
+  const waiting = ctx.stub.hold('models.list');
+
+  await ctx.openParticipants();
+
+  const model = await ctx.rendered.findByRole('combobox', { name: 'Model for Larch' });
+
+  expect(model).toHaveDisplayValue('clear');
+  expect(model).toBeDisabled();
+  expect(model).toHaveAttribute('aria-busy', 'true');
+
+  waiting.resolve();
+
+  await ctx.rendered.findByRole('option', { name: 'deep' });
+
+  expect(model).toBeEnabled();
+});
+
+test('it shows the pending choice once and restores the saved model on refusal', async () => {
+  const ctx = setupTest();
+  const waiting = ctx.stub.hold('conversation.change-model');
 
   ctx.stub.updateResult('conversation.change-model', {
-    kind: 'done',
-    actionID: 'clear-model',
-    value: null,
+    kind: 'refused',
+    actionID: 'switch-model',
+    refusal: { kind: 'unknown-model' },
+    sentence: 'Choose another model.',
   });
 
-  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
-  await ctx.user.click(ctx.rendered.getByText('Change model'));
+  await ctx.openParticipants();
+  await ctx.rendered.findByRole('option', { name: 'deep' });
 
-  const save = ctx.rendered.getByRole('button', { name: 'Use this model' });
+  const model = ctx.rendered.getByRole('combobox', { name: 'Model for Larch' });
 
-  expect(save).toBeDisabled();
+  await ctx.user.selectOptions(model, 'deep');
 
-  const model = await ctx.rendered.findByLabelText('Model');
+  await waitFor(() => {
+    expect(model).toBeDisabled();
+  });
+
+  expect(model).toHaveDisplayValue('deep');
 
   await ctx.user.selectOptions(model, '');
 
-  expect(save).toBeEnabled();
+  waiting.resolve();
 
-  await ctx.user.click(save);
+  const alert = await ctx.rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('Choose another model.');
+  expect(model).toHaveDisplayValue('clear');
+  expect(model).toBeEnabled();
+
+  expect(
+    ctx.stub.calls.filter((call) => call.operation === 'conversation.change-model'),
+  ).toHaveLength(1);
+});
+
+test.each([
+  { choice: 'deep', model: 'deep', shown: 'deep' },
+  { choice: '', model: null, shown: 'Agent’s default' },
+])('it applies $shown to the agent in this thread as soon as you choose it', async (row) => {
+  const ctx = setupTest();
+
+  const participant = {
+    threadID: 'orchard',
+    inboxID: 'orchard-inbox',
+    agentID: 'agent-larch',
+    membershipID: 'orchard-member',
+    model: row.model,
+  };
+
+  await ctx.openParticipants();
+  await ctx.rendered.findByRole('option', { name: 'deep' });
+
+  const model = ctx.rendered.getByRole('combobox', { name: 'Model for Larch' });
+
+  ctx.stub.updateValue('conversation.change-model', participant);
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      thread: {
+        threadID: 'orchard',
+        subject: 'Orchard layout',
+        heartbeatMinutes: null,
+        membershipVersion: 3,
+        participants: [participant],
+      },
+    }),
+  );
+
+  await ctx.user.selectOptions(model, row.choice);
 
   await waitFor(() => {
-    const changes = ctx.stub.calls.filter((call) => call.operation === 'conversation.change-model');
-
-    expect(changes.map((call) => call.input)).toStrictEqual([
-      { threadID: 'orchard', agentID: 'agent-larch', model: null },
-    ]);
+    expect(model).toBeEnabled();
+    expect(model).toHaveDisplayValue(row.shown);
   });
+
+  const changes = ctx.stub.calls.filter((call) => call.operation === 'conversation.change-model');
+
+  expect(changes.map((call) => call.input)).toStrictEqual([
+    { threadID: 'orchard', agentID: 'agent-larch', model: row.model },
+  ]);
 });
 
 test('it shows what each agent of the thread changed, and nothing from another thread', async () => {
@@ -2305,7 +2675,7 @@ test('it shows what each agent of the thread changed, and nothing from another t
     return placed;
   });
 
-  expect(lines.map((line) => line.textContent)).toStrictEqual(['Lowered pests.example to blocked']);
+  expect(lines.map((line) => line.textContent)).toStrictEqual(['Blocked pests.example']);
 });
 
 test('it shows what another module has for the thread, with the agents in it', async () => {
@@ -2465,6 +2835,30 @@ test.each([
   ).toStrictEqual([{ threadID: 'orchard', minutes: row.minutes }]);
 });
 
+test('it shows an unset heartbeat as off and saves only after you edit it', async () => {
+  const ctx = setupTest();
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+  await ctx.user.click(ctx.rendered.getByText('Options'));
+
+  const form = within(ctx.rendered.getByRole('form', { name: 'Heartbeat' }));
+  const field = form.getByRole('textbox', { name: 'Minutes between heartbeats' });
+  const save = form.getByRole('button', { name: 'Save' });
+
+  expect(save).toBeDisabled();
+  expect(field).toHaveAttribute('placeholder', 'Off');
+
+  await ctx.user.type(field, '0');
+
+  expect(field).toHaveAccessibleDescription(/Write a whole number/u);
+  expect(save).toBeDisabled();
+
+  await ctx.user.clear(field);
+  await ctx.user.type(field, '15');
+
+  expect(save).toBeEnabled();
+});
+
 test('it keeps showing the heartbeat you saved while the thread does not load again', async () => {
   const ctx = setupTest();
 
@@ -2533,6 +2927,8 @@ test('it shows a later heartbeat in place of the one you saved while the thread 
   });
 
   await ctx.rendered.findByDisplayValue('45');
+
+  expect(ctx.rendered.queryByText('Saved.')).toBeNull();
 });
 
 test('it keeps what you wrote and says so when the heartbeat does not save', async () => {
@@ -2607,31 +3003,56 @@ test('it shows a heartbeat that an agent set while the thread is open', async ()
   await ctx.rendered.findByDisplayValue('45');
 });
 
-test('it pauses an ordinary thread from its options by the ID of that thread', async () => {
-  const ctx = setupTest();
+test.each(['orchard', 'fruit'])(
+  'it pauses the public thread %s from the link to orchard',
+  async (threadID) => {
+    const ctx = setupTest();
 
-  ctx.stub.updateValue('kernel.status', {
-    holds: [],
-    failing: [],
-    leftOut: [],
-    refusedPlaces: [],
-  });
+    ctx.stub.updateValue(
+      'conversation.read-thread',
+      buildMockThreadRead({
+        thread: {
+          ...buildMockThreadRead().thread,
+          threadID,
+          subject: 'Orchard layout',
+          participants: [
+            {
+              threadID,
+              inboxID: 'orchard',
+              membershipID: 'orchard-member',
+              agentID: 'agent-larch',
+              model: null,
+            },
+          ],
+        },
+      }),
+    );
 
-  ctx.stub.updateValue('kernel.pause', null);
+    ctx.stub.updateValue('kernel.status', {
+      holds: [],
+      failing: [],
+      leftOut: [],
+      refusedPlaces: [],
+    });
 
-  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
-  await ctx.user.click(ctx.rendered.getByText('Options'));
+    ctx.stub.updateValue('kernel.pause', null);
 
-  const button = await ctx.rendered.findByRole('button', { name: 'Pause' });
+    await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+    await ctx.user.click(ctx.rendered.getByText('Options'));
 
-  await ctx.user.click(button);
+    const button = await ctx.rendered.findByRole('button', { name: 'Pause thread' });
 
-  await waitFor(() => {
-    expect(
-      ctx.stub.calls.filter((call) => call.operation === 'kernel.pause').map((call) => call.input),
-    ).toStrictEqual([{ only: { type: 'conversation.thread', id: 'orchard' } }]);
-  });
-});
+    await ctx.user.click(button);
+
+    await waitFor(() => {
+      expect(
+        ctx.stub.calls
+          .filter((call) => call.operation === 'kernel.pause')
+          .map((call) => call.input),
+      ).toStrictEqual([{ only: { type: 'conversation.thread', id: threadID } }]);
+    });
+  },
+);
 
 test('it shows one note in a group for the stop of its thread, and none for another', async () => {
   const ctx = setupTest();
@@ -2876,4 +3297,213 @@ test('it says a pause of a group is requested while the turn of any of its agent
   );
 
   expect(line).toBeVisible();
+});
+
+test.each(['switch recipients', 'lose the chosen recipient'])(
+  'it clears shared messages when you %s with sharing folded away',
+  async (action) => {
+    const ctx = setupTest();
+
+    ctx.stub.updateValue('agents.list', {
+      defaultAgentID: 'agent-larch',
+      agents: [
+        { agentID: 'agent-larch', name: 'Larch', state: 'active', isOriginal: true },
+        { agentID: 'agent-aspen', name: 'Aspen', state: 'active', isOriginal: false },
+        { agentID: 'agent-elm', name: 'Elm', state: 'active', isOriginal: false },
+      ],
+    });
+
+    ctx.stub.updateValue(
+      'conversation.read-thread',
+      buildMockThreadRead({
+        messages: [buildMockThreadMessage({ text: 'Water the ferns.' })],
+      }),
+    );
+
+    await ctx.openParticipants();
+
+    const openAdd = await ctx.rendered.findByRole('button', { name: 'Add agent' });
+
+    await ctx.user.click(openAdd);
+
+    const choices = ctx.rendered.getByRole('combobox', { name: 'Agent' });
+    const share = ctx.rendered.getByText('Share earlier messages');
+
+    await ctx.user.selectOptions(choices, 'agent-aspen');
+    await ctx.user.click(share);
+    await ctx.user.click(ctx.rendered.getByRole('checkbox', { name: 'You Water the ferns.' }));
+    await ctx.user.click(share);
+
+    if (action === 'lose the chosen recipient') {
+      ctx.stub.updateValue('agents.list', {
+        defaultAgentID: 'agent-larch',
+        agents: [
+          { agentID: 'agent-larch', name: 'Larch', state: 'active', isOriginal: true },
+          { agentID: 'agent-elm', name: 'Elm', state: 'active', isOriginal: false },
+        ],
+      });
+
+      ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+      await waitFor(() => {
+        expect(choices).toHaveValue('');
+      });
+
+      await ctx.user.click(share);
+
+      expect(
+        ctx.rendered.getByRole('checkbox', { name: 'You Water the ferns.' }),
+      ).not.toBeChecked();
+
+      await ctx.user.click(share);
+    }
+
+    await ctx.user.selectOptions(choices, 'agent-elm');
+    await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Add Elm' }));
+
+    await waitFor(() => {
+      expect(
+        ctx.stub.calls.find((call) => call.operation === 'conversation.add-agent')?.input,
+      ).toStrictEqual({ threadID: 'conversation', agentID: 'agent-elm' });
+    });
+  },
+);
+
+test('it sends to the public thread when you type while an inbox link opens', async () => {
+  const ctx = setupTest();
+  const gate = ctx.stub.hold('conversation.read-thread');
+
+  const thread = {
+    threadID: 'fruit',
+    subject: 'Stone fruit',
+    heartbeatMinutes: null,
+    membershipVersion: 5,
+    participants: [
+      {
+        threadID: 'fruit',
+        inboxID: 'orchard',
+        membershipID: 'fruit-member',
+        agentID: 'agent-larch',
+        model: null,
+      },
+    ],
+  };
+
+  ctx.stub.updateValue('conversation.read-thread', buildMockThreadRead({ thread }));
+
+  ctx.stub.updateValue('conversation.send', {
+    threadID: 'fruit',
+    messageID: 'next-post',
+    wakes: true,
+    wakeLimitReached: false,
+  });
+
+  const composer = await ctx.rendered.findByRole('textbox', { name: 'Message' });
+
+  await ctx.user.type(composer, 'Plant apricots.');
+
+  gate.resolve();
+
+  await ctx.rendered.findByRole('heading', { name: 'Stone fruit' });
+
+  expect(composer).toHaveFocus();
+  expect(composer).toHaveValue('Plant apricots.');
+
+  await ctx.user.type(composer, '{Enter}');
+
+  await waitFor(() => {
+    expect(
+      ctx.stub.calls.find((call) => call.operation === 'conversation.send')?.input,
+    ).toMatchObject({ threadID: 'fruit', membershipVersion: 5, message: 'Plant apricots.' });
+  });
+
+  await waitFor(() => {
+    expect(
+      ctx.stub.calls
+        .filter((call) => call.operation === 'conversation.read-thread')
+        .map((call) => call.input),
+    ).toStrictEqual([{ threadID: 'orchard' }, { threadID: 'orchard' }]);
+  });
+});
+
+test('it keeps drafts for the public thread but closes the inspector when you follow an inbox link', async () => {
+  const stub = buildStubNixie({
+    'conversation.read-thread': buildMockThreadRead(),
+    'agent.transcript': [],
+    'threads.list-waits': [],
+    'agent.turns': [],
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const rendered = renderLivePages({
+    stub,
+    path: '/threads/conversation',
+    module: {
+      ...threadsModule,
+      readModelInspection: () => Promise.resolve(null),
+      routes: (root) => {
+        const layout = createRoute({
+          getParentRoute: () => root,
+          id: 'pages',
+          component: () => (
+            <ThreadDraftsProvider>
+              <PopupThreadsProvider>
+                <Outlet />
+              </PopupThreadsProvider>
+            </ThreadDraftsProvider>
+          ),
+        });
+
+        return [layout.addChildren([...(threadsModule.routes?.(layout) ?? [])])];
+      },
+    },
+  });
+
+  const user = userEvent.setup();
+
+  await rendered.findByRole('heading', { name: 'Conversation' });
+  await user.type(rendered.getByRole('textbox', { name: 'Message' }), 'Order soil.');
+  await user.upload(rendered.getByLabelText('Recording'), new File(['a'], 'soil.mp3'));
+  await rendered.findByRole('button', { name: 'Take off soil.mp3' });
+  await user.click(rendered.getByText('Options'));
+  await user.click(rendered.getByRole('checkbox', { name: 'Model input' }));
+
+  const gate = stub.hold('conversation.read-thread');
+
+  await renderAct(() => rendered.router.navigate({ to: '/threads/larch-inbox' }));
+
+  await rendered.findByText('Loading the conversation…');
+  await user.type(rendered.getByRole('textbox', { name: 'Message' }), 'Collect seeds.');
+  await user.upload(rendered.getByLabelText('Recording'), new File(['b'], 'seeds.mp3'));
+  await rendered.findByRole('button', { name: 'Take off seeds.mp3' });
+
+  gate.resolve();
+
+  await rendered.findByRole('heading', { name: 'Conversation' });
+
+  expect(rendered.getByRole('textbox', { name: 'Message' })).toHaveValue(
+    'Order soil.\nCollect seeds.',
+  );
+
+  const send = rendered.getByRole('button', { name: 'Send' });
+
+  expect(send).toBeDisabled();
+
+  await user.type(rendered.getByRole('textbox', { name: 'Message' }), '{Enter}');
+  await user.upload(rendered.getByLabelText('File'), new File(['c'], 'plan.csv'));
+  await rendered.findByRole('button', { name: 'Take off plan.csv' });
+
+  expect(rendered.getByRole('button', { name: 'Take off soil.mp3' })).toBeVisible();
+  expect(rendered.getByText('A message takes 1 recording.')).toBeVisible();
+  expect(stub.calls.some((call) => call.operation === 'conversation.send')).toBe(false);
+
+  await user.click(rendered.getByRole('button', { name: 'Take off seeds.mp3' }));
+
+  expect(send).toBeEnabled();
+  expect(rendered.queryByText('A message takes 1 recording.')).toBeNull();
+
+  await user.click(rendered.getByText('Options'));
+
+  expect(rendered.getByRole('checkbox', { name: 'Model input' })).not.toBeChecked();
 });

@@ -1,5 +1,6 @@
 import { expect, mock, test } from 'bun:test';
 import { fireEvent, render } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
 import { registerStubResizeObserver } from '../../system/test-utils/register-stub-resize-observer.ts';
 import type { ConversationScrollerProps } from './conversation-scroller.tsx';
 import { ConversationScroller } from './conversation-scroller.tsx';
@@ -41,6 +42,7 @@ function setupTest() {
     new DOMRect(0, (layout.readingTop ?? layout.messageTop + 140) - view.scrollTop, 300, 80);
 
   return {
+    rendered,
     view,
     onEarlierWanted,
     scrollTo: (top: number, next: Layout) => {
@@ -66,6 +68,25 @@ function setupTest() {
     },
   };
 }
+
+test('it lets you return to the latest message and follow new replies after reading earlier posts', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.scrollTo(180, { viewHeight: 400, listHeight: 1200, messageTop: 0 });
+  ctx.show({ arrivals: 2 }, { viewHeight: 400, listHeight: 1500, messageTop: 0 });
+
+  expect(ctx.view.scrollTop).toBe(180);
+
+  await user.click(ctx.rendered.getByRole('button', { name: 'Back to latest' }));
+
+  expect(ctx.view.scrollTop).toBe(1500);
+  expect(ctx.rendered.queryByRole('button', { name: 'Back to latest' })).toBeNull();
+
+  ctx.show({ arrivals: 3 }, { viewHeight: 400, listHeight: 1800, messageTop: 0 });
+
+  expect(ctx.view.scrollTop).toBe(1800);
+});
 
 test('it follows a new message while you are close to the end', () => {
   const ctx = setupTest();

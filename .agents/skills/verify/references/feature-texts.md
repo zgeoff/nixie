@@ -8,8 +8,8 @@ stand-in answers in place of the phone provider, so no real text goes out.
 
 - connect: the user types the number and an API key of its provider on `/texts`, and confirms with a
   passkey.
-- number: once a number is connected, the page shows it, with "Replace the key" and "Disconnect".
-  The page shows no texts.
+- number: look for the connected number above "Replace the key" and "Disconnect". Check that the
+  number stays in view while you edit the key. The page shows no texts.
 - wait: a text that the assistant waits for comes into the conversation and starts a turn. nixie
   keeps any other text and starts no turn.
 - read: the assistant lists the texts that arrived, reads one and forgets one. The user asks for
@@ -21,8 +21,8 @@ stand-in answers in place of the phone provider, so no real text goes out.
 
 ## How a user reaches it
 
-- Open "Texts" in the main navigation.
-- Ask in the conversation for a text to somebody, for the texts that came, or to hear when one
+- In Tinker, open "Texts".
+- In the conversation, ask the assistant to send a text, read incoming texts or tell you when one
   arrives.
 
 ## How to drive it
@@ -37,8 +37,11 @@ bun verify browser type --role textbox --name 'Phone number' --value '+155501000
 bun verify browser type --label 'API key secret' --value 'pearTreeOrchardGateLanternQuartz'
 ```
 
-Fill "Account SID" and "API key SID" the same way, and press "Connect". On a new browser, that first
-opens "Add a passkey". Press the button of that name there.
+Fill "Account SID" and "API key SID" the same way, and press "Connect". If the browser asks for a
+passkey, press "Add a passkey".
+
+Check the number above "Connected to Twilio" or beside it. Press "Replace the key" and then
+"Cancel". Press "Disconnect" and then "Keep". Check that the number stays connected.
 
 Queue a reply that sets a wait, and send a message as the [chat map](feature-chat.md) says. Before
 you deliver the text, queue the reply for the turn that the text starts:

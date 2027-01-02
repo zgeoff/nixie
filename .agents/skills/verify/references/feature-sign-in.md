@@ -19,17 +19,30 @@ conversation.
 - After "Continue", the user can type in "Message" and find the device by name on the Devices page.
 - kept-session: when the user reloads the page or returns later, nixie opens the conversation, also
   after nixie itself stopped and started again.
-- passkey: the user adds a passkey right after Enrol, on the Passkeys page, or at the first press
-  that needs one, and nixie asks for it again before later ones.
-- sign-out: "Sign out" ends the session, and the form comes back.
+- If the browser can't reach nixie to check its session, the browser keeps trying. Press "Try now"
+  to retry sooner. The preview can't simulate a lost connection.
+- When you return from signing in to a service, nixie finishes the sign-in and opens the page you
+  came from. If nixie couldn't reach the service, press "Try again".
+- passkey: after enrolment or when an action needs a passkey, press "Add a passkey" or "Not now".
+  The user can also add one on the Passkeys page. If "Passkey added" offers a next step, follow it
+  or press "Later".
+- sign-out: "Sign out" ends the session and returns to the enrolment form. If this browser has
+  unsent messages, check how many it would remove before confirming. Press "Stay signed in" or
+  Escape to keep the messages.
 
 ## How a user reaches it
 
 - Open `/` in a browser with no session.
 - On the host, run `nixie enrol-code` for a code.
 - Open "Session controls" on any page and press "Sign out".
+- After you sign in to a service, the browser returns to `/sign-in/finish`.
 
 ## How to drive it
+
+On a preview, the browser signs in automatically. To check an interrupted return without using a
+service, open `/sign-in/finish` in that browser. With no sign-in waiting, press "Go to the first
+page". Check that you can use the conversation. Use the local test build for the enrolment form
+below.
 
 Load the start page before the browser signs in, and read the form:
 
@@ -108,5 +121,5 @@ bun verify http request --method POST --path /control/devices
   `sign-in` or `enrol-code`. Run `bun verify browser reset` to drop the session. `sign-in --reset`
   drops it and signs in again, so it never shows the form.
 - The harness signs in too, as a device named `verify harness`, so find yours by its device name.
-- Check this feature on `local`. A preview signs in each browser that opens a page, so you see the
-  form there only between pressing "Sign out" and loading the next page.
+- Check the enrolment form on `local`. A preview signs in each browser that opens a page. On a
+  preview, the form appears only between pressing "Sign out" and loading the next page.
