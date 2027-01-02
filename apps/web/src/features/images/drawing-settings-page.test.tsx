@@ -58,7 +58,9 @@ test('it tells you how to use a disconnected default when another provider is co
   const profile = within(row);
 
   expect(
-    profile.getByText('Connect Pine to use your default, or make another model the default.'),
+    profile.getByText(
+      'No Pine account can draw. Allow pictures for one, or make another model the default.',
+    ),
   ).toBeVisible();
 });
 

@@ -106,8 +106,8 @@ export function ProfileRow(props: ProfileRowProps): ReactNode {
           {provider?.isConnected === false ? (
             <p>
               {canSwitchDefault
-                ? `Connect ${provider.name} to use your default, or make another model the default.`
-                : `Connect ${provider.name} to draw with this model.`}
+                ? `No ${provider.name} account can draw. Allow pictures for one, or make another model the default.`
+                : `No ${provider.name} account can draw. Allow pictures for one to draw with this model.`}
             </p>
           ) : null}
         </>

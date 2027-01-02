@@ -18,16 +18,19 @@ export function AccountList(props: AccountListProps): ReactNode {
 
   return (
     <Section title="Accounts">
-      {models.connections.length === 0 ? <Empty>No accounts yet.</Empty> : null}
-      <List aria-label="Accounts">
-        {collectShownConnections(models.connections).map((account) => (
-          <AccountRow
-            account={account}
-            key={account.connectionID}
-            provider={models.providers.find((item) => item.id === account.provider)}
-          />
-        ))}
-      </List>
+      {models.connections.length === 0 ? (
+        <Empty>No accounts yet.</Empty>
+      ) : (
+        <List aria-label="Accounts">
+          {collectShownConnections(models.connections).map((account) => (
+            <AccountRow
+              account={account}
+              key={account.connectionID}
+              provider={models.providers.find((item) => item.id === account.provider)}
+            />
+          ))}
+        </List>
+      )}
     </Section>
   );
 }
