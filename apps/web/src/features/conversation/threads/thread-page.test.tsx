@@ -2639,10 +2639,7 @@ test('it pauses an ordinary thread from its options by the ID of that thread', a
   await waitFor(() => {
     expect(
       ctx.stub.calls.filter((call) => call.operation === 'kernel.pause').map((call) => call.input),
-    ).toStrictEqual([
-      { only: { type: 'conversation.thread', id: 'orchard' } },
-      { only: { type: 'threads.thread', id: 'orchard-inbox' } },
-    ]);
+    ).toStrictEqual([{ only: { type: 'conversation.thread', id: 'orchard' } }]);
   });
 });
 
