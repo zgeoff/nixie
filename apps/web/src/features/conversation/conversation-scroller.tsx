@@ -28,7 +28,17 @@ export function ConversationScroller(props: ConversationScrollerProps): ReactNod
   const isFollowing = useRef(true);
   const lastStart = useRef<StartPosition | null>(null);
   const reachedAnchor = useRef<string | undefined>(undefined);
+  const jumpRef = useRef<HTMLDivElement>(null);
   const onEarlierWanted = props.onEarlierWanted;
+
+  const updateJump = (isShown: boolean): void => {
+    // The button leaves the page, and would take the focus of the person who pressed it along.
+    if (!isShown && jumpRef.current?.contains(document.activeElement) === true) {
+      scrollerRef.current?.focus({ preventScroll: true });
+    }
+
+    setShowsJump(isShown);
+  };
 
   useLayoutEffect(() => {
     isFollowing.current = true;
@@ -96,6 +106,7 @@ export function ConversationScroller(props: ConversationScrollerProps): ReactNod
           overflowY: 'auto',
           position: 'relative',
           scrollbarWidth: 'thin',
+          _focusVisible: { outlineOffset: '-3px' },
         })}
         onScroll={(event) => {
           // A scroll from the last jump can arrive after pictures grew the list, before
@@ -110,13 +121,14 @@ export function ConversationScroller(props: ConversationScrollerProps): ReactNod
               view.scrollHeight > lastHeight.current &&
               view.scrollTop >= previousEnd - 1);
 
-          setShowsJump(!isFollowing.current);
+          updateJump(!isFollowing.current);
 
           lastHeight.current = view.scrollHeight;
           lastStart.current = isFollowing.current ? null : readStart(view);
           onEarlierWanted?.(isNearStart(view));
         }}
         ref={scrollerRef}
+        tabIndex={-1}
       >
         {props.children}
       </div>
@@ -129,6 +141,7 @@ export function ConversationScroller(props: ConversationScrollerProps): ReactNod
             marginInline: 'auto',
             width: 'fit-content',
           })}
+          ref={jumpRef}
         >
           <Pressable
             kind="sky"
@@ -141,7 +154,7 @@ export function ConversationScroller(props: ConversationScrollerProps): ReactNod
                 isFollowing.current = true;
                 view.scrollTop = view.scrollHeight;
 
-                setShowsJump(false);
+                updateJump(false);
               }
             }}
           />

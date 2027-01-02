@@ -7,7 +7,7 @@ export const ThreadDraftsContext = createContext<{
   readonly newThreadChoices: NewThreadChoices;
   readonly updateNewThreadChoices: (choices: NewThreadChoices) => void;
   readonly drafts: ReadonlyMap<string, ThreadDraft>;
-  readonly moveDraft: (from: ThreadID, to: ThreadID, membershipVersion: number | undefined) => void;
+  readonly moveDraft: (from: string, to: ThreadID, membershipVersion: number | undefined) => void;
   readonly update: (
     threadID: ThreadID,
     change: (draft: Draft) => Draft,

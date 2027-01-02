@@ -60,8 +60,8 @@ export interface MemoryResultsProps {
   // while another list loads in place of this one
   readonly isWaiting: boolean;
 
-  // once its read has answered or failed
-  readonly onReady: () => void;
+  // once its read has loaded, or failed with nothing to show
+  readonly onSettled: (hasLoaded: boolean) => void;
 }
 
 // The ticked items as they were when you opened a change, sorted by what can be done to them.

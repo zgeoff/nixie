@@ -1,9 +1,6 @@
 import { ErrorNote, Inline, Loading, Note, Pressable, Stack } from '@heynixie/design-system';
-import { ORPCError } from '@orpc/client';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { ActionFailureError } from '../../system/act/action-failure-error.ts';
-import { NoAnswerError } from '../../system/act/no-answer-error.ts';
 import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { useVisitRead } from '../../system/act/use-visit-read.ts';
 import { InlineLink } from '../../system/links/inline-link.ts';
@@ -92,7 +89,7 @@ interface NoteWriterProps {
   readonly onClose: () => void;
 }
 
-// A read that nixie did not answer keeps the form, and your words in it, on the page.
+// Once the moment has loaded, a read that fails keeps the form, and your words in it, on the page.
 function NoteWriter(props: NoteWriterProps): ReactNode {
   const read = useVisitRead({
     operation: 'moments.read',
@@ -108,31 +105,14 @@ function NoteWriter(props: NoteWriterProps): ReactNode {
     return <Loading>Loading the moment…</Loading>;
   }
 
-  return read.data === undefined || (read.isError && !isTemporaryFailure(read.error)) ? (
+  return read.data === undefined ? (
     <ReadProblem read={read}>The moment did not load.</ReadProblem>
   ) : (
-    <MomentNoteForm moment={read.data} onClose={props.onClose} onSaved={props.onSaved} />
+    <MomentNoteForm
+      moment={read.data}
+      onClose={props.onClose}
+      onSaved={props.onSaved}
+      read={read}
+    />
   );
-}
-
-function isTemporaryFailure(error: unknown): boolean {
-  if (error instanceof ActionFailureError) {
-    return (
-      error.result.kind === 'unreachable' ||
-      error.result.kind === 'stopped' ||
-      error.result.kind === 'failed'
-    );
-  }
-
-  if (error instanceof ORPCError) {
-    return (
-      error.code === 'STOPPED' ||
-      error.code === 'INTERNAL_SERVER_ERROR' ||
-      error.code === 'SERVICE_UNAVAILABLE' ||
-      error.code === 'GATEWAY_TIMEOUT' ||
-      error.code === 'BAD_GATEWAY'
-    );
-  }
-
-  return error instanceof TypeError || error instanceof NoAnswerError;
 }

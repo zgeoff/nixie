@@ -1306,6 +1306,34 @@ test('it hides the moment once a read finds it forgotten elsewhere', async () =>
   expect(rendered.queryByRole('heading', { name: 'How the garden gets watered' })).toBeNull();
 });
 
+test('it keeps the note you write when the moment cannot be read after a failed save', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open();
+
+  const add = await rendered.findByRole('button', { name: 'Add a note' });
+
+  await ctx.user.click(add);
+
+  const box = rendered.getByRole('textbox', { name: 'Why this moment matters, in your words' });
+
+  await ctx.user.type(box, 'Pack the red notebook.');
+
+  ctx.stub.updateResult('moments.note', { kind: 'unreachable', operation: 'moments.note' });
+
+  ctx.stub.updateResult('moments.read', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'damaged' },
+    sentence: 'nixie cannot read the moment. It can still be forgotten.',
+  });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save the note' }));
+  await rendered.findByText(/^The moment did not load\./u);
+
+  expect(box).toBeVisible();
+  expect(box).toHaveValue('Pack the red notebook.');
+});
+
 test('it still offers to forget a moment that nixie cannot read', async () => {
   const ctx = setupTest();
 

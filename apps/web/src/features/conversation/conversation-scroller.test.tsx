@@ -88,6 +88,29 @@ test('it lets you return to the latest message and follow new replies after read
   expect(ctx.view.scrollTop).toBe(1800);
 });
 
+test('it moves the focus to the conversation when the keyboard goes back to the latest message', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.scrollTo(180, { viewHeight: 400, listHeight: 1200, messageTop: 0 });
+  ctx.rendered.getByRole('button', { name: 'Back to latest' }).focus();
+
+  await user.keyboard('{Enter}');
+
+  expect(ctx.view.scrollTop).toBe(1200);
+  expect(ctx.view).toHaveFocus();
+});
+
+test('it keeps the focus in the conversation when you scroll to the end past a focused button', () => {
+  const ctx = setupTest();
+
+  ctx.scrollTo(180, { viewHeight: 400, listHeight: 1200, messageTop: 0 });
+  ctx.rendered.getByRole('button', { name: 'Back to latest' }).focus();
+  ctx.scrollTo(800, { viewHeight: 400, listHeight: 1200, messageTop: 0 });
+
+  expect(ctx.view).toHaveFocus();
+});
+
 test('it follows a new message while you are close to the end', () => {
   const ctx = setupTest();
 

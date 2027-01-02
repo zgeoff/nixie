@@ -3576,6 +3576,78 @@ test('it sends to the public thread when you type while an inbox link opens', as
   });
 });
 
+test('it finds words you typed under an inbox link that you left before its thread loaded', async () => {
+  const stub = buildStubNixie({
+    'conversation.read-thread': buildMockThreadRead({
+      thread: {
+        threadID: 'fruit',
+        subject: 'Stone fruit',
+        heartbeatMinutes: null,
+        membershipVersion: 5,
+        participants: [
+          {
+            threadID: 'fruit',
+            inboxID: 'orchard-inbox',
+            membershipID: 'fruit-member',
+            agentID: 'agent-larch',
+            model: null,
+          },
+        ],
+      },
+    }),
+    'conversation.list': { items: [], next: null },
+    'agents.list': { defaultAgentID: 'agent-larch', agents: [] },
+    'agent.transcript': [],
+    'threads.list-waits': [],
+    'agent.turns': [],
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const gate = stub.hold('conversation.read-thread');
+
+  const rendered = renderLivePages({
+    stub,
+    path: '/threads/orchard-inbox',
+    module: {
+      ...threadsModule,
+      routes: (root) => {
+        const layout = createRoute({
+          getParentRoute: () => root,
+          id: 'pages',
+          component: () => (
+            <ThreadDraftsProvider>
+              <PopupThreadsProvider>
+                <Outlet />
+              </PopupThreadsProvider>
+            </ThreadDraftsProvider>
+          ),
+        });
+
+        return [layout.addChildren([...(threadsModule.routes?.(layout) ?? [])])];
+      },
+    },
+  });
+
+  const user = userEvent.setup();
+
+  const composer = await rendered.findByRole('textbox', { name: 'Message' });
+
+  await user.type(composer, 'Plant apricots.');
+
+  await renderAct(() => rendered.router.navigate({ to: '/threads' }));
+
+  await rendered.findByRole('heading', { name: 'Threads' });
+
+  gate.resolve();
+
+  await renderAct(() => rendered.router.navigate({ to: '/threads/fruit' }));
+
+  await rendered.findByRole('heading', { name: 'Stone fruit' });
+
+  expect(rendered.getByRole('textbox', { name: 'Message' })).toHaveValue('Plant apricots.');
+});
+
 test('it keeps drafts for the public thread but closes the inspector when you follow an inbox link', async () => {
   const stub = buildStubNixie({
     'conversation.read-thread': buildMockThreadRead(),

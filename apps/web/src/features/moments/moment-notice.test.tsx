@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { within } from '@testing-library/react';
+import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubDevice } from '../../system/test-utils/build-stub-device.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
@@ -186,7 +186,7 @@ test('it keeps your words through an interrupted save and refresh', async () => 
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Save the note' }));
 
-  const alert = await rendered.findByRole('alert');
+  const alert = await rendered.findByText(/^The change did not save\./u);
 
   const kept = box.isConnected;
 
@@ -201,6 +201,72 @@ test('it keeps your words through an interrupted save and refresh', async () => 
 
   expect(ctx.stub.calls.findLast((call) => call.operation === 'moments.note')?.input).toStrictEqual(
     { momentID: 'moment-1', version: 3, text: 'Pack the red notebook.' },
+  );
+});
+
+test('it keeps your words when the moment cannot be read after a failed save', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open();
+
+  const add = await rendered.findByRole('button', { name: 'Add a note' });
+
+  await ctx.user.click(add);
+
+  const box = await rendered.findByRole('textbox');
+
+  await ctx.user.type(box, 'Pack the red notebook.');
+
+  ctx.stub.updateResult('moments.note', { kind: 'unreachable', operation: 'moments.note' });
+
+  ctx.stub.updateResult('moments.read', {
+    kind: 'refused',
+    actionID: 'ask-1',
+    refusal: { kind: 'damaged' },
+  });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save the note' }));
+  await rendered.findByText(/^The moment did not load\./u);
+
+  expect(box).toBeVisible();
+  expect(box).toHaveValue('Pack the red notebook.');
+  expect(rendered.getByText(/^The change did not save\./u)).toBeVisible();
+});
+
+test('it reads the moment again from the form when the read after a failed save fails', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open();
+
+  const add = await rendered.findByRole('button', { name: 'Add a note' });
+
+  await ctx.user.click(add);
+
+  const box = await rendered.findByRole('textbox');
+
+  await ctx.user.type(box, 'Pack the red notebook.');
+
+  ctx.stub.updateResult('moments.note', { kind: 'unreachable', operation: 'moments.note' });
+  ctx.stub.updateResult('moments.read', { kind: 'unreachable', operation: 'moments.read' });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save the note' }));
+
+  const form = within(rendered.getByRole('dialog', { name: 'Your note' }));
+
+  const retry = await form.findByRole('button', { name: 'Try again' });
+
+  ctx.stub.updateValue('moments.read', buildMockMomentRead({ version: 5 }));
+  ctx.stub.updateValue('moments.note', { version: 6 });
+
+  await ctx.user.click(retry);
+
+  await waitFor(() => {
+    expect(retry).not.toBeInTheDocument();
+  });
+
+  await ctx.user.click(form.getByRole('button', { name: 'Save the note' }));
+  await rendered.findByText('Note added.');
+
+  expect(ctx.stub.calls.findLast((call) => call.operation === 'moments.note')?.input).toStrictEqual(
+    { momentID: 'moment-1', version: 5, text: 'Pack the red notebook.' },
   );
 });
 

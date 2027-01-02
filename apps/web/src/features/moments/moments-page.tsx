@@ -20,6 +20,7 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { buildSearchOptions } from '../../system/act/build-search-options.ts';
 import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { runRead } from '../../system/act/run-read.ts';
+import { useKeptMatches } from '../../system/act/use-kept-matches.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { InlineLink } from '../../system/links/inline-link.ts';
 import { formatOwnerParts } from '../../system/owners/format-owner-parts.ts';
@@ -71,7 +72,8 @@ export function MomentsPage(props: MomentsPageProps): ReactNode {
     getNextPageParam: (page) => page.next ?? undefined,
   });
 
-  const rows = found.data?.pages.flatMap((page) => page.moments) ?? [];
+  const matches = useKeptMatches(found, search.whose);
+  const rows = matches?.pages.flatMap((page) => page.moments) ?? [];
 
   const moments =
     query === undefined ? rows.toSorted((left, right) => right.keptAtMs - left.keptAtMs) : rows;

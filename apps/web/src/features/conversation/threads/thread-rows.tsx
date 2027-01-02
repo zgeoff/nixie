@@ -77,7 +77,23 @@ function OlderPin(props: ThreadItemProps): ReactNode {
   const pin = useThreadSummary(props.threadID);
 
   if (pin.data !== undefined) {
-    return <ThreadRow {...props} thread={pin.data} />;
+    return (
+      <ThreadRow
+        {...props}
+        problem={
+          pin.isError && (
+            <ReadFailure
+              isRetrying={pin.isFetching}
+              onRetry={() => void pin.refetch()}
+              size="inline"
+            >
+              The thread did not load.
+            </ReadFailure>
+          )
+        }
+        thread={pin.data}
+      />
+    );
   }
 
   return (
@@ -114,6 +130,9 @@ function OlderPin(props: ThreadItemProps): ReactNode {
 
 interface ThreadRowProps extends ThreadItemProps {
   readonly thread: ThreadRead['thread'] | undefined;
+
+  // why the row may be out of date
+  readonly problem?: ReactNode;
 }
 
 function ThreadRow(props: ThreadRowProps): ReactNode {
@@ -140,6 +159,7 @@ function ThreadRow(props: ThreadRowProps): ReactNode {
           />
         )
       }
+      problem={props.problem}
       title={
         names === undefined ? (
           <Link
@@ -166,7 +186,8 @@ const sidebarRow = css({
   display: 'flex',
   minWidth: '0',
   _hover: { backgroundColor: 'bg.slip' },
-  '& > div': { flex: '1', paddingInline: '3' },
+  flexWrap: 'wrap',
+  '& > div:first-child': { flex: '1', paddingInline: '3' },
   '&:has(a[aria-current=page])': { backgroundColor: 'bg.slip' },
   '@media (hover: hover) and (pointer: fine)': {
     '&:not(:hover):not(:focus-within) button[aria-pressed=false]': { opacity: '0' },
@@ -178,15 +199,21 @@ interface RowFrameProps {
   readonly title: ReactNode;
   readonly facts?: ReactNode;
   readonly pin: ReactNode;
+  readonly problem?: ReactNode;
 }
+
+const problemStyles = css({ flexBasis: 'full', paddingBottom: '2', paddingInline: '3' });
 
 function RowFrame(props: RowFrameProps): ReactNode {
   return props.isSidebar ? (
     <li className={sidebarRow}>
       {props.title}
       {props.pin}
+      {Boolean(props.problem) && <div className={problemStyles}>{props.problem}</div>}
     </li>
   ) : (
-    <Row end={props.pin} facts={props.facts} linkArea="row" title={props.title} />
+    <Row end={props.pin} facts={props.facts} linkArea="row" title={props.title}>
+      {props.problem}
+    </Row>
   );
 }

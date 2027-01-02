@@ -1,12 +1,19 @@
 import { useEffectEvent, useLayoutEffect } from 'react';
 
-// Tells the page once a read has answered or failed, before the browser draws what it found.
-export function useReadySignal(isPending: boolean, onReady: () => void): void {
-  const tell = useEffectEvent(onReady);
+interface SettledRead {
+  readonly hasLoaded: boolean;
+  readonly isError: boolean;
+}
+
+// Tells the page once a read has loaded or failed, before the browser draws what it found.
+export function useReadySignal(read: SettledRead, onSettled: (hasLoaded: boolean) => void): void {
+  const tell = useEffectEvent(onSettled);
+  const hasLoaded = read.hasLoaded;
+  const isError = read.isError;
 
   useLayoutEffect(() => {
-    if (!isPending) {
-      tell();
+    if (hasLoaded || isError) {
+      tell(hasLoaded);
     }
-  }, [isPending]);
+  }, [hasLoaded, isError]);
 }

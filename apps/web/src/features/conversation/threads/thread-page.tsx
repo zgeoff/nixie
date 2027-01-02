@@ -57,7 +57,13 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
   const [member] = participants;
   const membershipVersion = thread?.membershipVersion;
   const inboxID = member?.inboxID ?? (isOriginal ? CONVERSATION_THREAD_ID : null);
-  const draft = useThreadDraft(threadID, membershipVersion, linkedThreadID);
+  const departed = history.data?.pages[0]?.departedParticipants ?? noParticipants;
+
+  const draft = useThreadDraft(threadID, membershipVersion, [
+    linkedThreadID,
+    ...[...participants, ...departed].map((each) => each.inboxID),
+  ]);
+
   const draftMembershipVersion = draft.draftMembershipVersion;
   const currentFields = membershipVersion === undefined ? undefined : { membershipVersion };
 

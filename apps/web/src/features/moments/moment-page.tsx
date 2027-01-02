@@ -96,9 +96,10 @@ export function MomentPage(props: MomentPageProps): ReactNode {
     );
   }
 
-  // a read that fails keeps the last one, which would still show a moment forgotten elsewhere
+  // A read that fails keeps the last one, with any words you are writing. It would still show a moment
+  // forgotten elsewhere.
   const refusal = readRefusalKind(read.error);
-  const pages = refusal === null ? (read.data?.pages ?? []) : [];
+  const pages = refusal === 'not-found' ? [] : (read.data?.pages ?? []);
   const moment = pages.at(0);
 
   const forget = (
