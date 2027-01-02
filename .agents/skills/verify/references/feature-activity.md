@@ -32,7 +32,7 @@ you can open each tool it used, and forget the action's input and result.
 
 Choose a model for the line that describes the work. The form "Working updates" on `/models` starts
 at "Off". Press `End` on its "Model" field to pick the scripted model, which is last, then press
-"Use it" by its ref.
+"Save" by its ref.
 
 Then hold a turn open. Queue a tool use before the turn's reply, such as the notes that `--notebook`
 writes:

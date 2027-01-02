@@ -12,8 +12,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - setup: on `/call-settings`, choose an account and a voice. Allow live speech on that account to
   start calls. The cost stays unknown until you set a rate. Change the account or the model and
   check that "Dollars a minute" clears. Change it back and check the saved price.
-- disconnect: press "Disconnect" on an account. Check that you can read what stops, then press
-  "Keep" to stay connected.
+- disconnect: open the account on `/model-providers` and press "Disconnect". Check that you can read
+  what stops, then press "Keep" to stay connected.
 - incoming calls: change "Do not disturb" in "Session controls". Check the switch in "General" and
   "Call settings". A draft change to the voice should survive the switch.
 - call: "Call", the phone button at the top of a thread, connects. The page then shows the time,
@@ -56,24 +56,24 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## How a user reaches it
 
-- Open "Call settings" in Tinker to connect the speech service and choose a voice.
+- Open "Model providers" in Tinker to connect the speech service, and "Call settings" to choose a
+  voice.
 - Open a thread and press "Call".
 - Ask in a thread to be rung, then open the notification.
 
 ## How to drive it
 
-On `local`, open `/call-settings`, expand "Connect an account" and press "Connect" beside xAI by
-ref. Follow the [account setup](feature-models.md#connect-an-account) with the speech stand-in's
-key. Pick the live speech model by ref before saving.
+On `local`, follow the [account setup](feature-models.md#connect-an-account) for xAI with the speech
+stand-in's key:
 
 ```wringer
 bun verify browser type --label 'Account name' --value 'Hillside'
-bun verify browser type --label Key --value a-stand-in-speech-key
-bun verify browser check --role checkbox --name 'Allow live speech'
+bun verify browser type --role textbox --name 'API key' --value a-stand-in-speech-key
 bun verify browser snapshot
 ```
 
-Press "Save the key". Check the selection under "Settings". To check the assistant's approval
+Press "Connect" in the dialog by its ref. Tick "Allow live speech", pick the live speech model by
+ref and press "Save". Check the account on `/call-settings`. To check the assistant's approval
 instead, leave live speech off. Ask for it with `calls_allow` and the account's `connectionID`.
 Check the [card](feature-approvals.md) for the destination and what the call sends.
 
@@ -153,7 +153,7 @@ call ended and how many minutes it was charged for, then press "Retire" on the r
 bun verify db query "select state, ended_by, minutes from calls_calls order by opened_seq desc limit 1"
 ```
 
-Before pressing "Hang up" or "Stop live speech", queue a reply for the report with
+Before pressing "Hang up" or turning live speech off, queue a reply for the report with
 `action script-reply --text`. If somebody spoke and the conversation model can summarise the call,
 queue the summary first. "Test model" can summarise calls.
 

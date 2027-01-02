@@ -74,15 +74,17 @@ tool from the next turn. To change keys, press "Replace the key".
 
 ## Drawing
 
-1. Open **Drawing settings** in Tinker. Look under **Accounts** for your OpenAI API, Google Gemini
-   or Venice account. A ChatGPT plan doesn’t include the OpenAI API.
-2. If the account is missing, open **Connect an account**. Press **Connect** beside the provider.
-   Name the account, paste the API key and press **Save the key**.
-3. On that account, press **Allow pictures**. Check what goes to the provider before approving.
-4. To use an existing profile, open **Edit settings**, choose the account and press **Save**. For a
-   different model, press **Add model**, choose the account, find the model and press **Add**. Some
-   models only draw from words or only edit. Check **Generate** and **Edit** beside the model.
-5. Press the star beside the profile to use by default.
+1. Open **Model providers** in Tinker. Look under **Accounts** for your OpenAI API, Google Gemini or
+   Venice account. A ChatGPT plan doesn’t include the OpenAI API.
+2. If the account is missing, press **Connect** and pick the provider. Name the account, paste the
+   API key and press **Connect**.
+3. Check what pictures send to the provider, then tick **Allow pictures** and press **Save**. For an
+   account you already had, open it and turn on **Pictures**.
+4. Open **Drawing settings**. To use a model on the list, press **Edit** beside it, choose the
+   account and press **Save**. For a different model, press **Add model**, choose the account, find
+   the model and press **Add**. Some models only draw from words or only edit. Check **Generate**
+   and **Edit** beside the model.
+5. To draw with a model by default, open its actions menu and press **Make it the default**.
 
 Check the estimated price beside the model. If nixie can’t refresh the catalogue, check the warning
 on the account before relying on a price. **Price unknown** means nixie has no estimate. If you stop

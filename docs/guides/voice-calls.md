@@ -17,23 +17,24 @@ If you have an xAI account in nixie, open **Call settings** and start at step 5.
 
 1. Sign up at the [xAI console](https://console.x.ai), and add credit.
 2. Make a key on its [API keys page](https://console.x.ai/team/default/api-keys).
-3. In Tinker, open **Call settings**, then **Connect an account**. Press **Connect** beside **xAI**.
-4. Name the account and paste the key. Tick **Allow live speech**, choose a **Live speech model**
-   and press **Save the key**.
-5. If you skipped steps 1 to 4, allow live speech on your account. Under **Settings**, select the
-   account and choose a voice.
+3. In Tinker, open **Model providers**. Press **Connect** and pick **xAI**. Name the account, paste
+   the key and press **Connect**.
+4. Tick **Allow live speech**, choose a **Live speech model** and press **Save**.
+5. On **Call settings**, select the account and choose a voice. If the **Live speech for** switch
+   with its name is off, turn it on.
 6. In **Dollars a minute**, enter the rate for that model from
    [xAI's prices](https://docs.x.ai/developers/pricing). Press **Save**.
 
 Without a price, the "Spending" page shows the cost of a call as unknown. Changing the model or
 account clears the rate for the next call. To end an active call and prevent further calls on the
-account, press **Stop live speech**.
+account, turn off its **Live speech for** switch.
 
-To get written summaries, press **Allow call summaries** on the
-[conversation account](models.md#choose-what-runs-on-it). This lets nixie send it the transcript.
-You can leave summaries off and still make calls.
+To get written summaries, turn on **Call summaries** on the
+[conversation account](models.md#change-what-an-account-can-do). This lets nixie send it the
+transcript. You can leave summaries off and still make calls.
 
-Under "Grok Voice", choose "Replace API key" or "Disconnect".
+To change the key or disconnect the account,
+[open it in Model providers](models.md#replace-a-key-or-switch-accounts).
 
 ## Make a call
 
@@ -56,7 +57,7 @@ report repeats those words, forget the report in the thread too.
 
 A ring reaches you as a notice, also while nixie is open, so [turn on notices](notices.md) in the
 browser you want it on. Press the notice to open the thread of the agent that rang you, and press
-"Answer". Under "Settings", choose how long a ring waits. Then press "Save".
+"Answer". In "Call settings", choose how long a ring waits. Then press "Save".
 
 You can still receive rings during [quiet hours](notices.md#set-quiet-hours). To silence incoming
 calls on all devices, open "Session controls" and turn on "Do not disturb". You can also change this
