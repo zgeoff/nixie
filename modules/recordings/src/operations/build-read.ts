@@ -10,6 +10,10 @@ const readOutput = z.object({
   connectionID: z.string().nullable(),
   isConnected: z.boolean().describe('Whether the chosen account may listen now.'),
   unavailable: listenerProblem.optional(),
+  provider: z
+    .string()
+    .nullable()
+    .describe('The provider of the saved listener, including a disconnected choice.'),
   listener: z.string(),
   origin: z.string().describe('Where a recording goes when a question is asked about it.'),
   model: z.string(),
@@ -45,6 +49,7 @@ export function buildRead(
       return done({
         isConnected: connection !== null && 'ask' in connection,
         ...(connection !== null && 'message' in connection ? { unavailable: connection } : {}),
+        provider: chosen === null ? listener.providerID : chosen.providerID,
         listener: chosen?.label ?? listener.name,
         origin: chosen?.origin ?? listener.origin,
         ...kept.values,

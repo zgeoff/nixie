@@ -194,7 +194,23 @@ export function createAccounts(
           });
         },
       ),
-      describe: kit.readPort((tx, connectionID: string) => describe(tx, { connectionID, purpose })),
+      describe: kit.readPort(async (tx, connectionID: string) => {
+        const account = await describe(tx, { connectionID, purpose });
+
+        // Remember the product of a retired choice without putting the credential,
+        // permissions or destination back into service.
+        if (account.providerID !== null) {
+          return { ...account, recordedProvider: account.providerID };
+        }
+
+        const saved = await tx.db
+          .selectFrom('models_connections')
+          .select('provider')
+          .where('connection_id', '=', connectionID)
+          .executeTakeFirst();
+
+        return { ...account, recordedProvider: saved?.provider ?? null };
+      }),
       allow: kit.port((tx, connectionID: string, action: Decision, operation: string) =>
         allow(tx, { connectionID, purpose }, action, operation),
       ),

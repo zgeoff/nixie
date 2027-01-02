@@ -27,6 +27,7 @@ export function ListenerForm(props: ListenerFormProps): ReactNode {
   const press = usePress('recordings.change', recordings);
   const queryClient = useQueryClient();
   const [connectionID, setConnectionID] = useState(recordings.connectionID);
+  const [provider, setProvider] = useState(recordings.provider);
   const [model, setModel] = useState(recordings.model);
   const [second, setSecond] = useState(formatPrice(recordings.dollarsPerSecond));
   const [question, setQuestion] = useState(formatPrice(recordings.dollarsPerQuestion));
@@ -74,10 +75,14 @@ export function ListenerForm(props: ListenerFormProps): ReactNode {
       <AccountPicker
         purpose="recordings"
         connectionID={connectionID}
-        onPick={(id, _provider, suggested) => {
+        onPick={(id, product, suggested) => {
           setConnectionID(id);
 
-          if (suggested !== null) {
+          if (product !== null) {
+            setProvider(product);
+          }
+
+          if (product !== provider && suggested !== null) {
             setModel(suggested);
           }
 

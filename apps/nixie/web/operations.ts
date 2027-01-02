@@ -7572,6 +7572,7 @@ declare module '@heynixie/contract' {
           readonly kind: string;
           readonly message: string;
         };
+        readonly provider: string | null;
         readonly listener: string;
         readonly origin: string;
         readonly model: string;

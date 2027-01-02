@@ -74,9 +74,13 @@ export function buildNixieRecordings(
       describe: async (wired, connectionID) => {
         const account = await accounts.describe(wired, connectionID);
 
-        const service = media.listeners.find((item) => item.id === account.providerID);
+        const service = media.listeners.find((item) => item.id === account.recordedProvider);
 
-        return { ...account, defaults: service?.defaults ?? first.defaults };
+        return {
+          ...account,
+          providerID: account.recordedProvider,
+          defaults: service?.defaults ?? first.defaults,
+        };
       },
       resolve: async (wired, values) => {
         if (values.connectionID === null) {

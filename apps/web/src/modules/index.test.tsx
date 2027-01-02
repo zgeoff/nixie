@@ -69,7 +69,8 @@ import {
   triggersModule,
 } from './index.ts';
 
-function setupTest() {
+function setupTest(selection?: Pick<OutputOf<'recordings.read'>, 'connectionID' | 'model'>) {
+  const listener = selection ?? { connectionID: 'willows', model: 'ear' };
   const origin = 'https://orchard.test';
 
   const models: OutputOf<'models.read'> = {
@@ -128,8 +129,9 @@ function setupTest() {
       isConnected: true,
       listener: 'Orchard',
       origin,
-      connectionID: 'willows',
-      model: 'ear',
+      connectionID: listener.connectionID,
+      model: listener.model,
+      provider: 'orchard',
       dollarsPerSecond: 0.1,
       dollarsPerQuestion: 0.5,
     },
@@ -193,6 +195,22 @@ test('it enables uploads on the account already used for pictures then changes t
     },
   ]);
 });
+
+test.each([null, 'retired'])(
+  'it keeps the custom listener when choosing the same provider from %p',
+  async (connectionID) => {
+    const ctx = setupTest({ connectionID, model: 'ear-custom' });
+    const page = ctx.show('/recordings');
+
+    await page.findByRole('option', { name: /Grove/u });
+
+    const form = within(page.getByRole('form', { name: 'Model and prices' }));
+
+    await ctx.user.selectOptions(form.getByLabelText('Account'), 'grove');
+
+    expect(form.getByLabelText('Model')).toHaveValue('ear-custom');
+  },
+);
 
 test('it grants speech through calls and keeps the choice separate', async () => {
   const ctx = setupTest();
@@ -592,6 +610,7 @@ test('it offers to attach a recording in the open conversation before you save a
   const read = {
     isConnected: false,
     connectionID: null,
+    provider: 'orchard',
     listener: 'Orchard Ear',
     origin: 'https://ear.orchard.test',
     model: 'ear-2',

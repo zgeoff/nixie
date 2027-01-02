@@ -11,6 +11,7 @@ function setupTest(read: Partial<RecordingsRead> = {}) {
   const recordings: RecordingsRead = {
     connectionID: null,
     isConnected: false,
+    provider: 'orchard',
     listener: 'Orchard Ear',
     origin: 'https://ear.orchard.test',
     model: 'ear-2',
