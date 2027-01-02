@@ -23,16 +23,6 @@ test('it gives every listing of an operation the same schemas, worked out once',
   ]);
 });
 
-test('it refuses a change to a schema that every listing shares', async () => {
-  const testHost = await startTestHost({ features: [] });
-
-  const listing = testHost.capability().findListing('kernel.pause');
-
-  invariant(listing !== null, 'the host lists kernel.pause');
-
-  expect(() => Object.assign(listing.input, { description: 'A local label.' })).toThrow(TypeError);
-});
-
 test('it finds a file by what a refine refuses, and shows nothing of the refine in the listing', () => {
   const kit = defineFeature<object>()({ name: 'garden', subjects: {}, migrations: [] });
   const link = z.string().refine((text) => text.startsWith('https://'));

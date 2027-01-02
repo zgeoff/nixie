@@ -40,21 +40,9 @@ export function buildFeatureReadTx(tx: ReadTransaction, scope: FeatureTxScope): 
     readSubjectState: (subject) => scope.log.readSubjectState(tx, subject),
     derived: { read: (eventID, name) => readOwnDerived(tx, scope, eventID, name) },
     readOpenQuestions: (about) => {
-      if ('uses' in about) {
-        const used = about.uses;
-
-        invariant(
-          used.type.startsWith(`${scope.feature}.`),
-          `${scope.feature} may read only the questions about what it owns, not ${used.type}'s`,
-        );
-
-        return scope.readOpenQuestions(tx, { uses: used });
-      }
-
       invariant(
-        about.type.startsWith(`${scope.feature}.`) ||
-          scope.cause.some((named) => named.type === about.type && named.id === about.id),
-        `${scope.feature} may read only the questions its own subjects or its action's cause caused, not ${about.type}'s`,
+        about.uses.type.startsWith(`${scope.feature}.`),
+        `${scope.feature} may read only the questions about what it owns, not ${about.uses.type}'s`,
       );
 
       return scope.readOpenQuestions(tx, about);

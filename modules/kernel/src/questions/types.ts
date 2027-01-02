@@ -134,8 +134,10 @@ interface ClaimedQuestion {
   readonly row: QuestionRow;
 }
 
-// A subject in the cause of the actions asked about, or one that they use.
-export type QuestionsAbout = SubjectRef | { readonly uses: SubjectRef };
+// A subject that the actions asked about use.
+export interface QuestionsAbout {
+  readonly uses: SubjectRef;
+}
 
 export type OpenQuestions = Awaited<ReturnType<ReadTx<never>['readOpenQuestions']>>;
 
