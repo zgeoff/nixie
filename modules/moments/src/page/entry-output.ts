@@ -9,6 +9,8 @@ const pasted = z.strictObject({
 });
 
 const rest = {
+  // The message of a thread that this one stands for, which holds the words.
+  reference: field.subject().exactOptional(),
   pasted: z.array(pasted).exactOptional(),
   fileIDs: z.array(field.file()).exactOptional(),
   isCut: z.boolean(),

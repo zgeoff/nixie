@@ -17,6 +17,7 @@ const attached = z.object({
   pasted: pastedSpans.optional(),
 });
 
+const subject = field.subject();
 const messageID = field.id('threads.message');
 const threadID = field.id('threads.thread');
 
@@ -40,6 +41,7 @@ export function toMessageEntry(message: RecordedMessage, reading: MessageReading
 
   const shared = {
     messageID: messageID.parse(message.id),
+    ...(message.reference === undefined ? {} : { reference: subject.parse(message.reference) }),
     atMs: message.atMs,
     text: isPresent ? (plain ?? reading.words) : null,
     ...(pasted.length === 0 ? {} : { pasted }),

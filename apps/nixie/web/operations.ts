@@ -6672,6 +6672,12 @@ declare module '@heynixie/contract' {
               // field: time
               readonly atMs: number;
               readonly text: string | null;
+
+              // field: subject
+              readonly reference?: {
+                readonly type: string;
+                readonly id: string;
+              };
               readonly pasted?: readonly {
                 readonly start: number;
                 readonly end: number;
@@ -6696,6 +6702,12 @@ declare module '@heynixie/contract' {
               // field: time
               readonly atMs: number;
               readonly text: string | null;
+
+              // field: subject
+              readonly reference?: {
+                readonly type: string;
+                readonly id: string;
+              };
               readonly pasted?: readonly {
                 readonly start: number;
                 readonly end: number;

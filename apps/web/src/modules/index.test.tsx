@@ -318,11 +318,13 @@ test.each([
   { subject: 'moments.moment', reads: ['moments.find', 'moments.read'] },
   { subject: 'moments.tool-use', reads: ['moments.read'] },
   { subject: 'threads.message', reads: ['moments.read'] },
+  { subject: 'conversation.message', reads: ['moments.read'] },
   { subject: 'memory.item', reads: ['moments.read', 'moments.find-items'] },
   { subject: 'kernel.action', reads: [] },
 ])('it refreshes only moment reads that depend on an erased $subject', (row) => {
   const memory = { module: 'memory', type: 'memory.item', to: '/memory' };
-  const watches = buildMomentsModule({ memory }).watches ?? [];
+  const moments = buildMomentsModule({ memory, wordTypes: ['conversation.message'] });
+  const watches = moments.watches ?? [];
 
   expect(collectWatchedOperations(watches, 'events.erased', row.subject)).toStrictEqual(row.reads);
 });
@@ -373,7 +375,7 @@ test("it forgets another thread's message in a moment even when the conversation
       <MomentPage memory={memory} momentID="moment-1" />
     </LiveProvider>,
     {
-      modules: [conversationModule, buildMomentsModule({ memory })],
+      modules: [conversationModule, buildMomentsModule({ memory, wordTypes: [] })],
       nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
     },
   );

@@ -88,7 +88,7 @@ function MessageEntry(props: MessageEntryProps): ReactNode {
               <FileView file={file} key={file} />
             ),
           )}
-          <EntryForget messageID={entry.messageID} threadID={props.threadID} />
+          <EntryForget entry={entry} />
         </>
       )}
     </li>
@@ -96,8 +96,7 @@ function MessageEntry(props: MessageEntryProps): ReactNode {
 }
 
 interface EntryForgetProps {
-  readonly messageID: string;
-  readonly threadID: string;
+  readonly entry: MomentMessage;
 }
 
 function EntryForget(props: EntryForgetProps): ReactNode {
@@ -126,11 +125,14 @@ function EntryForget(props: EntryForgetProps): ReactNode {
     );
   }
 
-  const subject = { type: MESSAGE_SUBJECT_TYPE, id: props.messageID };
+  const kept = { type: MESSAGE_SUBJECT_TYPE, id: props.entry.messageID };
+  const reference = props.entry.reference;
 
   return (
     <ForgetConfirmation
-      call={{ operation: 'kernel.forget' as const, input: { subject } }}
+      {...(reference === undefined
+        ? { call: { operation: 'kernel.forget' as const, input: { subject: kept } } }
+        : {})}
       label="Forget this message"
       onClosed={() => {
         setOpen(false);
@@ -140,7 +142,7 @@ function EntryForget(props: EntryForgetProps): ReactNode {
       }}
       question="Forget this message for good? nixie erases its text."
       shownBy="moments.read"
-      subject={subject}
+      subject={reference ?? kept}
     />
   );
 }

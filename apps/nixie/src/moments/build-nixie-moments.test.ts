@@ -440,8 +440,11 @@ test('it keeps a stretch that ends at a tool use, and shows a gap for a message 
 
   const moment = await ctx.readOnlyMoment();
 
-  expect({ kept: kept.text, moment }).toMatchObject({
-    kept: 'The beans want shade.',
+  expect({ kept, moment }).toMatchObject({
+    kept: {
+      text: 'The beans want shade.',
+      reference: { type: 'conversation.message', id: messageID },
+    },
     moment: {
       title: 'The shady bed',
       recordCount: 2,
