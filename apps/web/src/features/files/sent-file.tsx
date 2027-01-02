@@ -1,4 +1,5 @@
-import { Pressable } from '@heynixie/design-system';
+import type { OpenedFile } from '@heynixie/contract';
+import { Loading, Note, Pressable, ReadFailure } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -10,6 +11,7 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { describeFileFailure } from './describe-file-failure.ts';
 import { ImageViewer } from './image-viewer.tsx';
 import { isInlineImage } from './is-inline-image.ts';
+import { PictureButton } from './picture-button.tsx';
 import type { NamedFile } from './types.ts';
 import { useFileDownload } from './use-file-download.ts';
 
@@ -28,25 +30,27 @@ const wrapper = css({
   overflowWrap: 'anywhere',
 });
 
-const muted = css({ color: 'textMuted', fontSize: 'sm' });
-
 // A file a message holds: an image shows inline, and any other file is a chip that downloads on a
 // click. The bytes stay a blob in the page, and the page never navigates to them.
 export function SentFile(props: SentFileProps): ReactNode {
   const info = useFileInfo(props.file);
 
-  if (info.isError) {
-    return <span className={muted}>{`File · ${describeFileFailure(info.error)}`}</span>;
+  if (info.data === undefined && !info.isError) {
+    return <Loading>File · Loading…</Loading>;
   }
 
-  if (info.data === undefined) {
-    return <span className={muted}>File · Loading…</span>;
-  }
-
-  if (info.data.kind !== 'done') {
-    const failure = describeFileFailure({ kind: 'refused', result: info.data });
-
-    return <span className={muted}>{`File · ${failure}`}</span>;
+  if (info.data?.kind !== 'done') {
+    return (
+      <FileUnavailable
+        failure={info.error ?? { kind: 'refused', result: info.data }}
+        isRetrying={info.isFetching}
+        label="File"
+        onRetry={() => {
+          void info.refetch();
+        }}
+        retryLabel="Try again"
+      />
+    );
   }
 
   const file = { id: props.file, name: info.data.value.name };
@@ -63,6 +67,30 @@ export function SentFile(props: SentFileProps): ReactNode {
   );
 }
 
+interface FileUnavailableProps {
+  readonly label: string;
+  readonly failure: OpenedFile | Error;
+  readonly retryLabel: string;
+  readonly isRetrying?: boolean;
+  readonly onRetry: () => void;
+}
+
+// A file that gave no bytes. A forgotten one offers no second try, because none can help.
+function FileUnavailable(props: FileUnavailableProps): ReactNode {
+  const reason = describeFileFailure(props.failure);
+
+  return (
+    <ReadFailure
+      isRetrying={props.isRetrying === true}
+      onRetry={reason === 'Forgotten' ? undefined : props.onRetry}
+      retryLabel={props.retryLabel}
+      size="inline"
+    >
+      {`${props.label} · ${reason}`}
+    </ReadFailure>
+  );
+}
+
 interface FileViewProps {
   readonly file: NamedFile;
   readonly label: string;
@@ -72,7 +100,6 @@ const inlineImage = css({
   borderRadius: 'panelField',
   borderColor: 'border.slip',
   borderWidth: '1px',
-  cursor: 'zoom-in',
   maxHeight: '96',
   maxWidth: 'full',
   objectFit: 'contain',
@@ -93,42 +120,34 @@ function InlineImage(props: FileViewProps): ReactNode {
   const url = useBlobURL(opened);
 
   if (read.isError || (read.data !== undefined && read.data.kind !== 'opened')) {
-    const failure = describeFileFailure(read.error ?? read.data ?? { kind: 'missing' });
-
     return (
-      <>
-        <span className={muted}>{`${props.label} · ${failure}`}</span>
-        {failure === 'Forgotten' ? null : (
-          <Pressable
-            kind="plain"
-            size="small"
-            label="Retry image"
-            onClick={() => {
-              void read.refetch();
-            }}
-          />
-        )}
-      </>
+      <FileUnavailable
+        failure={read.error ?? read.data ?? { kind: 'missing' }}
+        isRetrying={read.isFetching}
+        label={props.label}
+        onRetry={() => {
+          void read.refetch();
+        }}
+        retryLabel="Retry image"
+      />
     );
   }
 
   if (url === null || opened === undefined) {
-    return <span className={muted}>{`${props.label} · Loading…`}</span>;
+    return <Loading>{`${props.label} · Loading…`}</Loading>;
   }
 
   return (
     <>
-      <button
-        className={css({ maxWidth: 'full' })}
-        aria-label={`Open ${props.file.name} full size`}
-        onClick={() => {
+      <PictureButton
+        name={props.file.name}
+        onOpen={() => {
           setOpen(true);
         }}
-        type="button"
       >
         <img alt={props.file.name} className={inlineImage} src={url} />
-      </button>
-      <span className={muted}>{props.label}</span>
+      </PictureButton>
+      <Note>{props.label}</Note>
       {isOpen ? (
         <ImageViewer
           file={opened}
@@ -146,39 +165,23 @@ function InlineImage(props: FileViewProps): ReactNode {
 function DownloadChip(props: FileViewProps): ReactNode {
   const download = useFileDownload(props.file);
 
-  if (download.failure !== null) {
-    const failure = describeFileFailure(download.failure);
-
-    return (
-      <>
-        <span role="alert" className={muted}>{`${props.label} · ${failure}`}</span>
-        {failure === 'Forgotten' ? null : (
-          <Pressable kind="plain" size="small" label="Retry download" onClick={download.start} />
-        )}
-      </>
-    );
-  }
-
-  return (
-    <button
-      className={css({
-        textStyle: 'noteStrong',
-        maxWidth: 'full',
-        paddingInline: '3',
-        paddingBlock: '2',
-        minHeight: '44px',
-        borderRadius: 'panelField',
-        backgroundColor: 'bg.slip',
-        textAlign: 'start',
-        overflowWrap: 'anywhere',
-        cursor: 'pointer',
-      })}
+  return download.failure === null ? (
+    <Pressable
       aria-label={`Download ${props.label}`}
       disabled={download.isPending}
+      icon="download"
+      kind="plain"
+      label={props.label}
       onClick={download.start}
-      type="button"
-    >
-      {props.label}
-    </button>
+      size="small"
+      title={props.label}
+    />
+  ) : (
+    <FileUnavailable
+      failure={download.failure}
+      label={props.label}
+      onRetry={download.start}
+      retryLabel="Retry download"
+    />
   );
 }

@@ -111,6 +111,28 @@ test('it shows a file of a message as forgotten once nixie holds no such file', 
   }).toStrictEqual({ images: [], buttons: [] });
 });
 
+test('it asks about a file of a message again after the first answer was lost', async () => {
+  const ctx = setupTest();
+
+  ctx.updateResult('files.open', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the disk is busy',
+  });
+
+  const rendered = render(<SentFile file="file-1" />, ctx);
+
+  const again = await rendered.findByRole('button', { name: 'Try again' });
+
+  ctx.updateValue('files.open', { name: 'plan.csv', mediaType: 'text/csv', bytes: 4 });
+
+  await ctx.user.click(again);
+
+  const download = await rendered.findByRole('button', { name: 'Download plan.csv · 4 B' });
+
+  expect(download).toBeEnabled();
+});
+
 test('it keeps the name and size of an image whose bytes went, with no image', async () => {
   const ctx = setupTest();
 

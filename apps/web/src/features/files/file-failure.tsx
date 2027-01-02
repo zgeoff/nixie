@@ -1,6 +1,6 @@
 import type { OpenedFile } from '@heynixie/contract';
+import { ErrorNote } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { describeFileFailure } from './describe-file-failure.ts';
 
 export interface FileFailureProps {
@@ -14,9 +14,5 @@ export interface FileFailureProps {
 export function FileFailure(props: FileFailureProps): ReactNode {
   const isGone = describeFileFailure(props.failure) === 'Forgotten';
 
-  return (
-    <span className={pageStyles.muted} role="alert">
-      {isGone ? 'The file is gone.' : props.sentence}
-    </span>
-  );
+  return <ErrorNote>{isGone ? 'The file is gone.' : props.sentence}</ErrorNote>;
 }

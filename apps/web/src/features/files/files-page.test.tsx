@@ -4,6 +4,7 @@ import type { OpenedFile, OutputOf } from '@heynixie/contract';
 import { act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { waitFor } from '@zgeoff/testing';
+import { useState } from 'react';
 import invariant from 'tiny-invariant';
 import { burstQuietMs } from '../../system/live/create-burst-gatherer.ts';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
@@ -16,6 +17,7 @@ import { registerStubIntersectionObserver } from '../../system/test-utils/regist
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { filesModule } from './files-module.tsx';
 import { FilesPage } from './files-page.tsx';
+import type { FilesPageProps } from './files-page.tsx';
 import { RecentFiles } from './recent-files.tsx';
 import type { FileKind } from './types.ts';
 
@@ -67,6 +69,21 @@ function setupTest() {
   };
 
   const onKind = mock<(kind: FileKind | undefined) => void>();
+
+  // stands for the address, which holds the filter
+  const AddressedPage = (props: Pick<FilesPageProps, 'kind'>) => {
+    const [kind, setKind] = useState(props.kind);
+
+    return (
+      <FilesPage
+        kind={kind}
+        onKind={(next) => {
+          onKind(next);
+          setKind(next);
+        }}
+      />
+    );
+  };
 
   return {
     ...stub,
@@ -141,7 +158,7 @@ function setupTest() {
     ) =>
       renderWithRouter(
         <LiveProvider onRefused={() => {}}>
-          <FilesPage kind={kind} onKind={onKind} />
+          <AddressedPage kind={kind} />
         </LiveProvider>,
         {
           nixie: {
@@ -319,6 +336,38 @@ test.each(['image', 'other'] as const)('it clears a bookmarked %s filter', async
   await user.click(show);
 
   expect(ctx.onKind).toHaveBeenCalledExactlyOnceWith(undefined);
+});
+
+test('it keeps the files on screen while the whole list loads after you clear a filter', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: null });
+
+  const rendered = ctx.renderPage('other');
+
+  const tile = await rendered.findByRole('listitem', { name: 'plan.csv' });
+
+  const gate = ctx.hold('files.list');
+
+  ctx.updateValue('files.list', { files: [], next: null });
+
+  await user.click(rendered.getByRole('button', { name: 'Show all files' }));
+
+  await waitFor(() => {
+    expect(ctx.countLists()).toBe(2);
+  });
+
+  expect({
+    isShown: tile.isConnected,
+    isEmpty: rendered.queryByText(/No files yet/u) !== null,
+  }).toStrictEqual({ isShown: true, isEmpty: false });
+
+  gate.resolve();
+
+  await rendered.findByText(/No files yet/u);
+
+  expect(tile).not.toBeInTheDocument();
 });
 
 test('it explains what stays before you forget a file', async () => {
@@ -586,7 +635,7 @@ test('it says why the files did not load, and loads them on a press', async () =
 
   ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: null });
 
-  await user.click(rendered.getByRole('button', { name: 'Load them again' }));
+  await user.click(rendered.getByRole('button', { name: 'Try again' }));
   await rendered.findByRole('listitem', { name: 'plan.csv' });
 
   expect({ failed, empty, alert: rendered.queryByRole('alert') }).toStrictEqual({
@@ -927,8 +976,10 @@ test('it keeps the recent files header and archive link when the read fails', as
 
   const rendered = ctx.renderRecent();
 
-  await rendered.findByText('Couldn’t load recent files.');
+  const alert = await rendered.findByRole('alert');
 
+  expect(alert).toHaveTextContent(/^The recent files did not load\./u);
+  expect(rendered.getByRole('button', { name: 'Try again' })).toBeEnabled();
   expect(rendered.getByRole('heading', { name: 'Recent files' })).toBeInTheDocument();
   expect(rendered.getByRole('link', { name: 'All files' })).toHaveAttribute('href', '/files');
   expect(rendered.queryByText('No files yet.')).toBeNull();

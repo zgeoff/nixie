@@ -1,6 +1,6 @@
+import { Loading } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useBlobURL } from '../../system/utils/use-blob-url.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { FileFailure } from './file-failure.tsx';
@@ -42,9 +42,7 @@ export function FullImage(props: FullImageProps): ReactNode {
   }
 
   return url === null || opened === undefined ? (
-    <span className={pageStyles.muted} role="status">
-      Opening…
-    </span>
+    <Loading>Opening…</Loading>
   ) : (
     <ImageViewer file={opened} alt={props.file.name} onClose={props.onClose} source={url} />
   );
