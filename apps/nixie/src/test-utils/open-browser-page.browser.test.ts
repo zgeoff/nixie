@@ -164,14 +164,14 @@ test('it opens a summary that a scrolled panel holds above its view', async () =
 
   const isOpen: unknown = await page.view.evaluate("document.querySelector('details').open");
 
-  expect(isOpen).toBe(true);
+  expect(isOpen).toStrictEqual(true);
 });
 
-test('it opens a summary that the page draws anew once the summary is found', async () => {
+test('it opens a summary that the page draws anew as the press begins', async () => {
   const ctx = setupTest();
 
   const page = await ctx.openPage(
-    "<details><summary>Connect an account</summary><p>Sunroom</p></details><script>new MutationObserver(() => { if (globalThis.isDrawnAnew) return; globalThis.isDrawnAnew = true; document.querySelector('details').replaceWith(document.createRange().createContextualFragment('<details><summary>Connect an account</summary><p>Sunroom</p></details>')); }).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['data-opened-by-test'] })</script>",
+    "<details><summary>Connect an account</summary><p>Sunroom</p></details><script>document.addEventListener('mousedown', () => { globalThis.isDrawnAnew = true; document.querySelector('details').replaceWith(document.createRange().createContextualFragment('<details><summary>Connect an account</summary><p>Sunroom</p></details>')); }, { once: true, capture: true })</script>",
   );
 
   await page.openSummary('Connect an account');
@@ -181,6 +181,38 @@ test('it opens a summary that the page draws anew once the summary is found', as
   );
 
   expect(shown).toStrictEqual([true, true]);
+});
+
+test('it presses a summary again when the page keeps its first press from opening it', async () => {
+  const ctx = setupTest();
+
+  const page = await ctx.openPage(
+    "<details><summary>Connect an account</summary><p>Sunroom</p></details><script>globalThis.presses = 0; document.querySelector('summary').addEventListener('click', (event) => { globalThis.presses += 1; if (globalThis.presses === 1) event.preventDefault(); })</script>",
+  );
+
+  await page.openSummary('Connect an account');
+
+  const shown: unknown = await page.view.evaluate(
+    "[globalThis.presses, document.querySelector('details').open]",
+  );
+
+  expect(shown).toStrictEqual([2, true]);
+});
+
+test('it leaves a summary that is already open as it is, with no press', async () => {
+  const ctx = setupTest();
+
+  const page = await ctx.openPage(
+    "<details open><summary>Connect an account</summary><p>Sunroom</p></details><script>globalThis.presses = 0; document.querySelector('summary').addEventListener('click', () => { globalThis.presses += 1; })</script>",
+  );
+
+  await page.openSummary('Connect an account');
+
+  const shown: unknown = await page.view.evaluate(
+    "[globalThis.presses, document.querySelector('details').open]",
+  );
+
+  expect(shown).toStrictEqual([0, true]);
 });
 
 test('it clicks again when the page moves the button from under the pointer', async () => {
