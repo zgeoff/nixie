@@ -786,6 +786,72 @@ test('it shares a model account between pictures and recordings and stops just o
   ]);
 });
 
+test('it opens Tinker at its top from a page that you scrolled to its end', async () => {
+  const ctx = await setupTest({ conversation: [] });
+
+  const panel = '[data-scroll-restoration-id="page"]';
+
+  await ctx.openPage('Call settings');
+  await ctx.waitForText('Connect an account');
+  await ctx.view.evaluate(`document.querySelector('${panel}').scrollTo(0, 100_000)`);
+  await ctx.view.click('nav[aria-label="Main"] a[href="/tinker"]');
+  await ctx.waitForSelector('main a[href="/call-settings"]');
+
+  const shown: unknown = await ctx.view.evaluate(`(() => {
+    const page = document.querySelector('${panel}');
+    return { isTall: page.scrollHeight > page.clientHeight, scrollTop: page.scrollTop };
+  })()`);
+
+  expect(shown).toStrictEqual({ isTall: true, scrollTop: 0 });
+});
+
+test('it brings you back to where you had scrolled Call settings when you go back from Tinker', async () => {
+  const ctx = await setupTest({ conversation: [] });
+
+  const panel = '[data-scroll-restoration-id="page"]';
+
+  await ctx.openPage('Call settings');
+  await ctx.waitForText('Connect an account');
+  await ctx.view.evaluate(`document.querySelector('${panel}').scrollTo(0, 300)`);
+  await ctx.view.click('nav[aria-label="Main"] a[href="/tinker"]');
+  await ctx.waitForSelector('main a[href="/call-settings"]');
+  await ctx.view.evaluate('history.back()');
+  await ctx.waitForText('Connect an account');
+
+  const scrolled: unknown = await ctx.view.evaluate(`document.querySelector('${panel}').scrollTop`);
+
+  expect(scrolled).toStrictEqual(300);
+});
+
+test('it keeps your place on a page when a link changes only what the page shows of it', async () => {
+  const ctx = await setupTest({ conversation: [] });
+
+  const panel = '[data-scroll-restoration-id="page"]';
+
+  await ctx.openPage('Memory');
+  await ctx.waitForSelector('nav[aria-label="Lists"] a');
+
+  // The page is short with no memories, so room below it lets the panel scroll.
+  await ctx.view.evaluate(`(() => {
+    const page = document.querySelector('${panel}');
+    const room = document.createElement('div');
+    room.setAttribute('style', 'height: 3000px');
+    page.append(room);
+    page.scrollTo(0, 300);
+    document.querySelectorAll('nav[aria-label="Lists"] a')[1].focus({ preventScroll: true });
+  })()`);
+
+  await ctx.view.press('Enter');
+  await ctx.waitForSelector('nav[aria-label="Lists"] a[aria-current="page"]:not(:first-child)');
+
+  // The list above can change its height a little, so the place moves with it, but never to the top.
+  const shown: unknown = await ctx.view.evaluate(
+    `[location.search.includes('view='), document.querySelector('${panel}').scrollTop > 200]`,
+  );
+
+  expect(shown).toStrictEqual([true, true]);
+});
+
 test('it takes your call once you save the key, writes the note that you ask for, and keeps the words', async () => {
   const speech = startStandInGrok({ key: 'plum-plum-plum-plum' });
 

@@ -20,6 +20,7 @@ import { AgentWindow } from './agent-window.tsx';
 import { AreaTabs } from './area-tabs.tsx';
 import { buildNavigation } from './build-navigation.ts';
 import { CatchUpNotice } from './catch-up-notice.tsx';
+import { PAGE_SCROLL_ID } from './constants.ts';
 import { PauseBanner } from './pause-banner.tsx';
 import { PauseControl } from './pause-control.tsx';
 import { pickPause } from './pick-pause.ts';
@@ -487,7 +488,9 @@ export function AppShell(props: AppShellProps): ReactNode {
         ) : null}
         <div className={content}>
           {current && pathname !== '/tinker' ? <PhoneLinks section={current} /> : null}
-          <div className={page}>{isStatusSettled ? props.children : null}</div>
+          <div className={page} data-scroll-restoration-id={PAGE_SCROLL_ID}>
+            {isStatusSettled ? props.children : null}
+          </div>
         </div>
       </div>
       {areas.length > 0 ? <div className={bottom} /> : null}
