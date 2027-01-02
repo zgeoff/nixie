@@ -1,16 +1,14 @@
-import { TextField, TickBox } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { FieldGrid, Section, TextArea, TextField, TickRow } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { use, useId } from 'react';
+import { use } from 'react';
 import { ThreadModelPicker } from '../../system/modules/thread-model-picker.tsx';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { AgentAccessField } from './agent-access-field.tsx';
 import { AgentDirectoryContext } from './agent-directory-context.ts';
 import type { AgentValues } from './types.ts';
 
 const accessFields = ['tools', 'accounts', 'skills', 'places'] as const;
 
-export interface AgentFieldsProps {
+interface AgentFieldsProps {
   // the agent you edit, or undefined for a new one
   readonly agentID?: string | undefined;
   readonly fields: 'create' | 'edit' | 'clone';
@@ -18,15 +16,8 @@ export interface AgentFieldsProps {
   readonly onChange: (change: Partial<AgentValues>) => void;
 }
 
-const pair = css({
-  display: 'grid',
-  gridTemplateColumns: { base: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' },
-  gap: '4',
-});
-
 export function AgentFields(props: AgentFieldsProps): ReactNode {
   const values = props.values;
-  const memoryHintID = useId();
   const directory = use(AgentDirectoryContext);
 
   const name = (
@@ -49,81 +40,48 @@ export function AgentFields(props: AgentFieldsProps): ReactNode {
 
   return (
     <>
-      <div className={pair}>
-        {name}
-        <div
-          className={css({
-            minWidth: '0',
-            '& label': {
-              alignItems: 'stretch',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '6px',
-              textStyle: 'menuGroup',
-            },
-            '& select': {
-              width: 'full',
-              minWidth: '0',
-              textOverflow: 'ellipsis',
-              fontWeight: 'normal',
-            },
-          })}
-        >
-          <ThreadModelPicker
-            agentID={props.agentID}
-            emptyLabel={directory.defaultModel}
-            fallback={<ModelNameField {...props} />}
-            label="Preferred model"
-            model={values.model}
-            onChange={(model) => {
-              props.onChange({ model });
-            }}
-          />
-        </div>
-      </div>
+      {name}
+      <ThreadModelPicker
+        agentID={props.agentID}
+        emptyLabel={directory.defaultModel}
+        fallback={<ModelNameField {...props} />}
+        label="Preferred model"
+        model={values.model}
+        onChange={(model) => {
+          props.onChange({ model });
+        }}
+      />
       {props.fields === 'create' ? (
-        <div className={pair}>
-          <PromptFields {...props} />
-        </div>
-      ) : null}
-      <div className={css({ display: 'grid', gap: '1' })}>
-        <label
-          className={css({
-            display: 'flex',
-            alignItems: 'center',
-            gap: '3',
-            textStyle: 'menuGroup',
-            minHeight: '11',
-            cursor: 'pointer',
-          })}
-        >
-          <TickBox
-            label="Memory"
-            aria-describedby={memoryHintID}
-            isTicked={values.memory}
-            onTick={(memory) => {
-              props.onChange({ memory });
+        <FieldGrid>
+          <TextArea
+            label="Persona"
+            onChange={(event) => {
+              props.onChange({ persona: event.target.value });
             }}
+            placeholder="A patient gardener who gives practical advice."
+            rows={3}
+            value={values.persona}
           />
-          Memory
-        </label>
-        <p className={pageStyles.muted} id={memoryHintID}>
-          Show memories automatically. If you turn this off, the agent can still use any memory
-          tools you allow.
-        </p>
-      </div>
-      <section
-        className={css({
-          borderTopWidth: '1px',
-          borderColor: 'border.hairline',
-          paddingTop: '4',
-          display: 'grid',
-          gap: '3',
-          minWidth: '0',
-          gridTemplateColumns: 'minmax(0, 1fr)',
-        })}
-      >
-        <h3 className={pageStyles.subheading}>Access</h3>
+          <TextArea
+            label="Instructions"
+            onChange={(event) => {
+              props.onChange({ instructions: event.target.value });
+            }}
+            placeholder="Check the planting calendar before suggesting what to sow."
+            rows={3}
+            value={values.instructions}
+          />
+        </FieldGrid>
+      ) : null}
+      <TickRow
+        detail="Show memories automatically. If you turn this off, the agent can still use any memory tools you allow."
+        isTicked={values.memory}
+        label="Memory"
+        onTick={(memory) => {
+          props.onChange({ memory });
+        }}
+      />
+      <Section level={3} size="group" title="Access">
         {accessFields.map((access) => (
           <AgentAccessField
             name={access}
@@ -134,7 +92,7 @@ export function AgentFields(props: AgentFieldsProps): ReactNode {
             value={values[access]}
           />
         ))}
-      </section>
+      </Section>
     </>
   );
 }
@@ -152,57 +110,5 @@ function ModelNameField(props: AgentFieldsProps): ReactNode {
       type="text"
       value={props.values.model}
     />
-  );
-}
-
-const field = css({
-  backgroundColor: 'surface',
-  borderColor: 'border.slip',
-  borderWidth: 'thin',
-  borderRadius: 'panelField',
-  textStyle: 'field',
-  fontSize: '16px',
-  paddingBlock: '11px',
-  paddingInline: '14px',
-  minWidth: '0',
-  width: 'full',
-});
-
-const label = css({
-  display: 'flex',
-  flexDirection: 'column',
-  textStyle: 'noteStrong',
-  gap: '7px',
-  minWidth: '0',
-});
-
-function PromptFields(props: AgentFieldsProps): ReactNode {
-  return (
-    <>
-      <label className={label}>
-        Persona
-        <textarea
-          className={field}
-          onChange={(event) => {
-            props.onChange({ persona: event.target.value });
-          }}
-          rows={3}
-          placeholder="A patient gardener who gives practical advice."
-          value={props.values.persona}
-        />
-      </label>
-      <label className={label}>
-        Instructions
-        <textarea
-          className={field}
-          onChange={(event) => {
-            props.onChange({ instructions: event.target.value });
-          }}
-          rows={3}
-          placeholder="Check the planting calendar before suggesting what to sow."
-          value={props.values.instructions}
-        />
-      </label>
-    </>
   );
 }

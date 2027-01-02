@@ -62,7 +62,7 @@ test('it offers every available tool even when no current agent uses it', async 
 
   expect(dialog.getByRole('checkbox', { name: 'notebook_read' })).toBeChecked();
   expect(dialog.getByRole('checkbox', { name: 'calendar_list' })).not.toBeChecked();
-  expect(dialog.getByRole('heading', { name: 'Calendar' })).toBeVisible();
+  expect(dialog.getByRole('group', { name: 'Calendar' })).toBeVisible();
   expect(dialog.queryByRole('textbox', { name: 'Tools' })).toBeNull();
   expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
 });
@@ -120,7 +120,7 @@ test('it keeps a filtered checklist open after clearing the last grant and prese
 
   const edit = await page.findByRole('button', { name: 'Edit Vale' });
 
-  expect(page.getByRole('link', { name: 'Instructions for Vale' })).toHaveAttribute(
+  expect(page.getByRole('link', { name: 'Instructions' })).toHaveAttribute(
     'href',
     '/instructions?agentID=two',
   );
@@ -853,7 +853,7 @@ test('it follows the saved default and keeps the default agent from being retire
   await ctx.user.click(rendered.getByRole('menuitem', { name: 'Make default' }));
 
   const confirmation = within(
-    rendered.getByRole('group', { name: 'Make Plover the default agent' }),
+    rendered.getByRole('dialog', { name: 'Make Plover the default agent?' }),
   );
 
   const refresh = ctx.stub.hold('agents.list');
@@ -871,9 +871,14 @@ test('it follows the saved default and keeps the default agent from being retire
   const markedDefault = await agent.findByText('Default', { exact: true });
 
   expect(markedDefault).toBeInTheDocument();
-  expect(rendered.getByRole('listitem', { name: 'Plover' })).toHaveFocus();
 
-  await ctx.user.click(agent.getByRole('button', { name: 'Actions for Plover' }));
+  const actions = agent.getByRole('button', { name: 'Actions for Plover' });
+
+  await waitFor(() => {
+    expect(actions).toHaveFocus();
+  });
+
+  await ctx.user.click(actions);
 
   expect(agent.queryByRole('menuitem', { name: 'Retire' })).toBeNull();
 
@@ -1230,7 +1235,7 @@ test('it allows entering a tool search without submitting a new agent', async ()
   expect(ctx.collectPresses()).toStrictEqual([]);
 });
 
-test('it returns to search when the name you saved no longer matches', async () => {
+test('it goes to the page heading when the name you saved no longer matches', async () => {
   const ctx = setupTest();
 
   const first = {
@@ -1273,5 +1278,5 @@ test('it returns to search when the name you saved no longer matches', async () 
     expect(page.queryByRole('form', { hidden: true })).toBeNull();
   });
 
-  expect(search).toHaveFocus();
+  expect(page.getByRole('heading', { name: 'Agents' })).toHaveFocus();
 });

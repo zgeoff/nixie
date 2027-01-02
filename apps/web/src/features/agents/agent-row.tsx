@@ -1,15 +1,23 @@
-import { ActionMenu, Disclosure, Pressable } from '@heynixie/design-system';
+import {
+  ActionMenu,
+  Badge,
+  Disclosure,
+  Inline,
+  Notice,
+  Pressable,
+  Row,
+} from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { use, useLayoutEffect, useRef, useState } from 'react';
+import { use, useState } from 'react';
 import { match } from 'ts-pattern';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { PressLink } from '../../system/links/press-link.ts';
 import { AgentAccess } from './agent-access.tsx';
-import { AgentAction } from './agent-action.tsx';
 import { AgentDirectoryContext } from './agent-directory-context.ts';
 import { CloneAgent } from './clone-agent.tsx';
+import { DefaultAgent } from './default-agent.tsx';
 import { EditAgent } from './edit-agent.tsx';
+import { RetireAgent } from './retire-agent.tsx';
 import type { AgentSettings, ListedAgent } from './types.ts';
 
 type AgentControl = 'edit' | 'clone' | 'retire' | 'set-default';
@@ -26,17 +34,6 @@ interface AgentRowProps {
   readonly agent: ListedAgent;
   readonly defaultAgentID: string | null;
 }
-
-const rosterRow = css({
-  '&[hidden]': { display: 'none' },
-  borderBottomWidth: '1px',
-  borderColor: 'border.hairline',
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr)',
-  gap: '2',
-  paddingBlock: '4',
-  overflowWrap: 'anywhere',
-});
 
 const initial = css({
   alignItems: 'center',
@@ -61,177 +58,107 @@ const initial = css({
   _before: { content: 'attr(data-initial)' },
 });
 
-const actions = css({
-  alignItems: 'center',
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: '10px',
-});
+// How an agent that isn't working stands
+const states = { active: null, held: 'Unavailable', retired: 'Retired' } as const;
 
 export function AgentRow(props: AgentRowProps): ReactNode {
   const [open, setOpen] = useState<AgentControl | null>(null);
-  const row = useRef<HTMLLIElement>(null);
-  const previous = useRef<AgentControl | null>(null);
   const agent = props.agent;
   const name = agent.name ?? 'Unnamed agent';
   const isDefault = agent.agentID === props.defaultAgentID;
   const controls = pickControls(agent, isDefault);
-  const shown = open !== null && controls.includes(open) ? open : null;
   const settings = pickSettings(agent);
   const withheld = agent.withheldOperations ?? [];
   const directory = use(AgentDirectoryContext);
-  const instructions = directory.instructionsPage;
-  const menu = controls.filter((control) => control !== 'edit');
 
-  useLayoutEffect(() => {
-    const lostMatch = !props.matches && row.current?.contains(document.activeElement) === true;
-
-    if (lostMatch || (previous.current !== null && shown === null)) {
-      const selector =
-        previous.current === 'edit'
-          ? 'button[data-control="edit"]'
-          : 'button[aria-haspopup="menu"]';
-
-      const opener = row.current?.querySelector<HTMLButtonElement>(selector);
-
-      if (!props.matches) {
-        row.current
-          ?.closest('main')
-          ?.querySelector<HTMLInputElement>('input[type="search"]')
-          ?.focus();
-      } else if (previous.current === 'retire' || previous.current === 'set-default') {
-        // The updated roster may arrive after the form closes and remove the opener.
-        row.current?.focus();
-      } else {
-        (opener ?? row.current)?.focus();
-      }
-    }
-
-    previous.current = shown;
-  }, [shown, props.matches]);
+  // A hidden row draws no buttons, so that the focus never goes back to one.
+  const isBare = !props.matches || controls.length === 0;
+  const state = isDefault ? 'Default' : states[agent.state];
 
   const close = (): void => {
     setOpen(null);
   };
 
   return (
-    <li aria-label={name} className={rosterRow} ref={row} tabIndex={-1} hidden={!props.matches}>
-      <div className={pageStyles.rowHeader}>
-        <div
-          className={css({
-            alignItems: 'center',
-            display: 'flex',
-            gap: '3',
-            minWidth: '0',
-            flex: '1 1 17rem',
-          })}
-        >
-          <span
-            aria-hidden="true"
-            className={initial}
-            data-default={isDefault || undefined}
-            data-initial={new Intl.Segmenter().segment(name).containing(0)?.segment}
-          />
-          <div className={css({ minWidth: '0' })}>
-            <div className={actions}>
-              <h2
-                className={css({ textStyle: 'listTitle', _phone: { textStyle: 'listTitlePhone' } })}
-              >
-                {name}
-              </h2>
-              {isDefault ? (
-                <span className={css({ textStyle: 'noteStrong', color: 'text.muted' })}>
-                  Default
-                </span>
-              ) : null}
-              {agent.state === 'retired' ? <span className={pageStyles.muted}>Retired</span> : null}
-              {agent.state === 'held' ? (
-                <span className={pageStyles.muted}>Unavailable</span>
-              ) : null}
-            </div>
-            {settings === null ? null : (
-              <p
-                className={css({
-                  color: 'text.muted',
-                  textStyle: 'note',
-                  marginTop: '2',
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  columnGap: '3',
-                  rowGap: '1',
-                  '& span:first-child': {
-                    backgroundColor: 'bg.slip',
-                    paddingInline: '2',
-                    paddingBlock: '1',
-                    borderRadius: 'panelField',
-                    color: 'text',
-                  },
-                })}
-              >
-                <span>{settings.model ?? directory.defaultModel}</span>
-                <span>{formatToolCount(settings)}</span>
-                <span>Auto memory {settings.memory ? 'on' : 'off'}</span>
-              </p>
-            )}
-          </div>
-        </div>
-        {controls.length > 0 ? (
-          <div
-            className={css({
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              columnGap: { base: '2', md: '3' },
-              rowGap: '1',
-              paddingBlock: '1',
-              '& button': { minHeight: '44px', marginBlock: '0' },
-            })}
-          >
-            {instructions === undefined ? null : (
-              <Link
-                className={pageStyles.sectionLink}
-                to={instructions}
+    <Row
+      aria-label={name}
+      end={
+        isBare ? null : (
+          <>
+            {directory.instructionsPage === undefined ? null : (
+              <PressLink
+                kind="plain"
+                label="Instructions"
                 search={{ agentID: agent.agentID }}
-                aria-label={`Instructions for ${name}`}
-              >
-                Instructions
-              </Link>
+                size="small"
+                to={directory.instructionsPage}
+              />
             )}
             <Pressable
-              data-control="edit"
               aria-label={`Edit ${name}`}
               kind="plain"
-              size="medium"
               label="Edit"
               onClick={() => {
                 setOpen('edit');
               }}
+              size="small"
             />
             <ActionMenu
+              items={controls
+                .filter((control) => control !== 'edit')
+                .map((control) => ({
+                  label: labels[control],
+                  onSelect: () => {
+                    setOpen(control);
+                  },
+                }))}
               label={`Actions for ${name}`}
-              items={menu.map((control) => ({
-                label: labels[control],
-                onSelect: () => {
-                  setOpen(control);
-                },
-              }))}
             />
-          </div>
-        ) : null}
-      </div>
+          </>
+        )
+      }
+      facts={
+        settings === null ? null : (
+          <Inline gap="loose">
+            <span>{settings.model ?? directory.defaultModel}</span>
+            <span>{formatToolCount(settings)}</span>
+            <span>Auto memory {settings.memory ? 'on' : 'off'}</span>
+          </Inline>
+        )
+      }
+      hidden={!props.matches}
+      lead={
+        <span
+          aria-hidden="true"
+          className={initial}
+          data-default={isDefault || undefined}
+          data-initial={new Intl.Segmenter().segment(name).containing(0)?.segment}
+        />
+      }
+      mark={state === null ? null : <Badge tone="plain">{state}</Badge>}
+      title={name}
+      titleLevel={2}
+    >
       {withheld.length > 0 ? (
-        <p role="alert">Review the tools that are now off for this agent. {withheld.join(', ')}</p>
+        <Notice tone="yellow">
+          Review the tools that are now off for this agent. {withheld.join(', ')}
+        </Notice>
       ) : null}
-      {shown === null ? null : (
-        <AgentControlForm agent={agent} name={name} onClose={close} shown={shown} />
+      {open === null || settings === null ? null : (
+        <AgentControlForm
+          agent={agent}
+          name={name}
+          onClose={close}
+          settings={settings}
+          shown={open}
+        />
       )}
       {settings !== null && agent.state === 'active' ? (
         <Disclosure label="Review access">
           <AgentAccess settings={settings} />
         </Disclosure>
       ) : null}
-    </li>
+    </Row>
   );
 }
 
@@ -264,29 +191,18 @@ function formatToolCount(settings: AgentSettings): string {
 interface AgentControlFormProps {
   readonly agent: ListedAgent;
   readonly name: string;
+  readonly settings: AgentSettings;
   readonly onClose: () => void;
   readonly shown: AgentControl;
 }
 
 function AgentControlForm(props: AgentControlFormProps): ReactNode {
-  const agent = props.agent;
-  const name = props.name;
-  const onClose = props.onClose;
-  const settings = pickSettings(agent);
+  const { shown, settings, ...action } = props;
 
-  if (settings === null) {
-    return null;
-  }
-
-  return match(props.shown)
-    .with('edit', () => (
-      <EditAgent agent={agent} name={name} onClose={onClose} settings={settings} />
-    ))
-    .with('clone', () => (
-      <CloneAgent agent={agent} name={name} onClose={onClose} settings={settings} />
-    ))
-    .with('retire', 'set-default', (action) => (
-      <AgentAction action={action} agent={agent} name={name} onClose={onClose} />
-    ))
+  return match(shown)
+    .with('edit', () => <EditAgent {...action} settings={settings} />)
+    .with('clone', () => <CloneAgent {...action} settings={settings} />)
+    .with('retire', () => <RetireAgent {...action} />)
+    .with('set-default', () => <DefaultAgent {...action} />)
     .exhaustive();
 }

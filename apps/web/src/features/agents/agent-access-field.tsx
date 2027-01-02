@@ -1,9 +1,7 @@
-import { Pressable } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { Loading, Select, SettingRow, Stack, TextArea } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { use, useId, useState } from 'react';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { use, useState } from 'react';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { AccessChecklist } from './access-checklist.tsx';
 import { AgentDirectoryContext } from './agent-directory-context.ts';
 import { AgentTools } from './agent-tools.tsx';
@@ -49,21 +47,9 @@ interface AgentAccessFieldProps {
   readonly onChange: (value: string | undefined) => void;
 }
 
-const row = css({
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0,1fr) auto',
-  alignItems: 'center',
-  columnGap: '3',
-  rowGap: '1',
-  textStyle: 'menuGroup',
-  '& select': { fontFamily: 'words', fontWeight: 'normal', minWidth: '8.25rem' },
-  '& p': { gridColumn: '1 / -1', textStyle: 'note', color: 'text.muted' },
-});
-
 export function AgentAccessField(props: AgentAccessFieldProps): ReactNode {
   const [kept, setKept] = useState('');
   const [isChoosing, setChoosing] = useState(false);
-  const hint = useId();
   const field = fields[props.name];
   const empty = props.value === '' && !isChoosing;
   const explicit = empty ? 'none' : 'choose';
@@ -77,22 +63,12 @@ export function AgentAccessField(props: AgentAccessFieldProps): ReactNode {
       : parseAgentSelection(props.value ?? '').length;
 
   return (
-    <div
-      className={css({
-        minWidth: '0',
-        display: 'grid',
-        gap: '3',
-        borderTopWidth: '1px',
-        borderColor: 'border.hairline',
-        paddingTop: '3',
-      })}
-    >
-      <label className={row}>
-        <span>{field.label}</span>
-        <select
-          aria-label={`${field.label} access`}
-          aria-describedby={hint}
-          value={mode}
+    <SettingRow
+      control={(ids) => (
+        <Select
+          aria-describedby={ids.describedBy}
+          label={`${field.label} access`}
+          labelPlacement="hidden"
           onChange={(event) => {
             const next = event.target.value;
 
@@ -107,13 +83,16 @@ export function AgentAccessField(props: AgentAccessFieldProps): ReactNode {
 
             props.onChange(value);
           }}
+          value={mode}
         >
           <option value="default">Default</option>
           <option value="choose">{selected ? `Selected (${count})` : 'Choose…'}</option>
           <option value="none">None</option>
-        </select>
-        <p id={hint}>{selected && count > 0 ? field.choice : description}</p>
-      </label>
+        </Select>
+      )}
+      hint={selected && count > 0 ? field.choice : description}
+      label={field.label}
+    >
       {selected && props.value !== undefined ? (
         <Choices
           name={props.name}
@@ -125,7 +104,7 @@ export function AgentAccessField(props: AgentAccessFieldProps): ReactNode {
           }}
         />
       ) : null}
-    </div>
+    </SettingRow>
   );
 }
 
@@ -143,19 +122,16 @@ function Choices(props: ChoicesProps): ReactNode {
 
   if (!read.installed) {
     return (
-      <label className={pageStyles.stack}>
-        {field.label}
-        <textarea
-          aria-label={field.label}
-          rows={3}
-          placeholder={field.placeholder}
-          value={props.value}
-          onChange={(event) => {
-            props.onChange(event.currentTarget.value);
-          }}
-        />
-        <span className={pageStyles.muted}>One per line. Leave blank for none.</span>
-      </label>
+      <TextArea
+        hint="One per line. Leave blank for none."
+        label={field.label}
+        onChange={(event) => {
+          props.onChange(event.currentTarget.value);
+        }}
+        placeholder={field.placeholder}
+        rows={3}
+        value={props.value}
+      />
     );
   }
 
@@ -163,21 +139,9 @@ function Choices(props: ChoicesProps): ReactNode {
   const query = read.query;
 
   return (
-    <>
-      {query.isPending ? <p role="status">Loading choices…</p> : null}
-      {query.isError ? (
-        <div className={pageStyles.actions} role="alert">
-          {describeRequestError(query.error)}
-          <Pressable
-            kind="plain"
-            size="small"
-            label="Try again"
-            onClick={() => {
-              void query.refetch();
-            }}
-          />
-        </div>
-      ) : null}
+    <Stack>
+      {query.isPending ? <Loading>Loading choices…</Loading> : null}
+      <ReadProblem read={query}>The choices did not load.</ReadProblem>
       <AccessChecklist
         label={`Find ${field.label.toLowerCase()}`}
         choices={query.isSuccess ? (query.data ?? []) : []}
@@ -188,6 +152,6 @@ function Choices(props: ChoicesProps): ReactNode {
       {props.name === 'places' ? (
         <CustomPlace selected={selected} onChange={props.onChange} />
       ) : null}
-    </>
+    </Stack>
   );
 }
