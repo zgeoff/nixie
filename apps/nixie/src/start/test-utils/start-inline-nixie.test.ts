@@ -57,7 +57,7 @@ test('it keeps what you wrote for the next start on the same store, and starts n
   const read = await readTestMessages(second.you);
 
   expect({ read, workers }).toMatchObject({
-    read: { kind: 'done', value: [{ state: 'present', text: 'Sow the peas.' }] },
+    read: { kind: 'done', value: [{ text: 'Sow the peas.' }] },
     workers: [],
   });
 });

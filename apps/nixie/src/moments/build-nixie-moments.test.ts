@@ -13,6 +13,7 @@ import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-
 import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
 import { postTestMessage } from '../test-utils/post-test-message.ts';
 import { readTestMessages } from '../test-utils/read-test-messages.ts';
+import { readTestThread } from '../test-utils/read-test-thread.ts';
 
 type ReadMoment = OutputOf<'moments.read'>;
 
@@ -43,7 +44,7 @@ async function setupTest() {
 
       const newest = read.kind === 'done' ? read.value.at(-1) : undefined;
 
-      expect(newest).toMatchObject({ state: 'present', text: reply });
+      expect(newest).toMatchObject({ text: reply });
     });
   };
 
@@ -137,7 +138,7 @@ async function setupTest() {
       await waitForReply(count, 'Which bed?');
 
       const shown = JSON.stringify(scripted.requests.at(-1)?.messages);
-      const shortID = /(?<id>msg_[a-z0-9]{4})/u.exec(shown)?.groups?.['id'];
+      const shortID = /(?<id>(?:msg|cvm)_[a-z0-9]{4})/u.exec(shown)?.groups?.['id'];
 
       invariant(shortID !== undefined, 'the model read the ID of your message');
 
@@ -364,11 +365,16 @@ test('it keeps and moves a moment using the canonical message IDs from an ordina
   expect(after.version).toBe(before.version + 1);
   expect(after.entries).toMatchObject([{ who: 'assistant', text: reply }]);
 
-  await ctx.turn(
-    'Try the route here.',
-    { name: 'moments_keep', input: { first, last, title: 'A second stretch' } },
-    'I tried.',
+  ctx.scripted.push(
+    { toolUses: [{ name: 'moments_keep', input: { first, last, title: 'A second stretch' } }] },
+    { text: 'I tried.' },
   );
+
+  await ctx.you.act('conversation.create-thread', { message: 'Try the route here.' });
+
+  await waitFor(() => {
+    expect(ctx.scripted.countLeft()).toBe(0);
+  });
 
   const refused = ctx.scripted.requests
     .flatMap((request) => request.messages)
@@ -415,7 +421,7 @@ test('it keeps a stretch that ends at a tool use, and shows a gap for a message 
 
   const [first = null] = ctx.readShown(
     'log_read',
-    /"(?<id>msg_[a-z0-9]{4})"[^{}]*"The beans want shade\."/u,
+    /"(?<id>(?:msg|cvm)_[a-z0-9]{4})"[^{}]*"The beans want shade\."/u,
   );
 
   await ctx.turn(
@@ -433,7 +439,7 @@ test('it keeps a stretch that ends at a tool use, and shows a gap for a message 
     recordCount: 2,
     last: { subject: { type: 'kernel.action' } },
     entries: [
-      { messageID, who: 'user', text: null },
+      { who: 'user', text: null },
       { name: 'memory_remember', outcome: 'done' },
     ],
   });
@@ -447,7 +453,7 @@ test('it opens a photo of a kept moment by the ID that the model reads in the mo
 
   const [shelf = null] = ctx.readShown(
     'log_read',
-    /"(?<id>msg_[a-z0-9]{4})"[^{}]*"This is the shelf\./u,
+    /"(?<id>(?:msg|cvm)_[a-z0-9]{4})"[^{}]*"This is the shelf\./u,
   );
 
   await ctx.turn(
@@ -479,7 +485,7 @@ test('it leaves what a model typed for a reflection in its stored transcript alo
 
   await ctx.turn('The beans want shade.', { name: 'log_read', input: {} }, 'By the wall.');
 
-  const [first = null] = ctx.readShown('log_read', /(?<id>msg_[a-z0-9]{4})/u);
+  const [first = null] = ctx.readShown('log_read', /(?<id>(?:msg|cvm)_[a-z0-9]{4})/u);
 
   await ctx.turn(
     'Keep that.',
@@ -524,9 +530,12 @@ test('it keeps the IDs and versions of a recall, shows you the words beside them
   const words = 'Quince trees like chalk.';
 
   const source = await ctx.turn('I planted a tree.', { name: 'log_read', input: {} }, 'Which one?');
+  const thread = await readTestThread(ctx.you);
 
-  const written = await buildAssistantMemory(ctx).act('memory.remember', {
-    sourceIDs: [{ type: 'threads.message', id: source }],
+  invariant(thread !== null, 'the turn opened a thread');
+
+  const written = await buildAssistantMemory(ctx, thread).act('memory.remember', {
+    sourceIDs: [{ type: 'conversation.message', id: source }],
     text: words,
     gist: words,
     topic: 'quince',
