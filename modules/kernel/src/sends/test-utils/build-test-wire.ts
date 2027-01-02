@@ -1,6 +1,5 @@
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import type { JsonObject } from '../../core-tier/types.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
 import type {
   FinalOutcome,
@@ -39,7 +38,7 @@ interface WireAsk extends WireIntent {
 }
 
 export interface WireAttempt extends WireAsk {
-  readonly given: JsonObject | null;
+  readonly isAnswered: boolean;
 
   // Notes the attempt in the feature's own write.
   readonly note: () => Promise<void>;
@@ -117,7 +116,7 @@ export function buildTestWire(line: Line) {
           key: context.key,
           attempt: context.attempt,
           signal: context.signal,
-          given: context.given,
+          isAnswered: context.isAnswered,
           check: (inside) =>
             context.read(() => {
               inside();

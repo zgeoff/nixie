@@ -23,7 +23,8 @@ export const unknownSendChoices: readonly ChoiceSpec<UnknownSendChoice>[] = [
   { choice: 'drop', label: 'Drop it' },
 ];
 
-// For an attempt that asked the user with NeedsUserError: what they fill in goes to the next attempt.
+// For an attempt that asked the user with NeedsUserError. Its card takes no edits, and takesEdits is
+// what tells it from a question the rules raised.
 export const askChoices: readonly ChoiceSpec<AskChoice>[] = [
   { choice: 'approve', label: 'Answer', takesEdits: true },
   { choice: 'reject', label: 'Reject' },

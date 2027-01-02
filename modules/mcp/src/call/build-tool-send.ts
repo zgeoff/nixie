@@ -56,7 +56,7 @@ export function buildToolSend(
     timeLimitMs: CALL_LIMIT_MS + 5000,
     attempt: (intent, context) => {
       // The user says that the call did its work, so it never goes again.
-      if (context.given !== null && parts.findAsk(intent.actionID)?.kind === 'answered') {
+      if (context.isAnswered && parts.findAsk(intent.actionID)?.kind === 'answered') {
         return Promise.resolve(null);
       }
 
@@ -221,7 +221,7 @@ function resolveCallable(parts: CallParts, asked: CallAttempt): Callable {
     changed: intent.changed,
 
     // An attempt that was cut off can have kept what it never came to ask.
-    approved: asked.context.given === null ? null : findToldVersion(parts, intent),
+    approved: asked.context.isAnswered ? findToldVersion(parts, intent) : null,
     current,
     isFitting:
       found !== null &&
@@ -242,7 +242,7 @@ function resolveCallable(parts: CallParts, asked: CallAttempt): Callable {
       ask: { kind: 'changed', version: current },
 
       // An attempt that was lost before this one may have arrived.
-      changed: asked.context.attempt > 1 && asked.context.given === null ? 'unknown' : 'nothing',
+      changed: asked.context.attempt > 1 && !asked.context.isAnswered ? 'unknown' : 'nothing',
       fields: [
         { label: 'What it says it does now', value: found.tool.description },
         { label: 'What it may do now', value: toEffectText(found.tool) },

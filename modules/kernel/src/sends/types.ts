@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { JsonObject, JsonValue, SubjectRef } from '../core-tier/types.ts';
+import type { JsonValue, SubjectRef } from '../core-tier/types.ts';
 import type { StoreCopy } from '../holds/write-restored.ts';
 import type { KernelContext, KernelParts, KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
 import type { FeatureNetwork } from '../network/types.ts';
@@ -11,8 +11,8 @@ import type {
   AnyScope,
   Applied,
   AskChoice,
+  AskField,
   CheckTx,
-  DescriptionField,
   Destination,
   Hold,
   Impact,
@@ -58,9 +58,8 @@ export interface AttemptContext<S extends Scope = AnyScope> {
   readonly attempt: number;
   readonly times: SendTimes;
 
-  // What the user filled in when the attempt before asked with NeedsUserError, under each field's
-  // edit path, or null when none asked. Check it as you would any input.
-  readonly given: JsonObject | null;
+  // The user answered what an attempt before asked with NeedsUserError.
+  readonly isAnswered: boolean;
   readonly signal: AbortSignal;
 
   // Writes a line for the person who runs nixie, as a worker's log does.
@@ -92,7 +91,7 @@ export interface AttemptContext<S extends Scope = AnyScope> {
 // A probe looks only where the attempt was allowed to go, and changes nothing.
 export interface ProbeContext<S extends Scope = AnyScope> extends Omit<
   AttemptContext<S>,
-  'checkDestination' | 'destinations' | 'given' | 'write'
+  'checkDestination' | 'destinations' | 'isAnswered' | 'write'
 > {
   // The store came back from a copy, so nixie's own notes and the key may both be too old. A probe
   // that has only those to go by answers unknown.
@@ -252,7 +251,7 @@ export interface SendsTables {
     // have gone since the copy.
     asked_midway_at_ms: number | null;
 
-    // the event that holds what the user filled in when the latest attempt asked
+    // the user's latest answer to what an attempt asked
     given_event_id: string | null;
 
     // the subjects the action said it uses, as JSON, so a hold on one keeps the send waiting
@@ -299,7 +298,7 @@ export type AttemptResult<Sent> =
   | {
       readonly kind: 'held';
       readonly sentence: string;
-      readonly fields: readonly DescriptionField[];
+      readonly fields: readonly AskField[];
       readonly mayHaveChanged: boolean;
     }
 
@@ -346,9 +345,6 @@ export interface SendClears {
   };
   readonly 'kernel.send-answered': {
     readonly choice: 'approve' | 'retry';
-
-    // whether the sealed payload holds what the user filled in for the next attempt
-    readonly hasGiven: boolean;
 
     // when the user gave it, for an answer that was held until its work went on
     readonly givenAtMs?: number;
@@ -433,9 +429,6 @@ interface UnknownSendAnswer {
 
 interface AttemptAnswer {
   readonly choice: AskChoice;
-
-  // What the user filled in, when the attempt asked with NeedsUserError.
-  readonly given: JsonObject | null;
   readonly atMs: number;
 }
 

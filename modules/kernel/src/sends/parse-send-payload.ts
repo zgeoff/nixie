@@ -4,7 +4,6 @@ import { z } from 'zod';
 const payloads = {
   // Each operation holds its intent to a schema of its own.
   'kernel.send-queued': z.object({ intent: z.json() }),
-  'kernel.send-answered': z.object({ given: z.record(z.string(), z.json()) }),
 
   // A send that was done keeps what it sent, and a failed one its reason. Neither is there once the
   // action's own result holds it.
