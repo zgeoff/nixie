@@ -266,7 +266,7 @@ test.each([
       kind: 'refused',
       actionID: expect.any(String),
       refusal: { kind: 'too-many-files', fileID: files.at(-1) },
-      sentence: 'The message holds more files of one kind than a message takes.',
+      sentence: 'Remove some attachments and send the message again.',
     },
     read: { kind: 'done', value: [] },
   });
@@ -443,7 +443,10 @@ test('it refuses a message from another session that names an upload of this one
 
   const posted = await ctx.postFromLaptop([file]);
 
-  expect(posted).toMatchObject({ kind: 'refused', refusal: { kind: 'no-file', fileID: file } });
+  expect(posted).toMatchObject({
+    kind: 'invalid',
+    issues: [{ message: expect.stringContaining('no file you can open has this ID') }],
+  });
 });
 
 test('it reads a picture that you sent to a thread', async () => {
@@ -552,7 +555,7 @@ test("it lets neither of two signed-in devices open or post the other's upload, 
     openedByPhone: openedByPhone.status,
   }).toStrictEqual({
     openedByLaptop: 403,
-    postedByLaptop: 'refused',
+    postedByLaptop: 'invalid',
     messages: [],
     postedByPhone: 'done',
     openedByPhone: 200,
