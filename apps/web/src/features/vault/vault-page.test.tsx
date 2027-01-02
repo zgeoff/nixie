@@ -143,6 +143,29 @@ test.each([
   expect(globalThis.location.hash).toBe('');
 });
 
+test.each(['#vault-add-heading', '#vault-add-card-heading'])(
+  'it gives the focus to Add an item when you leave the fields that %s opened',
+  async (hash) => {
+    const ctx = setupTest();
+    const previous = globalThis.location.hash;
+
+    globalThis.location.hash = hash;
+
+    onTestFinished(() => {
+      globalThis.location.hash = previous;
+    });
+
+    const page = ctx.show();
+
+    await page.findByRole('dialog', { name: 'Add an item' });
+    await userEvent.keyboard('{Escape}');
+
+    await waitFor(() => {
+      expect(page.getByRole('button', { name: 'Add an item' })).toHaveFocus();
+    });
+  },
+);
+
 test('it links to the entries and each available section with focusable headings', async () => {
   const ctx = setupTest();
   const rendered = ctx.show();
@@ -742,6 +765,9 @@ test('it sets up your locks at the first lock, locks the entry, and shows the re
     { timeout: 4000 },
   );
 
+  // A browser takes the focus off a button that is really disabled.
+  expect(shown.rows.getByRole('button', { name: 'Lock' })).toHaveAttribute('aria-disabled', 'true');
+
   // nixie now has locks, and holds the copy that the page made for the code
   ctx.stub.updateValue('vault.lock', {});
 
@@ -767,9 +793,9 @@ test('it sets up your locks at the first lock, locks the entry, and shows the re
   gate.resolve();
 
   const code = await shown.rows.findByLabelText('Recovery code');
+  const unlock = await shown.rows.findByRole('button', { name: 'Unlock' });
 
-  await shown.rows.findByRole('button', { name: 'Unlock' });
-
+  expect(unlock).toHaveFocus();
   expect(scroll.mock.contexts).toSatisfyAny((target) => target.contains(code));
   expect(code.textContent).toMatch(/^(?:[A-Z2-7]{4} ){12}[A-Z2-7]{4}$/u);
 
