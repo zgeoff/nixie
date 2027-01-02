@@ -118,11 +118,12 @@ function InlineImage(props: FileViewProps): ReactNode {
 
   const opened = read.data?.kind === 'opened' ? read.data.file : undefined;
   const url = useBlobURL(opened);
+  const failure = read.error ?? (opened === undefined ? read.data : undefined);
 
-  if (read.isError || (read.data !== undefined && read.data.kind !== 'opened')) {
-    return (
+  const problem =
+    failure === undefined ? null : (
       <FileUnavailable
-        failure={read.error ?? read.data ?? { kind: 'missing' }}
+        failure={failure}
         isRetrying={read.isFetching}
         label={props.label}
         onRetry={() => {
@@ -131,10 +132,9 @@ function InlineImage(props: FileViewProps): ReactNode {
         retryLabel="Retry image"
       />
     );
-  }
 
   if (url === null || opened === undefined) {
-    return <Loading>{`${props.label} · Loading…`}</Loading>;
+    return problem ?? <Loading>{`${props.label} · Loading…`}</Loading>;
   }
 
   return (
@@ -147,7 +147,7 @@ function InlineImage(props: FileViewProps): ReactNode {
       >
         <img alt={props.file.name} className={inlineImage} src={url} />
       </PictureButton>
-      <Note>{props.label}</Note>
+      {problem ?? <Note>{props.label}</Note>}
       {isOpen ? (
         <ImageViewer
           file={opened}

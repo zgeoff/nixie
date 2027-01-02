@@ -32,13 +32,14 @@ export function useSubjectNameReads(subjects: readonly SubjectRef[]): readonly S
           namer === null ? Promise.resolve(null) : namer.name(subject, read),
         enabled: namer !== null,
         staleTime: Number.POSITIVE_INFINITY,
+        meta: { hidesOldOnFailure: true },
       };
     }),
   });
 
   return subjects.map((subject, index) => {
     const name = reads[index];
-    const text = name === undefined || name.isError ? null : name.data;
+    const text = name?.data;
 
     return {
       text: text ?? formatSubject(subject),

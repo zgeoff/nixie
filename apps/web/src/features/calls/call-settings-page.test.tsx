@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { reconnectBrowser } from '../../system/test-utils/reconnect-browser.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { CallSettingsPage } from './call-settings-page.tsx';
 import { IncomingCalls, IncomingCallsShortcut } from './incoming-calls.tsx';
@@ -308,4 +309,19 @@ test('it waits for a voice service before showing Do not disturb in session cont
   }
 
   await page.findByRole('switch', { name: 'Do not disturb', checked: false });
+});
+
+test('it keeps the Do not disturb switch of the session controls when reading it again fails', async () => {
+  const ctx = setupTest();
+  const page = renderWithRouter(<IncomingCallsShortcut />, { nixie: ctx.nixie });
+
+  await page.findByRole('switch', { name: 'Do not disturb' });
+
+  ctx.stub.updateResult('calls.read', { kind: 'unreachable', operation: 'calls.read' });
+
+  reconnectBrowser();
+
+  await page.findByText(/^The calls setting did not load\./u);
+
+  expect(page.getByRole('switch', { name: 'Do not disturb' })).toBeVisible();
 });

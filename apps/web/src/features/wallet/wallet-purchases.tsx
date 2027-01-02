@@ -14,18 +14,18 @@ export function WalletPurchases(): ReactNode {
   const [visitID] = useState(() => crypto.randomUUID());
   const read = useInfiniteQuery(buildPurchasesQuery(nixie, visitID));
 
-  if (read.isError && !read.isFetchNextPageError) {
-    return <ReadProblem read={read}>The purchases did not load.</ReadProblem>;
-  }
+  const problem = read.isFetchNextPageError ? null : (
+    <ReadProblem read={read}>The purchases did not load.</ReadProblem>
+  );
 
   if (read.data === undefined) {
-    return <Loading>Loading the purchases…</Loading>;
+    return read.isError ? problem : <Loading>Loading the purchases…</Loading>;
   }
 
   const purchases = read.data.pages.flatMap((page) => page.purchases);
 
   if (purchases.length === 0) {
-    return <Empty>nixie hasn’t made any purchases yet.</Empty>;
+    return read.isError ? problem : <Empty>nixie hasn’t made any purchases yet.</Empty>;
   }
 
   const details = new Map(
@@ -36,6 +36,7 @@ export function WalletPurchases(): ReactNode {
 
   return (
     <>
+      {problem}
       <List aria-label="Purchases">
         {purchases.map((purchase) => (
           <PurchaseRow

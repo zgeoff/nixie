@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { waitFor } from '@zgeoff/testing';
@@ -10,6 +10,7 @@ import {
   skillsModule,
 } from '../../modules/index.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { reconnectBrowser } from '../../system/test-utils/reconnect-browser.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { AgentsPage } from './agents-page.tsx';
 
@@ -1279,4 +1280,55 @@ test('it goes to the page heading when the name you saved no longer matches', as
   });
 
   expect(page.getByRole('heading', { name: 'Agents' })).toHaveFocus();
+});
+
+test('it keeps the default model and the skills you can pick when reading them again fails', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agents.list', {
+    defaultAgentID: 'one',
+    agents: [
+      {
+        agentID: 'one',
+        name: 'Hazel',
+        state: 'active',
+        tools: [],
+        memory: true,
+        model: null,
+        skills: ['etch'],
+      },
+    ],
+  });
+
+  const readSkills = mock<() => Promise<{ value: string; label: string }[]>>()
+    .mockResolvedValueOnce([{ value: 'glaze', label: 'Glazing' }])
+    .mockRejectedValue(new TypeError('Failed to fetch'));
+
+  const readModel = mock<() => Promise<string>>()
+    .mockResolvedValueOnce('skylark')
+    .mockRejectedValue(new TypeError('Failed to fetch'));
+
+  const page = renderWithRouter(
+    <AgentsPage
+      sources={{
+        skills: { operation: 'skills.list', read: readSkills },
+        model: { operation: 'models.read', read: readModel },
+      }}
+    />,
+    { modules: [skillsModule, modelsModule], nixie: ctx.stub.nixie },
+  );
+
+  await page.findByText('Default (skylark)');
+  await ctx.user.click(page.getByRole('button', { name: 'Edit Hazel' }));
+
+  const dialog = within(page.getByRole('dialog'));
+
+  await dialog.findByRole('checkbox', { name: 'Glazing' });
+
+  reconnectBrowser();
+
+  await dialog.findByText(/^The choices did not load\./u);
+
+  expect(dialog.getByRole('checkbox', { name: 'Glazing' })).toBeVisible();
+  expect(page.getAllByText('Default (skylark)', { ignore: 'option' })).toHaveLength(1);
 });

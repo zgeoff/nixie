@@ -4,6 +4,7 @@ import { userEvent } from '@testing-library/user-event';
 import type { WebModule } from '../modules/types.ts';
 import { buildMockActionRecord } from '../test-utils/build-mock-action-record.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
+import { reconnectBrowser } from '../test-utils/reconnect-browser.ts';
 import { render } from '../test-utils/render.tsx';
 import { ActionContents } from './action-contents.tsx';
 import type { ActionRecord } from './types.ts';
@@ -334,4 +335,24 @@ test('it keeps the action input when its result expired', async () => {
 
   expect(rendered.getByRole('region', { name: 'Input' })).toHaveTextContent('a = 9');
   expect(rendered.getByRole('button', { name: 'Tool actions' })).toBeVisible();
+});
+
+test('it keeps what an action was given and returned when reading it again fails', async () => {
+  const ctx = setupTest();
+
+  const rendered = render(<ActionContents actionID="action-1" shows="input-and-result" />, {
+    nixie: ctx.stub.nixie,
+  });
+
+  await rendered.findByText('nine', { exact: false });
+
+  ctx.stub.updateResult('kernel.result', { kind: 'unreachable', operation: 'kernel.result' });
+
+  reconnectBrowser();
+
+  await rendered.findByText(/^This did not load\./u);
+
+  expect(rendered.getByRole('region', { name: 'Input' })).toHaveTextContent('a = 9');
+  expect(rendered.getByRole('region', { name: 'Result' })).toHaveTextContent('nine');
+  expect(rendered.getByRole('button', { name: 'Try again' })).toBeVisible();
 });

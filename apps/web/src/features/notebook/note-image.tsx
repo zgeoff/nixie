@@ -27,7 +27,7 @@ export function NoteImage(props: NoteImageProps): ReactNode {
   const opened = read.data?.kind === 'opened' ? read.data.file : undefined;
   const url = useBlobURL(opened);
 
-  if (read.isError || (read.data !== undefined && read.data.kind !== 'opened')) {
+  if (opened === undefined && !read.isPending) {
     return <Badge tone="plain">Picture unavailable</Badge>;
   }
 

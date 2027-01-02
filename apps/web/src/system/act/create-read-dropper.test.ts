@@ -127,3 +127,40 @@ test('it lets a page with its own live reader finish a pending request', async (
 
   await expect(pending).resolves.toBe('A row of lavender');
 });
+
+test.each([
+  { title: 'empties a shown read that asks for it', isDropped: true, hides: true, kept: undefined },
+  {
+    title: 'keeps a shown read that does not ask',
+    isDropped: true,
+    hides: false,
+    kept: 'old words',
+  },
+  { title: 'keeps a read that was not dropped', isDropped: false, hides: true, kept: 'old words' },
+])('it $title when the next read fails', async (row) => {
+  const ctx = setupTest();
+
+  ctx.queryClient.setQueryData(['beds'], 'old words');
+
+  const observer = new QueryObserver<string>(ctx.queryClient, {
+    queryKey: ['beds'],
+    queryFn: () => Promise.reject(new Error('the shed is locked')),
+    staleTime: Number.POSITIVE_INFINITY,
+    meta: { hidesOldOnFailure: row.hides },
+  });
+
+  onTestFinished(observer.subscribe(() => {}));
+
+  if (row.isDropped) {
+    ctx.dropper.dropOldReads(['beds']);
+  }
+
+  await ctx.queryClient.invalidateQueries({ queryKey: ['beds'] });
+
+  const shown = observer.getCurrentResult();
+
+  expect({ data: shown.data, isError: shown.isError }).toStrictEqual({
+    data: row.kept,
+    isError: true,
+  });
+});

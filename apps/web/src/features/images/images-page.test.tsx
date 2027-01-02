@@ -14,6 +14,7 @@ import { LiveProvider } from '../../system/live/live-provider.tsx';
 import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
 import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { reconnectBrowser } from '../../system/test-utils/reconnect-browser.ts';
 import { registerStubIntersectionObserver } from '../../system/test-utils/register-stub-intersection-observer.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { pickField } from '../../system/utils/pick-field.ts';
@@ -1287,4 +1288,34 @@ test('it keeps forgotten edit names out of view while reopening the list', async
   await rendered.findByText('No saved edits of this image.');
 
   expect(stale).toBeNull();
+});
+
+test('it keeps the edits of an image on screen when reading them again fails', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
+
+  ctx.updateValueByInput('images.list', (input) => ({
+    images:
+      pickField(input, 'fromImageID') === 'pond'
+        ? [ctx.buildListed('swan', 'Swan', { fromImageID: 'pond' })]
+        : [],
+    next: null,
+  }));
+
+  const rendered = ctx.show('/images?image=pond');
+
+  const button = await rendered.findByText('Edits');
+
+  await user.click(button);
+  await rendered.findByRole('link', { name: 'Swan' });
+
+  ctx.updateResult('images.list', { kind: 'unreachable', operation: 'images.list' });
+
+  reconnectBrowser();
+
+  await rendered.findByText(/^The edits did not load\./u);
+
+  expect(rendered.getByRole('link', { name: 'Swan' })).toBeVisible();
 });

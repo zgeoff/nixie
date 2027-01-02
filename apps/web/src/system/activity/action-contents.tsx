@@ -57,7 +57,7 @@ const code = css({
 });
 
 // What one action was given and what came back. It reads as it mounts and keeps nothing once it goes.
-// A failed read hides what came before it, since a forget may have been what set it off.
+// A failed read keeps what came before it, except after a forget.
 export function ActionContents(props: ActionContentsProps): ReactNode {
   const nixie = useNixieClient();
   const modules = useWebModules();
@@ -80,6 +80,7 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
       return contentsRead;
     },
     gcTime: 0,
+    meta: { hidesOldOnFailure: true },
   });
 
   // An action that you approved keeps its asked result until it ends. Only its record says that no
@@ -95,13 +96,10 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
   });
 
   const isWaiting = isAsked && record.isSuccess && record.data.records[0]?.result === 'asked';
-
-  if (read.isError) {
-    return <ReadProblem read={read}>This did not load.</ReadProblem>;
-  }
+  const problem = <ReadProblem read={read}>This did not load.</ReadProblem>;
 
   if (read.data === undefined || (isAsked && !record.isFetchedAfterMount)) {
-    return <Loading>Loading…</Loading>;
+    return read.isError ? problem : <Loading>Loading…</Loading>;
   }
 
   const standing = isAsked && !isWaiting ? { ...read.data, result: null } : read.data;
@@ -126,6 +124,7 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
 
   return (
     <Stack>
+      {problem}
       {props.offersForget === true ? (
         <div className={tool}>
           <span>Tool</span>

@@ -25,6 +25,7 @@ export function EditList(props: EditListProps): ReactNode {
 
   const edits = useInfiniteQuery({
     gcTime: 0,
+    meta: { hidesOldOnFailure: true },
     queryKey: [...buildOperationKey('images.list'), 'pages', 'edits', imageID],
     queryFn: (context) =>
       runRead(
@@ -42,19 +43,20 @@ export function EditList(props: EditListProps): ReactNode {
     getNextPageParam: (part) => part.next,
   });
 
-  if (edits.isPending) {
-    return <Loading>Looking for edits…</Loading>;
+  const problem = edits.isFetchNextPageError ? null : (
+    <ReadProblem read={edits}>The edits did not load.</ReadProblem>
+  );
+
+  if (edits.data === undefined) {
+    return edits.isError ? problem : <Loading>Looking for edits…</Loading>;
   }
 
-  if (edits.isError && !edits.isFetchNextPageError) {
-    return <ReadProblem read={edits}>The edits did not load.</ReadProblem>;
-  }
-
-  const rows = edits.data?.pages.flatMap((part) => part.images) ?? [];
+  const rows = edits.data.pages.flatMap((part) => part.images);
 
   return (
     <>
-      {rows.length === 0 && !edits.hasNextPage ? (
+      {problem}
+      {rows.length === 0 && !edits.hasNextPage && !edits.isError ? (
         <Empty>No saved edits of this image.</Empty>
       ) : null}
       <List aria-label="Edits" density="compact">

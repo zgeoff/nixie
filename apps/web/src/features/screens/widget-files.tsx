@@ -17,46 +17,48 @@ export interface WidgetFilesProps {
 export function WidgetFiles(props: WidgetFilesProps): ReactNode {
   const nixie = useNixieClient();
 
-  const read = useQuery(
-    buildOperationQuery(nixie, 'screens.read-widget', {
+  const read = useQuery({
+    ...buildOperationQuery(nixie, 'screens.read-widget', {
       widgetID: props.widgetID,
       revision: props.revision,
     }),
-  );
+    meta: { hidesOldOnFailure: true },
+  });
 
-  if (read.isPending) {
-    return <Loading>Loading the files…</Loading>;
-  }
+  const problem = <ReadProblem read={read}>The files did not load.</ReadProblem>;
 
-  if (read.isError) {
-    return <ReadProblem read={read}>The files did not load.</ReadProblem>;
+  if (read.data === undefined) {
+    return read.isError ? problem : <Loading>Loading the files…</Loading>;
   }
 
   const files = read.data.kind === 'files' ? read.data.files : [];
 
   if (files.length === 0) {
-    return <Empty>No files in this revision.</Empty>;
+    return read.isError ? problem : <Empty>No files in this revision.</Empty>;
   }
 
   return (
-    <List aria-label="Files" density="compact">
-      {files.map((file) =>
-        isText(file.mediaType) ? (
-          <WidgetFile
-            key={file.path}
-            path={file.path}
-            revision={props.revision}
-            widgetID={props.widgetID}
-          />
-        ) : (
-          <Row
-            facts={`${file.mediaType}, ${String(file.bytes)} bytes`}
-            key={file.path}
-            title={file.path}
-          />
-        ),
-      )}
-    </List>
+    <>
+      {problem}
+      <List aria-label="Files" density="compact">
+        {files.map((file) =>
+          isText(file.mediaType) ? (
+            <WidgetFile
+              key={file.path}
+              path={file.path}
+              revision={props.revision}
+              widgetID={props.widgetID}
+            />
+          ) : (
+            <Row
+              facts={`${file.mediaType}, ${String(file.bytes)} bytes`}
+              key={file.path}
+              title={file.path}
+            />
+          ),
+        )}
+      </List>
+    </>
   );
 }
 
@@ -98,40 +100,42 @@ const languages = new Map<string, 'html' | 'css' | 'javascript' | 'json'>([
 function WidgetText(props: WidgetFileProps): ReactNode {
   const nixie = useNixieClient();
 
-  const read = useQuery(
-    buildOperationQuery(nixie, 'screens.read-widget', {
+  const read = useQuery({
+    ...buildOperationQuery(nixie, 'screens.read-widget', {
       widgetID: props.widgetID,
       revision: props.revision,
       path: props.path,
     }),
-  );
+    meta: { hidesOldOnFailure: true },
+  });
 
-  if (read.isPending) {
-    return <Loading>Loading the text…</Loading>;
-  }
+  const problem = <ReadProblem read={read}>The text did not load.</ReadProblem>;
 
-  if (read.isError) {
-    return <ReadProblem read={read}>The text did not load.</ReadProblem>;
+  if (read.data === undefined) {
+    return read.isError ? problem : <Loading>Loading the text…</Loading>;
   }
 
   const file = read.data.kind === 'file' ? read.data : null;
   const text = file?.text ?? file?.copiedText;
 
   if (text === null || text === undefined) {
-    return <Empty>This file has no readable text.</Empty>;
+    return read.isError ? problem : <Empty>This file has no readable text.</Empty>;
   }
 
   const label = `Text of ${props.path}`;
   const extension = props.path.split('.').at(-1)?.toLowerCase() ?? '';
   const language = languages.get(extension);
 
-  if (language !== undefined) {
-    return <ScriptText text={text} language={language} label={label} />;
-  }
-
   return (
-    <CodeBlock label={label}>
-      <SourceCode text={text} language={extension} />
-    </CodeBlock>
+    <>
+      {problem}
+      {language === undefined ? (
+        <CodeBlock label={label}>
+          <SourceCode text={text} language={extension} />
+        </CodeBlock>
+      ) : (
+        <ScriptText text={text} language={language} label={label} />
+      )}
+    </>
   );
 }

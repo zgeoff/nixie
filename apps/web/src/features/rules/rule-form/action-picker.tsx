@@ -1,6 +1,6 @@
-import { Loading, ReadFailure } from '@heynixie/design-system';
+import { Loading } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { describeRequestError } from '../../../system/errors/describe-request-error.ts';
+import { ReadProblem } from '../../../system/act/read-problem.tsx';
 import { ChoiceList } from './choice-list.tsx';
 import { formatActionGroup } from './format-action-group.ts';
 import { PickerDialog } from './picker-dialog.tsx';
@@ -29,17 +29,12 @@ function ActionList(props: ActionPickerProps): ReactNode {
   return (
     <>
       <p>An effect covers every operation listed under it.</p>
-      {listed.isLoading ? <Loading>Loading actions…</Loading> : null}
-      {listed.error === null ? null : (
-        <ReadFailure
-          isRetrying={false}
-          onRetry={() => {
-            void listed.refetch();
-          }}
-          reason={describeRequestError(listed.error)}
-        >
+      {listed.isLoading ? (
+        <Loading>Loading actions…</Loading>
+      ) : (
+        <ReadProblem read={listed.read}>
           Actions did not load. You can still enter effects manually.
-        </ReadFailure>
+        </ReadProblem>
       )}
       <ChoiceList
         choices={listed.current

@@ -9,6 +9,7 @@ import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts'
 import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
+import { reconnectBrowser } from '../../system/test-utils/reconnect-browser.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import type { WireEvent } from '../../system/types.ts';
 import { buildMomentsModule } from './build-moments-module.tsx';
@@ -1513,4 +1514,55 @@ test('it keeps a failed link visible after the memory search changes', async () 
 
   expect(alert).toHaveTextContent('The change did not save.');
   expect(rendered.queryByText('Water the roses.')).toBeNull();
+});
+
+test.each([
+  {
+    title: 'keeps the memories it found when the same search fails again',
+    eventKind: 'garden.watered',
+    shown: 1,
+  },
+  {
+    title: 'drops the memories it found when the read after a forget fails',
+    eventKind: 'events.erased',
+    shown: 0,
+  },
+])('it $title', async (row) => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('moments.find-items', {
+    items: [{ subject: { type: 'memory.item', id: 'item-2' }, words: 'The roses need shade' }],
+  });
+
+  const rendered = ctx.open();
+
+  const pick = await rendered.findByRole('button', { name: 'Link a memory' });
+
+  await ctx.user.click(pick);
+
+  await ctx.user.type(
+    rendered.getByRole('searchbox', { name: 'Words in the memory' }),
+    'garden{Enter}',
+  );
+
+  await rendered.findByText('The roses need shade');
+
+  ctx.stub.updateResult('moments.find-items', {
+    kind: 'unreachable',
+    operation: 'moments.find-items',
+  });
+
+  await ctx.pushEvent(row.eventKind, {
+    subject: { type: 'memory.item', id: 'item-2' },
+  });
+
+  await waitFor(() => {
+    ctx.timer.advance(burstQuietMs);
+
+    reconnectBrowser();
+
+    expect(rendered.getByText(/^The search did not finish\./u)).toBeVisible();
+  });
+
+  expect(rendered.queryAllByText('The roses need shade')).toHaveLength(row.shown);
 });

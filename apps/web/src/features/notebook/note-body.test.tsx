@@ -1,7 +1,9 @@
 import { expect, mock, test } from 'bun:test';
 import type { OpenedFile } from '@heynixie/contract';
+import { act, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { reconnectBrowser } from '../../system/test-utils/reconnect-browser.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { NoteBody } from './note-body.tsx';
 
@@ -65,4 +67,28 @@ test('it says that a picture nixie no longer stores is unavailable', async () =>
   });
 
   await expect(rendered.findByText('Picture unavailable')).resolves.toBeVisible();
+});
+
+test('it keeps a picture on screen when reading it again fails', async () => {
+  const nixie = buildStubNixie({}).nixie;
+
+  const openFile = mock<(file: string) => Promise<OpenedFile>>()
+    .mockResolvedValueOnce({ kind: 'opened', file: new File(['x'], 'plan.png') })
+    .mockRejectedValue(new TypeError('Failed to fetch'));
+
+  const rendered = render(<NoteBody checked={null} text="![the plan](image:file-1)" />, {
+    nixie: { ...nixie, client: { ...nixie.client, openFile } },
+  });
+
+  await rendered.findByRole('img', { name: 'the plan' });
+
+  reconnectBrowser();
+
+  await waitFor(() => {
+    expect(openFile).toHaveBeenCalledTimes(2);
+  });
+
+  await act(() => Promise.resolve());
+
+  expect(rendered.getByRole('img', { name: 'the plan' })).toBeVisible();
 });
