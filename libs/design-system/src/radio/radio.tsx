@@ -28,10 +28,12 @@ const choiceStyles = css({
 const inputStyles = css({
   appearance: 'none',
   cursor: 'inherit',
+  height: 'full',
   inset: '0',
   margin: '0',
   outline: 'none',
   position: 'absolute',
+  width: 'full',
 });
 
 const circleStyles = css({
