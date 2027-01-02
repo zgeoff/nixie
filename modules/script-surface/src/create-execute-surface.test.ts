@@ -8,7 +8,7 @@ import type {
   ToolUse,
   ToolWording,
 } from '@heynixie/agent';
-import { createSurfaceHost, openSurfaces } from '@heynixie/agent/test-utils';
+import { buildFakeFiles, createSurfaceHost, openSurfaces } from '@heynixie/agent/test-utils';
 import { createKernelPorts } from '@heynixie/kernel';
 import type { Actor } from '@heynixie/kernel';
 import {
@@ -140,7 +140,11 @@ async function setupTest(listShownItems?: CreateExecuteSurfaceOptions['listShown
     kernelPorts = createKernelPorts();
 
     const toolWording = wording.tools;
-    const words = createModelWords({ readZone: () => Promise.resolve(place.zone), files: null });
+
+    const words = createModelWords({
+      readZone: () => Promise.resolve(place.zone),
+      files: buildFakeFiles(),
+    });
 
     // A script's answers are worded in the write that keeps them.
     const heardWords = {
@@ -298,6 +302,7 @@ async function setupTest(listShownItems?: CreateExecuteSurfaceOptions['listShown
       toolWording,
       readContext: () => Promise.resolve([]),
       words,
+      files: buildFakeFiles(),
       ownerName: 'your human',
       appVersion: '2.0.0',
       outage: null,

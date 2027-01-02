@@ -12,8 +12,8 @@ import { resolveShownFiles } from './resolve-shown-files.ts';
 export interface OutputReads {
   readonly shortIDs: BoundShortIDs;
 
-  // The type of a file's subject, or null for a nixie that keeps no files.
-  readonly fileType: string | null;
+  // The type of a file's subject.
+  readonly fileType: string;
   readonly readZone: () => Promise<string>;
   readonly times: 'shown' | 'exact';
   readonly names: 'shown' | 'own';

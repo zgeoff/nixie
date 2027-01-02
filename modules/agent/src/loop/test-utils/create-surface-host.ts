@@ -4,6 +4,7 @@ import type { ThreadFiles } from '../../types.ts';
 import { bindShortIDs } from '../../words/bind-short-ids.ts';
 import { createModelWords } from '../../words/create-model-words.ts';
 import type { ModelWords } from '../../words/types.ts';
+import { buildFakeFiles } from './build-fake-files.ts';
 
 export interface SurfaceHostParts {
   // A started host, or anything that reads as one does.
@@ -37,7 +38,7 @@ export function createSurfaceHost(parts: SurfaceHostParts): WordsHost {
     parts.words ??
     createModelWords({
       readZone: () => Promise.resolve(parts.zone ?? 'UTC'),
-      files: parts.files ?? null,
+      files: parts.files ?? buildFakeFiles(),
     });
 
   words[bindShortIDs](parts.host.shortIDs);

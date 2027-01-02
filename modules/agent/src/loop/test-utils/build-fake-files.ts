@@ -14,8 +14,8 @@ export interface FakeFile {
   readonly isUnnamed?: true;
 }
 
-// Files in memory. Remove one from the map to forget it.
-export function buildFakeFiles(files: ReadonlyMap<string, FakeFile>): ThreadFiles {
+// Files in memory, none when left out. Remove one from the map to forget it.
+export function buildFakeFiles(files: ReadonlyMap<string, FakeFile> = new Map()): ThreadFiles {
   return {
     subjectType: 'files.file',
     readInfo: (fileID) =>

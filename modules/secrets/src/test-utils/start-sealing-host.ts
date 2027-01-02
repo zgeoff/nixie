@@ -3,6 +3,7 @@ import type { WiredTx } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { KeyHolder } from '../key-holder/types.ts';
 import { secrets } from '../service/secrets.ts';
+import { buildTestBrowsers } from './build-test-browsers.ts';
 import { readStoreRows } from './read-store-rows.ts';
 
 const PASSWORD = {
@@ -44,7 +45,7 @@ export async function startSealingHost() {
   });
 
   const passwords = kit.uses.passwords;
-  const service = secrets.create({ alsoKnown, keyHolder });
+  const service = secrets.create({ browsers: buildTestBrowsers(), alsoKnown, keyHolder });
 
   const host = await startTestHost({
     features: [kit.feature({ operations: {} })],
@@ -78,7 +79,10 @@ export async function startSealingHost() {
         uses: { passwords: secrets.use(PASSWORD) },
       });
 
-      return host.restart([plain.feature({ operations: {} })], [secrets.create({ alsoKnown })]);
+      return host.restart(
+        [plain.feature({ operations: {} })],
+        [secrets.create({ browsers: buildTestBrowsers(), alsoKnown })],
+      );
     },
   };
 }

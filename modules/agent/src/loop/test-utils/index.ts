@@ -1,3 +1,4 @@
+export { buildFakeFiles } from './build-fake-files.ts';
 export { buildMenuSurface } from './build-menu-surface.ts';
 export { buildScriptedProvider } from './build-scripted-provider.ts';
 

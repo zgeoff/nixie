@@ -8,6 +8,7 @@ import { secrets } from '../service/secrets.ts';
 import { buildPlainNetwork } from './build-plain-network.ts';
 import { buildPurse } from './build-purse.ts';
 import { buildReadResponse } from './build-read-response.ts';
+import { buildTestBrowsers } from './build-test-browsers.ts';
 import { createMailFeature } from './create-mail-feature.ts';
 import { createStandInBrowser } from './create-stand-in-browser.ts';
 import { openWorkWeb } from './open-work-web.ts';
@@ -73,7 +74,7 @@ async function setupTest() {
   const mountedSecrets = new Set<string>();
 
   const create = () => {
-    const service = secrets.create({ alsoKnown: mountedSecrets });
+    const service = secrets.create({ browsers: buildTestBrowsers(), alsoKnown: mountedSecrets });
 
     latest.unsealing = service.unsealing;
 

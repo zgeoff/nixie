@@ -75,7 +75,7 @@ async function readDetail(run: StepRun, ended: LoopRecord): Promise<string | nul
 
 // The pictures of the request that the model refused, which the same records give again.
 function pickHeldPictures(run: StepRun): TurnFailureFacts['pictures'] {
-  const limit = run.runtime.files === null ? null : run.runtime.pictureLimit;
+  const limit = run.runtime.pictureLimit;
   const plan = pickPicturePlan(pickSentRecords(dropOmittedTurns(run.records)), limit);
 
   const count = run.records

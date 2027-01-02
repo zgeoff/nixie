@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { openGuestProxies } from '@heynixie/network';
 import { askProxy } from '@heynixie/network/test-utils';
 import { secrets } from '@heynixie/secrets';
+import { buildTestBrowsers } from '@heynixie/secrets/test-utils';
 import { makeGuestScan } from './make-guest-scan.ts';
 import { startTypingHost } from './test-utils/start-typing-host.ts';
 
@@ -29,7 +30,10 @@ function setupTest() {
 
     // The port of a proxy that scans for the kept value with the real scanner.
     startProxy: async (kept: string) => {
-      const secretsService = secrets.create({ alsoKnown: new Set([kept]) });
+      const secretsService = secrets.create({
+        browsers: buildTestBrowsers(),
+        alsoKnown: new Set([kept]),
+      });
 
       const proxy = await proxies.start({
         scan: makeGuestScan(secretsService.scanText, () => 'no value was typed'),
@@ -50,6 +54,7 @@ test.each([
   { part: 'body', request: { body: 'marrowfat-kept-7' }, isPage: false },
 ])('it refuses a request with a kept value in its $part', (row) => {
   const secretsService = secrets.create({
+    browsers: buildTestBrowsers(),
     alsoKnown: new Set(['marrowfat-kept-7']),
   });
 
@@ -155,6 +160,7 @@ test.each([
 
 test('it passes a page whose path holds the letters of a kept value in another case', () => {
   const secretsService = secrets.create({
+    browsers: buildTestBrowsers(),
     alsoKnown: new Set(['Marrowfat-Kept-7']),
   });
 
@@ -169,7 +175,11 @@ test('it passes a page whose path holds the letters of a kept value in another c
 });
 
 test('it passes a command request with a token that nixie does not keep', () => {
-  const service = secrets.create({ alsoKnown: new Set(['marrowfat-kept-7']) });
+  const service = secrets.create({
+    browsers: buildTestBrowsers(),
+    alsoKnown: new Set(['marrowfat-kept-7']),
+  });
+
   const scan = makeGuestScan(service.scanText, () => 'no value was typed');
   const fixture = ['z8X3m2Q', '7v5N4w9'].join('');
 

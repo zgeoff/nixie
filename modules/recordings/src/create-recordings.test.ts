@@ -16,6 +16,7 @@ import {
   waitForQuiet,
 } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
+import { buildTestBrowsers } from '@heynixie/secrets/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { createRecordings } from './create-recordings.ts';
@@ -40,7 +41,7 @@ async function setupTest() {
     });
 
     const shed = createShed();
-    const keeper = secrets.create({ alsoKnown: new Set() });
+    const keeper = secrets.create({ browsers: buildTestBrowsers(), alsoKnown: new Set() });
 
     const filesService = files.create({
       storage: outside.storage,

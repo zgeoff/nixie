@@ -10,8 +10,8 @@ import { collectFileSlots } from './collect-file-slots.ts';
 export interface InputReads {
   readonly shortIDs: BoundShortIDs;
 
-  // The type of a file's subject, or null for a nixie that keeps no files.
-  readonly fileType: string | null;
+  // The type of a file's subject.
+  readonly fileType: string;
   readonly readZone: () => Promise<string>;
 }
 

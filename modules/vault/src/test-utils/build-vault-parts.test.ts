@@ -11,6 +11,7 @@ import {
   startInstalledHost,
 } from '@heynixie/kernel/test-utils';
 import { secrets } from '@heynixie/secrets';
+import { buildTestBrowsers } from '@heynixie/secrets/test-utils';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import { sql } from 'kysely';
@@ -51,7 +52,11 @@ async function setupTest() {
       readActionWork: ports.readActionWork,
     });
 
-    const service = secrets.create({ alsoKnown, keyHolder: vault.keyHolder });
+    const service = secrets.create({
+      browsers: buildTestBrowsers(),
+      alsoKnown,
+      keyHolder: vault.keyHolder,
+    });
 
     return { vault, service, services: [service, ...parts.services] as const };
   };

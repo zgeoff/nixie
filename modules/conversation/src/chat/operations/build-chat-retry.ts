@@ -25,7 +25,7 @@ export function buildChatRetry(
   chat: ChatThread,
   options: Pick<CreateConversationOptions, 'ownerName' | 'ordinary'>,
 ) {
-  const agentType = options.ordinary?.agentSubjectType;
+  const agentType = options.ordinary.agentSubjectType;
   const agentID = agentType === undefined ? z.string().min(1) : field.id(agentType);
 
   return kit.operation({

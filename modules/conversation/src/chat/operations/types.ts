@@ -24,7 +24,7 @@ export interface ChatThread {
   // The inbox of each agent that can take a turn in the thread now.
   readonly readTurnInboxIDs: (wired: WiredRead, threadID: string) => Promise<readonly string[]>;
 
-  // The agents that take part in the thread now, none where the distribution has no such list.
+  // The agents that take part in the thread now.
   readonly readParticipants: (
     wired: WiredRead,
     threadID: string,

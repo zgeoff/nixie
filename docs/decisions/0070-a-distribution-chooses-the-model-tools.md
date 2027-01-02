@@ -1,7 +1,7 @@
 # 0070: A distribution chooses the tool sets its model uses
 
 - Date: 2026-12-17
-- Updated: 2026-12-24
+- Updated: 2027-01-03
 - Decided by: the user
 - Status: decided
 
@@ -12,10 +12,9 @@ operation, or `execute` and the two tools that go with it, for scripts. Each too
 itself, and none knows of another. A distribution lists the ones it wants, and a tool set that it
 leaves out leaves nothing behind.
 
-The standard distribution lists both, because it shows everything that nixie can do. The small
-distribution lists `execute` alone. Only a test lists the regular tools alone. Tests use each of
-these three choices in both distributions, and adding another tool set changes neither the regular
-tools nor `execute`.
+The standard distribution lists both, because it shows everything that nixie can do. Only a test
+lists one of them alone. Tests use each of these three choices, and adding another tool set changes
+neither the regular tools nor `execute`.
 
 ## Why
 
@@ -32,4 +31,3 @@ tools nor `execute`.
 | `execute` as the only way in, for every distribution | It commits every distribution to an untested path.                                              |
 | regular tools as the only way in                     | They alone can hide a flaw in a contract.                                                       |
 | `execute` added on top of the regular tools          | It hides tools that were built anyway, and shows the operations of scripts as three more tools. |
-| both tool sets in every distribution                 | No app then proves that a tool set stands by itself.                                            |

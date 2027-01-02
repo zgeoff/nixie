@@ -3,6 +3,7 @@ import { defineFeature } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { secrets } from '../service/secrets.ts';
 import type { Binding } from '../types.ts';
+import { buildTestBrowsers } from './build-test-browsers.ts';
 import { seedSignIn } from './seed-sign-in.ts';
 
 test('it keeps the sign-in beside the sites that the secret has', async () => {
@@ -15,7 +16,7 @@ test('it keeps the sign-in beside the sites that the secret has', async () => {
 
   const host = await startTestHost({
     features: [kit.feature({ operations: {} })],
-    services: [secrets.create({ alsoKnown: new Set() })],
+    services: [secrets.create({ browsers: buildTestBrowsers(), alsoKnown: new Set() })],
   });
 
   const sites = {

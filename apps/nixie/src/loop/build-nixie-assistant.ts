@@ -39,7 +39,7 @@ import { buildNixieInspection } from './build-nixie-inspection.ts';
 import { buildNixieInstructions } from './build-nixie-instructions.ts';
 import { buildNixiePromptPorts } from './build-nixie-prompt-ports.ts';
 import { buildNixieThreads } from './build-nixie-threads.ts';
-import { buildNixieTimedInput } from './build-nixie-timed-input.ts';
+import { buildNixieTriggerTargets } from './build-nixie-trigger-targets.ts';
 import { buildNixieWorkingLine } from './build-nixie-working-line.ts';
 import { collectNixieOperations } from './collect-nixie-operations.ts';
 import { SCRIPT_EXAMPLE, STARTS_LOADED } from './constants.ts';
@@ -70,7 +70,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       threading.readInboxTriggers(wired, participant.inboxID),
   });
 
-  const timed = buildNixieTimedInput(
+  const triggerTargets = buildNixieTriggerTargets(
     (): ReturnType<typeof createConversation>['ordinary'] => chatting.ordinary,
     {
       ownerName,
@@ -90,7 +90,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readOrdinary: (): ReturnType<typeof createConversation>['ordinary'] => chatting.ordinary,
     readRegistry: (): ReturnType<typeof buildNixieAgents> => registry,
     readWakeLimit: (wired): Promise<number> => chatting.readWakeLimit(wired),
-    triggerTargets: timed.triggerTargets,
+    triggerTargets,
     scrubText: needs.secretsService.scrubText,
     giveFiles: needs.files.give,
     wordRecent: (wired, recent, threadID): Promise<string | null> =>
@@ -288,11 +288,11 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readWaitingQuestions: needs.readWaitingQuestions,
     readRetirementWork: async (wired, agentID) => {
       const schedules = await chatting.readSchedulesForAgent(wired, agentID);
-      const memberships = await chatting.ordinary?.readAgentMemberships(wired, agentID);
+      const memberships = await chatting.ordinary.readAgentMemberships(wired, agentID);
 
       const triggers: { id: string; label: string; text: string }[] = [];
 
-      for (const membership of memberships ?? []) {
+      for (const membership of memberships) {
         for (const trigger of await threading.readInboxTriggers(wired, membership.inboxID)) {
           triggers.push({
             id: trigger.triggerID,
@@ -315,11 +315,11 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       await needs.onRetireAgent(wired, agentID);
       await chatting.cancelSchedulesForAgent(wired, agentID);
 
-      const memberships = await chatting.ordinary?.readAgentMemberships(wired, agentID);
+      const memberships = await chatting.ordinary.readAgentMemberships(wired, agentID);
 
       const stopped: { triggerID: string; threadID: string; note: string | null }[] = [];
 
-      for (const membership of memberships ?? []) {
+      for (const membership of memberships) {
         const ended = await threading.stopTriggersForInbox(wired, membership.inboxID);
 
         for (const trigger of ended) {

@@ -484,11 +484,11 @@ export interface HTTPTransportOptions {
   // How often an open feed checks its session again, for one that went unused for too long.
   readonly sessionRecheckMs: number;
 
-  // The bytes of uploads and opened files, or null for a nixie that takes no files.
-  readonly files: FilesPort | null;
+  // The bytes of uploads and opened files.
+  readonly files: FilesPort;
 
-  // Or null for a nixie where no feature signs in through your browser.
-  readonly finishSignIn: FinishSignIn | null;
+  // Ends a sign-in to an outside account that your browser brings back.
+  readonly finishSignIn: FinishSignIn;
 
   // The connections and the framed pages of the features that this nixie has.
   readonly connections: readonly LiveConnection[];

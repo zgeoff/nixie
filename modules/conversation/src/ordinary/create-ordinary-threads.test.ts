@@ -116,8 +116,6 @@ async function setupTest() {
   const [feature] = built.features;
   const ordinary = built.ordinary;
 
-  invariant(ordinary !== undefined);
-
   await host.write(feature, (tx) => built.open(tx.wired));
 
   const owner = host.capability();

@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import type { WirePreview } from '@heynixie/contract';
 import { toSettledResult } from '@zgeoff/std';
 import { createFakeClock } from '@zgeoff/testing/clock';
+import { buildEmptyFiles } from '../test-utils/build-empty-files.ts';
 import { createCapabilityStandIn } from '../test-utils/create-capability-stand-in.ts';
 import { createSessionStandIn } from '../test-utils/create-session-stand-in.ts';
 import { createLiveFeeds } from './create-live-feeds.ts';
@@ -35,8 +36,8 @@ function setupTest() {
     readCurrentPreviews: () => Promise.resolve(current.previews),
     clock,
     sessionRecheckMs: 60_000,
-    files: null,
-    finishSignIn: null,
+    files: buildEmptyFiles(),
+    finishSignIn: () => Promise.resolve({ kind: 'refused', reason: 'not-found' } as const),
     connections: [],
     framePages: [],
     origin: null,

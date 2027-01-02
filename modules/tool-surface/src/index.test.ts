@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { agent, createModelWords } from '@heynixie/agent';
-import { buildScriptedProvider, buildToolStep } from '@heynixie/agent/test-utils';
+import { buildFakeFiles, buildScriptedProvider, buildToolStep } from '@heynixie/agent/test-utils';
 import { createKernelPorts, defineFeature, done, field } from '@heynixie/kernel';
 import type { WiredTx } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
@@ -120,7 +120,8 @@ async function setupTest() {
     startsLoaded: 'all',
     surfaces: [createToolSurface()],
     readContext: () => Promise.resolve([]),
-    words: createModelWords({ readZone: () => Promise.resolve('UTC'), files: null }),
+    words: createModelWords({ readZone: () => Promise.resolve('UTC'), files: buildFakeFiles() }),
+    files: buildFakeFiles(),
     ownerName,
     appVersion: '2.0.0',
     outage: null,

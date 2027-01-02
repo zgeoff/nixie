@@ -5,6 +5,7 @@ import { createTestPassNetwork, startTestHost } from '@heynixie/kernel/test-util
 import { createRules } from '@heynixie/rules';
 import type { RuleInput } from '@heynixie/rules';
 import { secrets } from '@heynixie/secrets';
+import { buildTestBrowsers } from '@heynixie/secrets/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -29,7 +30,7 @@ async function setupTest() {
     readZone: () => Promise.resolve('UTC'),
   });
 
-  const secretsService = secrets.create({ alsoKnown: new Set() });
+  const secretsService = secrets.create({ browsers: buildTestBrowsers(), alsoKnown: new Set() });
   const purse = buildSkimmedPurse(secretsService);
 
   const testHost = await startTestHost({

@@ -10,6 +10,7 @@ import { createSecretScrub } from '../scrub/create-secret-scrub.ts';
 import { withSecrets } from '../sealed/with-secrets.ts';
 import { secretsFor } from '../stored/secrets-for.ts';
 import { buildPlainNetwork } from '../test-utils/build-plain-network.ts';
+import { buildTestBrowsers } from '../test-utils/build-test-browsers.ts';
 import { openWorkWeb } from '../test-utils/open-work-web.ts';
 import type { Binding } from '../types.ts';
 import type { KeptSignIn } from './attach-use.ts';
@@ -99,7 +100,7 @@ async function setupTest() {
     },
   });
 
-  const secretsService = secrets.create({ alsoKnown: new Set() });
+  const secretsService = secrets.create({ browsers: buildTestBrowsers(), alsoKnown: new Set() });
   const guarded = withSecrets(network, secretsService.unsealing);
 
   const kit = defineFeature<object>()({

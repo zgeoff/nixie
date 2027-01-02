@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import { createKernelPorts } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
+import { search } from '@heynixie/search';
+import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
 import invariant from 'tiny-invariant';
 import { createTestConversation } from './create-test-conversation.ts';
 
@@ -19,7 +21,17 @@ test('it answers a message with the next reply of the script, on its own service
   const testHost = await startTestHost({
     ports: kernelPorts,
     features: built.features,
-    services: built.services,
+    services: [
+      ...built.services,
+      search.create({
+        openKeywordIndex: buildFakeKeywordIndex,
+        encoder: {
+          id: 'test',
+          open: () => Promise.resolve(buildFakeEncoderSession({ meanings: {} })),
+        },
+        report: () => {},
+      }),
+    ],
     actors: [ownerActor, assistantActor],
     workers: 'running',
   });

@@ -156,11 +156,6 @@ export interface FeatureTxScope {
     tx: ReadTransaction,
     request: ActionsRequest,
   ) => Promise<readonly OwnAction[]>;
-  readonly rejectHeldApprovals: (
-    tx: WriteTransaction,
-    cause: SubjectRef,
-    note: string,
-  ) => Promise<void>;
   readonly stopCause: (tx: WriteTransaction, cause: SubjectRef) => Promise<void>;
   readonly withdrawQuestions: (
     tx: WriteTransaction,

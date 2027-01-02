@@ -117,9 +117,9 @@ export function createCodeTrades(plan: SignInsPlan, store: PendingSignIns): Code
         return { kind: 'gone' };
       }
 
-      const isOpen = await plan.browsers?.isSessionOpen(tx.wired, sessionID);
+      const isOpen = await plan.browsers.isSessionOpen(tx.wired, sessionID);
 
-      if (isOpen !== true) {
+      if (!isOpen) {
         return { kind: 'refused', reason: 'not-kept' };
       }
 

@@ -3,7 +3,6 @@ import { createCalls } from '@heynixie/calls';
 import type { CallsOptions } from '@heynixie/calls';
 import type { createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
-import invariant from 'tiny-invariant';
 import type { buildNixieAgents } from '../agents/build-nixie-agents.ts';
 import { resolveCallParent } from '../agents/resolve-call-parent.ts';
 import { resolveRingParent } from '../agents/resolve-ring-parent.ts';
@@ -35,8 +34,6 @@ export function buildNixieCalls(
   const [first] = media.speakers;
   const accounts = models.forPurpose('live-speech');
   const ordinary = threads.ordinary;
-
-  invariant(ordinary !== undefined, 'a call belongs to an ordinary thread');
 
   return createCalls({
     ...options,

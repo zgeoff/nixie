@@ -17,9 +17,9 @@ export async function runBegin(
   tx: BeginTx,
   asked: BeginSignIn,
 ): Promise<BegunSignIn> {
-  const returnURL = plan.browsers?.returnURL ?? null;
+  const returnURL = plan.browsers.returnURL;
 
-  if (plan.browsers === null || returnURL === null) {
+  if (returnURL === null) {
     throw new SecretRefusedError('nixie has no web address that a sign-in could return to');
   }
 

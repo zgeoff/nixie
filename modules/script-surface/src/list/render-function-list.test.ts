@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createModelWords } from '@heynixie/agent';
+import { buildFakeFiles } from '@heynixie/agent/test-utils';
 import type { Listing } from '@heynixie/kernel';
 import { pickFunctions } from '../functions/pick-functions.ts';
 import { renderHelp } from '../help/render-help.ts';
@@ -14,7 +15,7 @@ function setupTest() {
       '',
     ],
     view: {
-      words: createModelWords({ readZone: () => Promise.resolve('UTC'), files: null }),
+      words: createModelWords({ readZone: () => Promise.resolve('UTC'), files: buildFakeFiles() }),
       ownerName: 'Robin',
     },
     listing: (operation: string): Listing => ({

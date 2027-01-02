@@ -6,6 +6,7 @@ import { createKernelPorts } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { sandboxes } from '@heynixie/sandboxes';
 import { secrets } from '@heynixie/secrets';
+import { buildTestBrowsers } from '@heynixie/secrets/test-utils';
 import { threads } from '@heynixie/threads';
 import { timers } from '@heynixie/timers';
 import { createFakeClock } from '@zgeoff/testing/clock';
@@ -19,7 +20,11 @@ async function setupTest(options: SetupOptions) {
   const kernelPorts = createKernelPorts();
   const fake = createFakeCodeRuntime(() => ({ stdout: 'the host said sandbox-token-thyme' }));
   const runners = { none: undefined, fake: { runtime: fake.runtime, image: 'code-test' } };
-  const secretsService = secrets.create({ alsoKnown: new Set(['sandbox-token-thyme']) });
+
+  const secretsService = secrets.create({
+    browsers: buildTestBrowsers(),
+    alsoKnown: new Set(['sandbox-token-thyme']),
+  });
 
   const coding = buildCodeFeature({
     runner: runners[options.runner],

@@ -13,6 +13,7 @@ import type { RawMail } from '@heynixie/mail-text/test-utils';
 import { sandboxes } from '@heynixie/sandboxes';
 import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
+import { buildTestBrowsers } from '@heynixie/secrets/test-utils';
 import { threads } from '@heynixie/threads';
 import { buildChores, buildDesk } from '@heynixie/threads/test-utils';
 import type { DeskModel } from '@heynixie/threads/test-utils';
@@ -95,7 +96,7 @@ export async function startMailHost(changed: Partial<MailOptions> = {}) {
   const createParts = () => {
     kernelPorts = createKernelPorts();
 
-    const secretsService = secrets.create({ alsoKnown: new Set() });
+    const secretsService = secrets.create({ browsers: buildTestBrowsers(), alsoKnown: new Set() });
 
     const mail = createMail({
       host: service.host,

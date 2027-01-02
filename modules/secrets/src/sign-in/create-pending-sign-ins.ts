@@ -124,10 +124,10 @@ export function createPendingSignIns(plan: SignInsPlan): PendingSignIns {
         return { kind: 'refused', reason: 'other-session' };
       }
 
-      const isOpen = await plan.browsers?.isSessionOpen(tx.wired, asked.sessionID);
+      const isOpen = await plan.browsers.isSessionOpen(tx.wired, asked.sessionID);
 
       // It locked as you came back, so the same return works once you unlock.
-      if (isOpen !== true) {
+      if (!isOpen) {
         return { kind: 'refused', reason: 'try-again' };
       }
 

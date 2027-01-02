@@ -68,49 +68,6 @@ export async function claimQuestion(
     .exhaustive();
 }
 
-interface AnsweredCard {
-  readonly row: Pick<QuestionRow, 'question_id' | 'action_id' | 'later_until_ms'>;
-  readonly approved: DrawnCard | null;
-}
-
-// The caller has claimed the open question under the writer.
-export async function writeClaimedAnswer(
-  ktx: KernelWriteTx,
-  parts: KernelParts,
-  claim: ClaimInput,
-  card: AnsweredCard,
-): Promise<void> {
-  const row = card.row;
-  const approved = card.approved;
-  const [from] = claim.answerer.cause;
-
-  await ktx.append({
-    kind: 'kernel.question-answered',
-    subject: { type: 'kernel.question', id: row.question_id },
-    clear: {
-      choice: claim.answer.choice,
-      byActorID: claim.answerer.actor.id,
-      presenceJSON: JSON.stringify(claim.answerer.presence),
-      ...(from === undefined ? {} : { from: { type: from.type, id: from.id } }),
-      ...(claim.heldAtMs === null ? {} : { givenAtMs: claim.heldAtMs }),
-    },
-
-    payload: {
-      ...(approved === null ? {} : { contacts: toStoredContacts(approved.contacts ?? []) }),
-      ...(claim.answer.note === undefined ? {} : { note: claim.answer.note }),
-    },
-  });
-
-  const actionID = QUESTION_SCHEMAS.actionID.parse(row.action_id);
-
-  await parts().actions.dropHeldSecret(ktx, actionID, claim.answerer.actor.id);
-
-  // An answer given while it was put off takes the place of the word that it is back.
-  if (row.later_until_ms !== null) {
-    await parts().notices.take(ktx, actionID);
-  }
-}
-
 export function readQuestionRow(
   ktx: KernelReadTx,
   questionID: QuestionID,
@@ -272,4 +229,47 @@ function readApprovedCard(
   return (claim.answer.edits ?? []).length === 0
     ? claimed.card
     : readCurrentCard(ktx, parts, row, claim.input);
+}
+
+interface AnsweredCard {
+  readonly row: Pick<QuestionRow, 'question_id' | 'action_id' | 'later_until_ms'>;
+  readonly approved: DrawnCard | null;
+}
+
+// The caller has claimed the open question under the writer.
+async function writeClaimedAnswer(
+  ktx: KernelWriteTx,
+  parts: KernelParts,
+  claim: ClaimInput,
+  card: AnsweredCard,
+): Promise<void> {
+  const row = card.row;
+  const approved = card.approved;
+  const [from] = claim.answerer.cause;
+
+  await ktx.append({
+    kind: 'kernel.question-answered',
+    subject: { type: 'kernel.question', id: row.question_id },
+    clear: {
+      choice: claim.answer.choice,
+      byActorID: claim.answerer.actor.id,
+      presenceJSON: JSON.stringify(claim.answerer.presence),
+      ...(from === undefined ? {} : { from: { type: from.type, id: from.id } }),
+      ...(claim.heldAtMs === null ? {} : { givenAtMs: claim.heldAtMs }),
+    },
+
+    payload: {
+      ...(approved === null ? {} : { contacts: toStoredContacts(approved.contacts ?? []) }),
+      ...(claim.answer.note === undefined ? {} : { note: claim.answer.note }),
+    },
+  });
+
+  const actionID = QUESTION_SCHEMAS.actionID.parse(row.action_id);
+
+  await parts().actions.dropHeldSecret(ktx, actionID, claim.answerer.actor.id);
+
+  // An answer given while it was put off takes the place of the word that it is back.
+  if (row.later_until_ms !== null) {
+    await parts().notices.take(ktx, actionID);
+  }
 }

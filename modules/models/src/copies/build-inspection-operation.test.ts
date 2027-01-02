@@ -4,6 +4,7 @@ import { startGarden } from '@heynixie/agent/test-utils';
 import { files } from '@heynixie/files';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
 import { secrets } from '@heynixie/secrets';
+import { buildTestBrowsers } from '@heynixie/secrets/test-utils';
 import invariant from 'tiny-invariant';
 import { createModels } from '../create-models.ts';
 import { buildTestProvider } from '../test-utils/build-test-provider.ts';
@@ -70,7 +71,7 @@ async function setupTest(options: { readonly agent?: true; readonly ask?: true }
     return {
       features: [models.withInspection(inspection)],
       services: [
-        secrets.create({ alsoKnown: new Set() }),
+        secrets.create({ browsers: buildTestBrowsers(), alsoKnown: new Set() }),
         files.create({
           storage: savedFiles.storage,
           threadType: 'garden.message',

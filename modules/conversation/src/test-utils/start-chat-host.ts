@@ -1,5 +1,7 @@
 import { createKernelPorts, defineFeature } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
+import { search } from '@heynixie/search';
+import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
 import { threads } from '@heynixie/threads';
 import type { FileRefusal, GivenFiles } from '@heynixie/threads';
 import { z } from 'zod';
@@ -45,7 +47,22 @@ export async function startChatHost() {
       },
     });
 
-    return { built, kit, garden: kit.feature({ operations: {} }) };
+    return {
+      built,
+      kit,
+      garden: kit.feature({ operations: {} }),
+      services: [
+        ...built.services,
+        search.create({
+          openKeywordIndex: buildFakeKeywordIndex,
+          encoder: {
+            id: 'test',
+            open: () => Promise.resolve(buildFakeEncoderSession({ meanings: {} })),
+          },
+          report: () => {},
+        }),
+      ] as const,
+    };
   };
 
   const first = createParts();
@@ -53,7 +70,7 @@ export async function startChatHost() {
   const testHost = await startTestHost({
     ports: kernelPorts,
     features: [...first.built.features, first.garden],
-    services: first.built.services,
+    services: first.services,
     actors: [{ id: 'owner', label: 'Owner' }, { id: 'assistant', label: 'Assistant' }, helper],
     startMs: 1_800_000_000_000,
     policy: (_wired, input) =>
@@ -93,7 +110,7 @@ export async function startChatHost() {
 
       const restarted = await testHost.restart(
         [...next.built.features, next.garden],
-        next.built.services,
+        next.services,
       );
 
       return restarted.capability();

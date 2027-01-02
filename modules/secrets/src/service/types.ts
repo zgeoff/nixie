@@ -21,8 +21,8 @@ export interface SecretsOptions {
   // stores them.
   readonly alsoKnown: ReadonlySet<string>;
 
-  // The browsers you sign in with. Left out, nixie refuses to start a feature with a browser sign-in.
-  readonly browsers?: SignInBrowsers;
+  // The browsers you sign in with.
+  readonly browsers: SignInBrowsers;
 
   // Whom secrets asks to open a sealed value. Left out, no secret can be sealed.
   readonly keyHolder?: KeyHolder;

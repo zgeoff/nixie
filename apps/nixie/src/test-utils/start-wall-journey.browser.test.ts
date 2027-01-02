@@ -28,7 +28,59 @@ async function setupTest() {
 
   const wall = await startWallJourney({ writeWebDir: (folder) => writeWebClientBuild(folder) });
 
-  return { ...wall, site, siteURL: `http://127.0.0.1:${String(listener.port)}` };
+  // A page of another site on the host of nixie, so the browser puts nixie's cookie on its requests.
+  const weeds = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: (request) => {
+      const address = new URL(request.url).searchParams.get('frame');
+
+      const frame =
+        address === null
+          ? ''
+          : `<iframe src="${address}" onload="document.body.append('the frame ended its load')"></iframe>`;
+
+      return new Response(`<!doctype html><title>weeds</title><body>${frame}</body>`, {
+        headers: { 'content-type': 'text/html' },
+      });
+    },
+  });
+
+  registerTestCleanup(() => weeds.stop(true));
+
+  return {
+    ...wall,
+    site,
+    siteURL: `http://127.0.0.1:${String(listener.port)}`,
+    weedsURL: `http://${new URL(wall.url).hostname}:${String(weeds.port)}/`,
+
+    // Has the open page switch the screen, and open its feed, each with the cookie of the browser. The
+    // blind call asks for no answer, as a page may of any site.
+    tryNixie: (isOn: boolean): Promise<unknown> =>
+      wall.view.evaluate(`(async () => {
+        const url = ${JSON.stringify(`${wall.url}/rpc/operations/act`)};
+        const body = JSON.stringify({
+          json: { operation: 'screens.switch', input: { isOn: ${String(isOn)} }, clientActionID: crypto.randomUUID() },
+        });
+        const read = async (init) => {
+          try {
+            return String((await fetch(url, { method: 'POST', credentials: 'include', body, ...init })).status);
+          } catch {
+            return 'refused';
+          }
+        };
+
+        return {
+          call: await read({ headers: { 'content-type': 'application/json', 'x-nixie-client': 'weeds' } }),
+          blindCall: await read({ mode: 'no-cors' }),
+          socket: await new Promise((resolve) => {
+            const socket = new WebSocket(${JSON.stringify(`${wall.url.replace('http', 'ws')}/rpc/connect/screens.view?input={}`)});
+            socket.onmessage = (event) => { resolve(JSON.parse(event.data).kind); socket.close(); };
+            socket.onerror = () => resolve('refused');
+          }),
+        };
+      })()`),
+  };
 }
 
 test('it keeps a page from the network, from nixie and from the page around it', async () => {
@@ -101,6 +153,47 @@ test('it keeps a page from the network, from nixie and from the page around it',
       peer: 'undefined',
     },
     requests: 0,
+  });
+});
+
+test('it runs nothing for a page of another site that has the session cookie of nixie', async () => {
+  const ctx = await setupTest();
+  const own = await ctx.tryNixie(false);
+  const switched = await ctx.readWall();
+
+  await ctx.view.navigate(ctx.weedsURL);
+
+  const other = await ctx.tryNixie(true);
+  const wall = await ctx.readWall();
+
+  expect({ own, ownIsOn: switched.isOn, other, isOn: wall.isOn }).toStrictEqual({
+    own: { call: '200', blindCall: '403', socket: 'done' },
+    ownIsOn: false,
+    other: { call: 'refused', blindCall: '0', socket: 'refused' },
+    isOn: false,
+  });
+});
+
+test('it runs no page of a widget in a frame of another site', async () => {
+  const ctx = await setupTest();
+
+  await ctx.fill("<script>nixie.send('loaded')</script>");
+  await ctx.waitForSent('loaded');
+
+  const address: unknown = await ctx.view.evaluate("document.querySelector('iframe').src");
+
+  await ctx.view.navigate(`${ctx.weedsURL}?frame=${encodeURIComponent(String(address))}`);
+  await ctx.waitForText('the frame ended its load');
+
+  const posts = await ctx.readPosts();
+
+  // The address needs no session, so this shows that nixie still served the page to the frame.
+  const served = await fetch(String(address));
+
+  expect({ posts, status: served.status, type: served.headers.get('content-type') }).toStrictEqual({
+    posts: [],
+    status: 200,
+    type: expect.stringContaining('text/html'),
   });
 });
 

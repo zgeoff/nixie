@@ -8,7 +8,7 @@ import {
 } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
 import type { Sites } from '@heynixie/secrets';
-import { createTestAccounts } from '@heynixie/secrets/test-utils';
+import { buildTestBrowsers, createTestAccounts } from '@heynixie/secrets/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createImages } from '../create-images.ts';
@@ -183,7 +183,7 @@ export async function startImagesHost(
       clock,
     });
 
-    const secretsService = secrets.create({ alsoKnown: new Set() });
+    const secretsService = secrets.create({ browsers: buildTestBrowsers(), alsoKnown: new Set() });
 
     const filesService = files.create({
       storage: outside.storage,

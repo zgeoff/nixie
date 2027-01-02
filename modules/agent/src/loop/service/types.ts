@@ -148,8 +148,8 @@ export interface LoopServiceOptions<Profile> {
   // What the deployment sets of how a turn works. Each one left out has its usual value.
   readonly loop?: LoopOptions;
 
-  // Where the files that a message or a result names are read. Left out, the model sees markers alone.
-  readonly files?: ThreadFiles;
+  // Where the files that a message or a result names are read.
+  readonly files: ThreadFiles;
 
   readonly pickLiveToolResults?: () => LiveToolResults | undefined;
 

@@ -2395,6 +2395,34 @@ test.each([
   });
 });
 
+test('it lists a turn that gave up as a platform issue, with the page of its thread', async () => {
+  const ctx = await setupTest([]);
+
+  ctx.scripted.push({ fail: { error: 'invalid_request', detail: 'no such tool' } });
+
+  await ctx.send('Who minds the gate?', 1);
+
+  const issues = await waitFor(async () => {
+    ctx.advanceClock(60_000);
+
+    const read = await ctx.you.act('health.read', {});
+
+    invariant(read.kind === 'done' && read.value.issues.length > 0, 'health lists no issue yet');
+
+    return read.value.issues;
+  });
+
+  expect(issues).toStrictEqual([
+    {
+      issueID: expect.any(String),
+      part: 'turns',
+      text: "A thread's turn failed and stopped, the last request with invalid_request.",
+      page: '/',
+      openedAtMs: expect.any(Number),
+    },
+  ]);
+});
+
 test('it leaves the failing turn of the first agent in the conversation out of health once you retire it, a restart included', async () => {
   const ctx = await setupTest([]);
   const joined = await ctx.addGuest();

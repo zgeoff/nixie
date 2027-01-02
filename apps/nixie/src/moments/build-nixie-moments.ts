@@ -13,13 +13,9 @@ export function buildNixieMoments(needs: NixieMomentNeeds) {
   return createMoments({
     ...options,
     linksTo: ['memory.item'],
-    ...(ordinary === undefined
-      ? {}
-      : {
-          messageReference: {
-            type: ordinary.recordLookup.messageType,
-            readSeq: ordinary.readInboxMessageSeq,
-          },
-        }),
+    messageReference: {
+      type: ordinary.recordLookup.messageType,
+      readSeq: ordinary.readInboxMessageSeq,
+    },
   });
 }

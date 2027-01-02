@@ -8,7 +8,10 @@ import { listNixieSurfaces } from './list-nixie-surfaces.ts';
 
 function setupTest() {
   // No script can read what a tool returned, so execute leaves this sentence out.
-  const readAgain = ' To read again what your tools returned, use results_read.';
+  const readAgain = / To read (?:again )?what your (?:own )?tools returned, use results_read\./u;
+
+  // A tool and its function have names of their own, so each name reads the same here.
+  const names = /nixie(?:\.\w+){2}|\b[a-z]+(?:_[a-z]+)+\b/gu;
 
   return {
     menu: buildMenuSurface({
@@ -18,10 +21,19 @@ function setupTest() {
     }),
     regular: createToolSurface(),
 
-    // What the regular tools say, and what execute says of each function. A tool and its function have
-    // names of their own, so each name reads the same here.
+    // What the help of execute says of each function, in the result of a script that returns it.
+    readHelpDescriptions: (result = '') => {
+      const returned = result.split('\n').find((line) => line.startsWith('["'));
+
+      return z
+        .array(z.string())
+        .parse(JSON.parse(returned ?? '[]'))
+        .map((line) => line.slice('// '.length).replaceAll(names, '<name>'))
+        .toSorted();
+    },
+
+    // What the regular tools say, and what execute says of each function.
     readDescriptions: (tools: readonly { name: string; description: string }[]) => {
-      const names = /nixie(?:\.\w+){2}|\b[a-z]+(?:_[a-z]+)+\b/gu;
       const program = tools.find((tool) => tool.name === 'execute')?.description ?? '';
 
       return {
@@ -165,6 +177,108 @@ test('it shows in execute what the regular tools start with, each with the same 
   expect(shown.execute).not.toBeEmpty();
 });
 
+test('it shows in the help of execute every regular tool that a script may call, each with the same description', async () => {
+  const ctx = setupTest();
+
+  // A script returns at most 100,000 characters, so it leaves out the input and result of each function.
+  const code = `const listed = await nixie.scripts.help({});
+    const areas = /The areas are ([^.]+)\\./.exec(listed)[1].split(', ');
+    const helps = await Promise.all(areas.map((area) => nixie.scripts.help({ area })));
+    return helps.join('\\n').split('\\n').filter((line) => line.startsWith('// '));`;
+
+  const journey = await ctx.start(
+    [{ toolUses: [{ name: 'execute', input: { code } }] }, { text: 'No marrows.' }],
+    { listSurfaces: listNixieSurfaces, hasScripts: true },
+    'inline',
+  );
+
+  await journey.act('conversation.post', { text: 'What of the marrows?' });
+  await journey.waitForReply('No marrows.');
+
+  // No script may look at what a model was sent.
+  const tools = journey
+    .readTools()
+    .filter((tool) => !/^(?:instructions_render|models_inspect_\w+)$/u.test(tool.name));
+
+  const shown = ctx.readHelpDescriptions(journey.readResults()[0]);
+
+  expect(shown).toStrictEqual(ctx.readDescriptions(tools).regular);
+  expect(shown).not.toBeEmpty();
+});
+
+test('it reads and stops a waiting script for an assistant with execute alone', async () => {
+  const ctx = setupTest();
+
+  const journey = await ctx.start(
+    [
+      {
+        toolUses: [
+          { name: 'execute', input: { code: "return nixie.post.send({ to: 'the allotment' })" } },
+        ],
+      },
+      { text: 'I asked you.' },
+    ],
+    { listSurfaces: (execute) => [execute.surface], hasScripts: true },
+    'inline',
+  );
+
+  await journey.writeRule('allow', 'scripts.stop');
+  await journey.act('conversation.post', { text: 'Post the marrows to the allotment.' });
+  await journey.waitForReply('I asked you.');
+
+  const scriptID = /scr_\w+/u.exec(journey.readResults().join('\n'))?.[0] ?? 'none';
+
+  journey.script(
+    { toolUses: [{ name: 'execute_result', input: { scriptID } }] },
+    { toolUses: [{ name: 'execute_stop', input: { scriptID } }] },
+    { text: 'I stopped it.' },
+  );
+
+  await journey.act('conversation.post', { text: 'Keep the marrows.' });
+  await journey.waitForReply('I stopped it.');
+
+  const [read, stopped] = journey.readResults().slice(-2);
+
+  const questions = await journey.listQuestions();
+
+  expect({ read, stopped, questions, sent: journey.office.sent }).toStrictEqual({
+    read: expect.stringContaining('"state":"waits"'),
+    stopped: expect.stringContaining('"state":"stopped"'),
+    questions: [],
+    sent: [],
+  });
+});
+
+test('it finds no tool of execute in a search of the regular tools', async () => {
+  const ctx = setupTest();
+
+  const journey = await ctx.start(
+    [
+      {
+        toolUses: [
+          { name: 'tool_search', input: { query: 'run a script, stop it, read its result' } },
+        ],
+      },
+      { text: 'No marrows.' },
+    ],
+    { listSurfaces: listNixieSurfaces, hasScripts: true },
+    'inline',
+  );
+
+  // This model loads a tool by search.
+  await journey.act('models.choose', {
+    conversation: { provider: 'shed', model: 'orchard-small' },
+  });
+
+  await journey.act('conversation.post', { text: 'What of the marrows?' });
+  await journey.waitForReply('No marrows.');
+
+  const [found] = journey.readResults();
+
+  expect(found).toMatch(/^Loaded, best match first: results_read[,.]/u);
+  expect(found).not.toMatch(/execute|scripts/u);
+});
+
 test('it takes a third surface beside the two, and changes neither', async () => {
   const ctx = setupTest();
 
@@ -191,6 +305,30 @@ test('it takes a third surface beside the two, and changes neither', async () =>
     isExecuteShown: false,
     results: [expect.stringContaining('"notes":[]')],
   });
+});
+
+test.each([
+  {
+    name: 'the scripts feature and no execute',
+    picks: 'regular',
+    hasScripts: true,
+    reason: /the scripts feature brings a surface that no model gets/u,
+  },
+  {
+    name: 'execute and no scripts feature',
+    picks: 'execute',
+    hasScripts: false,
+    reason: /needs scripts\.run, scripts\.result, scripts\.stop, and no feature brings it/u,
+  },
+])('it refuses to start with $name, and says why', async (row) => {
+  const ctx = setupTest();
+
+  const starting = ctx.start([], {
+    listSurfaces: (execute) => [row.picks === 'execute' ? execute.surface : ctx.regular],
+    hasScripts: row.hasScripts,
+  });
+
+  await expect(starting).rejects.toThrow(row.reason);
 });
 
 test.each(['scripts.run', 'scripts.result', 'scripts.stop'])(

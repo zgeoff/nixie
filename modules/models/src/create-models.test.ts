@@ -3,6 +3,7 @@ import type { ModelChoice, PricedRequest } from '@heynixie/agent';
 import type { NetworkPass } from '@heynixie/kernel';
 import { createNetworkPass, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
+import { buildTestBrowsers } from '@heynixie/secrets/test-utils';
 import { CREDENTIAL_STAND_IN } from '@heynixie/wire';
 import invariant from 'tiny-invariant';
 import { createModels } from './create-models.ts';
@@ -39,7 +40,7 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
     const models = createModels({ providers, ...next });
 
     return {
-      secretsService: secrets.create({ alsoKnown: new Set() }),
+      secretsService: secrets.create({ browsers: buildTestBrowsers(), alsoKnown: new Set() }),
       models,
       feature: models.withInspection(EMPTY_MODEL_INSPECTION),
       agentModel: models.buildAgentModel({

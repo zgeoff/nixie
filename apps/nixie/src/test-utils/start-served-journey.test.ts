@@ -1266,6 +1266,59 @@ test('it answers you in the conversation once you resume a restored store, and a
   });
 });
 
+test('it keeps a message forgotten and the note of a fired trigger through a backup and its restore', async () => {
+  const ctx = await setupTest();
+
+  const model = createJourneyResponder([
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_set',
+          name: 'triggers_set',
+          input: {
+            note: 'Water the beans',
+            when: { on: 'time.at', match: { at: '2026-12-16T14:00:00.000Z' } },
+          },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({ blocks: [{ type: 'text', text: 'I will come back.' }], stopReason: 'end_turn' }),
+    () => ({ blocks: [{ type: 'text', text: 'The beans are dry.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const direct = model.buildDirect();
+
+  const first = await ctx.startOnDisk(direct, 'Laptop');
+  const posted = await first.you.act('conversation.post', { text: 'Tell me at two.' });
+
+  invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
+
+  await ctx.waitForMessages(first.you, 2);
+
+  ctx.clock.advance(2 * 3_600_000);
+
+  await ctx.waitForMessages(first.you, 4);
+  await first.you.act('conversation.forget', { messageID: posted.value.messageID });
+  await first.stop();
+  await ctx.restoreStore();
+
+  const second = await ctx.startOnDisk(direct, 'Tablet');
+  const read = await second.you.act('conversation.read', {});
+
+  const messages = read.kind === 'done' ? read.value : [];
+
+  expect(
+    messages.map((message) => (message.state === 'present' ? message.text : message.state)),
+  ).toStrictEqual([
+    'forgotten',
+    'I will come back.',
+    expect.stringContaining('Water the beans'),
+    'The beans are dry.',
+  ]);
+});
+
 test('it tells the assistant once that nixie was restored, at your next message, and asks the model nothing before it', async () => {
   const ctx = await setupTest();
 

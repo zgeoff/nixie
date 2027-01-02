@@ -3,6 +3,7 @@ import { defineFeature } from '@heynixie/kernel';
 import type { JsonObject } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { secrets } from '@heynixie/secrets';
+import { buildTestBrowsers } from '@heynixie/secrets/test-utils';
 import invariant from 'tiny-invariant';
 import { createModels } from '../create-models.ts';
 import { buildTestProvider } from '../test-utils/build-test-provider.ts';
@@ -50,7 +51,7 @@ async function setupTest() {
 
   const host = await startTestHost({
     features: [earlier],
-    services: [secrets.create({ alsoKnown: new Set() })],
+    services: [secrets.create({ browsers: buildTestBrowsers(), alsoKnown: new Set() })],
   });
 
   return {
@@ -122,7 +123,10 @@ async function setupTest() {
       const models = createModels({ providers: [provider] });
       const feature = models.withInspection(EMPTY_MODEL_INSPECTION);
 
-      const replayed = await host.restart([feature], [secrets.create({ alsoKnown: new Set() })]);
+      const replayed = await host.restart(
+        [feature],
+        [secrets.create({ browsers: buildTestBrowsers(), alsoKnown: new Set() })],
+      );
 
       return {
         allow: () =>

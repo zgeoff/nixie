@@ -5,6 +5,7 @@ import { startTestHost } from '@heynixie/kernel/test-utils';
 import { secrets } from '@heynixie/secrets';
 import type { FillPage, FillRequest, PutSecret } from '@heynixie/secrets';
 import {
+  buildTestBrowsers,
   createStandInBrowser,
   readStoreRows,
   seedMarkedProjection,
@@ -137,7 +138,12 @@ export async function startLockHost(options: LockHostOptions = {}) {
       },
     });
 
-    const service = secrets.create({ alsoKnown, keyHolder: vault.keyHolder });
+    const service = secrets.create({
+      browsers: buildTestBrowsers(),
+      alsoKnown,
+      keyHolder: vault.keyHolder,
+    });
+
     const drive = options.fillPage;
 
     const fill =
@@ -522,7 +528,10 @@ export async function startLockHost(options: LockHostOptions = {}) {
 
     // Starts nixie again on the same store with no vault in it, and nothing that seals a secret.
     restartWithoutVault: async () => {
-      running.testHost = await running.testHost.restart([], [secrets.create({ alsoKnown })]);
+      running.testHost = await running.testHost.restart(
+        [],
+        [secrets.create({ browsers: buildTestBrowsers(), alsoKnown })],
+      );
 
       return running.testHost.capability();
     },

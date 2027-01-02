@@ -96,9 +96,7 @@ export interface LoopRuntime {
   // The thread's prompt and tools now, read outside any transaction.
   readonly readDefinitions: (asked: Omit<ToolsAsk, 'wired'>) => Promise<Definitions>;
   readonly context: readonly ContextSource[];
-
-  // null for a distribution that keeps no files, whose model sees markers alone.
-  readonly files: ThreadFiles | null;
+  readonly files: ThreadFiles;
   readonly liveToolResults?: {
     readonly keepInput: (
       toolName: string,

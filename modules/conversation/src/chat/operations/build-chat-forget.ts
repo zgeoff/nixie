@@ -27,7 +27,7 @@ export function buildChatForget(
   kit: ChatKit,
   chat: ChatThread,
   options: Pick<CreateConversationOptions, 'readToolUses' | 'wordForUser'>,
-  ordinary?: Pick<ReturnType<typeof createOrdinaryThreads>, 'readForgetTarget' | 'forgetMessage'>,
+  ordinary: Pick<ReturnType<typeof createOrdinaryThreads>, 'readForgetTarget' | 'forgetMessage'>,
 ) {
   return kit.operation({
     description: DESCRIPTION,
@@ -44,9 +44,9 @@ export function buildChatForget(
       const canonical =
         input.messageID === undefined
           ? null
-          : await ordinary?.readForgetTarget(tx.wired, input.messageID);
+          : await ordinary.readForgetTarget(tx.wired, input.messageID);
 
-      if (canonical !== undefined && canonical !== null) {
+      if (canonical !== null) {
         return canonical.erased ? refuse({ kind: 'already-forgotten' } as const) : undefined;
       }
 
@@ -58,7 +58,7 @@ export function buildChatForget(
       const canonical =
         input.messageID === undefined
           ? null
-          : await ordinary?.readForgetTarget(tx.wired, input.messageID);
+          : await ordinary.readForgetTarget(tx.wired, input.messageID);
 
       return {
         changesData: true,
@@ -66,7 +66,7 @@ export function buildChatForget(
         destinations: [],
         widensAccess: false,
         uses: [
-          canonical === undefined || canonical === null
+          canonical === null
             ? pickSubject(input)
             : { type: 'conversation.message', id: canonical.messageID },
         ],
@@ -97,7 +97,7 @@ export function buildChatForget(
 
       const target = pickForgetTarget(input);
 
-      if (target.kind === 'message' && ordinary !== undefined) {
+      if (target.kind === 'message') {
         const canonical = await ordinary.readForgetTarget(tx.wired, target.messageID);
 
         if (canonical !== null) {
@@ -141,7 +141,7 @@ const GONE = 'gone, or already forgotten';
 interface ForgetReads {
   readonly chat: ChatThread;
   readonly options: Pick<CreateConversationOptions, 'wordForUser'>;
-  readonly ordinary: Pick<ReturnType<typeof createOrdinaryThreads>, 'readForgetTarget'> | undefined;
+  readonly ordinary: Pick<ReturnType<typeof createOrdinaryThreads>, 'readForgetTarget'>;
 }
 
 async function readForgetWords(
@@ -149,9 +149,9 @@ async function readForgetWords(
   tx: ReadTx<ChatScope>,
   messageID: string,
 ): Promise<string> {
-  const canonical = await reads.ordinary?.readForgetTarget(tx.wired, messageID);
+  const canonical = await reads.ordinary.readForgetTarget(tx.wired, messageID);
 
-  return canonical === undefined || canonical === null
+  return canonical === null
     ? readShownText(reads.chat, reads.options, tx, messageID)
     : (canonical.text ?? GONE);
 }

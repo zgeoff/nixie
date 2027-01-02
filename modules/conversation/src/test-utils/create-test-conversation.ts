@@ -1,6 +1,6 @@
 import { agent, createModelWords } from '@heynixie/agent';
 import type { AgentService, AgentSurface, WriteUpdate } from '@heynixie/agent';
-import { buildScriptedProvider } from '@heynixie/agent/test-utils';
+import { buildFakeFiles, buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedProvider, ScriptedReply } from '@heynixie/agent/test-utils';
 import type { KernelPorts } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
@@ -8,11 +8,14 @@ import type { GiveFiles } from '@heynixie/threads';
 import { timers } from '@heynixie/timers';
 import { createConversation } from '../chat/create-conversation.ts';
 import type { CreateConversationOptions } from '../chat/types.ts';
+import { buildTestOrdinary } from './build-test-ordinary.ts';
 
 export interface TestConversationOptions {
   readonly capability: KernelPorts['capability'];
   readonly ownerID: string;
   readonly assistantID: string;
+
+  // The agents of the threads. Left out, one agent takes part in each.
   readonly ordinary?: CreateConversationOptions['ordinary'];
 
   // The model's answers in order. Left out, a turn waits for a model.
@@ -56,7 +59,7 @@ export function createTestConversation(options: TestConversationOptions) {
     readZone,
     wordForUser: () => Promise.resolve(null),
     readToolUses: (wired, query) => running.readToolUses(wired, query),
-    ...(options.ordinary === undefined ? {} : { ordinary: options.ordinary }),
+    ordinary: options.ordinary ?? buildTestOrdinary(),
     ...(options.renderCompaction === undefined
       ? {}
       : { renderCompaction: options.renderCompaction }),
@@ -83,7 +86,8 @@ export function createTestConversation(options: TestConversationOptions) {
     startsLoaded: 'all',
     surfaces: options.surfaces ?? [],
     readContext: () => Promise.resolve([]),
-    words: createModelWords({ readZone, files: null }),
+    words: createModelWords({ readZone, files: buildFakeFiles() }),
+    files: buildFakeFiles(),
     ownerName: 'Robin',
     appVersion: '2.0.0',
     outage: null,

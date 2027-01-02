@@ -4,6 +4,7 @@ import { createOutsideStorage } from '@heynixie/files/test-utils';
 import { defineFeature } from '@heynixie/kernel';
 import { forgetAndReadTraces, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets } from '@heynixie/secrets';
+import { buildTestBrowsers } from '@heynixie/secrets/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createModels } from '../create-models.ts';
@@ -24,6 +25,7 @@ async function setupTest(
 
   const createParts = () => {
     const secretsService = secrets.create({
+      browsers: buildTestBrowsers(),
       alsoKnown: new Set(options.known),
     });
 

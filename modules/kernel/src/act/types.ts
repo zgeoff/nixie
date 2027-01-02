@@ -142,7 +142,6 @@ export interface ActionsEnv {
     tx: ReadTransaction,
     request: ActionsRequest,
   ) => Promise<readonly OwnAction[]>;
-  readonly rejectHeldApprovals: (tx: WriteTransaction, request: RejectionRequest) => Promise<void>;
   readonly stopCause: (tx: WriteTransaction, request: StopRequest) => Promise<void>;
   readonly withdrawQuestions: (tx: WriteTransaction, request: ChangeRequest) => Promise<number>;
   readonly writeHold: (tx: WriteTransaction, request: HoldRequest) => Promise<void>;
@@ -160,11 +159,6 @@ interface ChangeRequest {
   readonly selection: WithdrawalSelection | undefined;
   readonly actorID: string;
   readonly atMs: number;
-}
-
-export interface RejectionRequest extends StopRequest {
-  readonly note: string;
-  readonly actionID: ActionID | null;
 }
 
 interface StopRequest {

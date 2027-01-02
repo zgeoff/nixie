@@ -49,8 +49,6 @@ async function setupTest() {
   const [feature] = built.features;
   const ordinary = built.ordinary;
 
-  invariant(ordinary !== undefined);
-
   await host.write(feature, (tx) => built.open(tx.wired));
 
   return { host, feature, ordinary, owner: host.capability(), threads: built.services[1] };

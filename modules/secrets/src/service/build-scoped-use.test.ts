@@ -5,6 +5,7 @@ import invariant from 'tiny-invariant';
 import { withSecrets } from '../sealed/with-secrets.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import { buildPlainNetwork } from '../test-utils/build-plain-network.ts';
+import { buildTestBrowsers } from '../test-utils/build-test-browsers.ts';
 import { openWorkWeb } from '../test-utils/open-work-web.ts';
 import type { Sites } from '../types.ts';
 import { secrets } from './secrets.ts';
@@ -34,7 +35,7 @@ async function setupTest() {
   });
 
   const create = () => {
-    const service = secrets.create({ alsoKnown: new Set() });
+    const service = secrets.create({ browsers: buildTestBrowsers(), alsoKnown: new Set() });
 
     const kit = defineFeature<object>()({
       name: 'shop',

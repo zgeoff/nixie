@@ -7,6 +7,7 @@ import { z } from 'zod';
 import type { PutSites } from '../service/attach-use.ts';
 import { secrets } from '../service/secrets.ts';
 import { buildPlainNetwork } from '../test-utils/build-plain-network.ts';
+import { buildTestBrowsers } from '../test-utils/build-test-browsers.ts';
 import type { Binding } from '../types.ts';
 import { withSecrets } from './with-secrets.ts';
 
@@ -49,7 +50,7 @@ async function setupTest(change: Partial<Binding> = {}) {
     ...change,
   };
 
-  const service = secrets.create({ alsoKnown: new Set() });
+  const service = secrets.create({ browsers: buildTestBrowsers(), alsoKnown: new Set() });
   const web = withSecrets(network, service.unsealing);
   const PROVIDER = z.object({ provider: z.string() });
   const REF = z.object({ ref: z.string() });

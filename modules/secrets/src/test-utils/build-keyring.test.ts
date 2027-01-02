@@ -11,6 +11,7 @@ import { SecretRefusedError } from '../secret-refused-error.ts';
 import { secrets } from '../service/secrets.ts';
 import { buildKeyring, buildPasswordSites } from './build-keyring.ts';
 import { buildPlainNetwork } from './build-plain-network.ts';
+import { buildTestBrowsers } from './build-test-browsers.ts';
 import { createStandInBrowser } from './create-stand-in-browser.ts';
 import { openWorkWeb } from './open-work-web.ts';
 import { seedSignIn } from './seed-sign-in.ts';
@@ -48,7 +49,7 @@ async function setupTest() {
   });
 
   const create = () => {
-    const service = secrets.create({ alsoKnown: new Set() });
+    const service = secrets.create({ browsers: buildTestBrowsers(), alsoKnown: new Set() });
 
     const web = openWorkWeb(withSecrets(network, service.unsealing), [
       'https://shed.test',
@@ -608,7 +609,7 @@ test('it opens no sealed secret that another secrets service made, nor a copy of
   const ctx = await setupTest();
   const ref = await ctx.addServer('shed');
 
-  const other = secrets.create({ alsoKnown: new Set() });
+  const other = secrets.create({ browsers: buildTestBrowsers(), alsoKnown: new Set() });
   const otherKeyring = buildKeyring(ctx.browser.takeSecrets(ctx.service.unsealing));
 
   const otherHost = await startTestHost({

@@ -8,6 +8,7 @@ import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { createHTTPTransport } from './create-http-transport.ts';
 import { createLiveFeeds } from './live/create-live-feeds.ts';
+import { buildEmptyFiles } from './test-utils/build-empty-files.ts';
 import { createCapabilityStandIn } from './test-utils/create-capability-stand-in.ts';
 import { createSessionStandIn } from './test-utils/create-session-stand-in.ts';
 import { procedureCalls } from './test-utils/procedure-calls.ts';
@@ -161,7 +162,7 @@ function setupTest() {
     readCurrentPreviews: () => Promise.resolve([]),
     clock,
     sessionRecheckMs: 60_000,
-    files: null,
+    files: buildEmptyFiles(),
     finishSignIn: (asked) => {
       returns.push(asked);
 

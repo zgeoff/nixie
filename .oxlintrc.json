@@ -79,7 +79,7 @@
           "timers": ["modules/timers{,/**}"],
           "adapter": ["adapters/**"],
           "client": ["apps/web{,/**}"],
-          "distribution": ["apps/{nixie,small}{,/**}"],
+          "distribution": ["apps/nixie{,/**}"],
           // the entry that a distribution's web client starts from, with the list of its pages
           "web-entry": ["apps/nixie/web/**"],
           "verify": ["verify{,/**}"],
@@ -453,7 +453,7 @@
       // An app opens no file, socket or process outside its entry point. The rest are programs of their
       // own, which build or check an app and never run in it: the release build, the lists that CI
       // compares, and CI's checks of the built image.
-      "files": ["apps/{nixie,small}/src/**"],
+      "files": ["apps/nixie/src/**"],
       "rules": {
         "nixie/open-in-entry": [
           "error",
@@ -476,22 +476,9 @@
       // The files that build a distribution. Each part is made once, and nothing is filled in later.
       "files": [
         "apps/nixie/src/start/{assemble-nixie,build-listed-nixie,build-nixie,build-nixie-*,make-nixie-reach}.ts",
-        "apps/nixie/src/{code,files,loop,notebook,sandboxes}/**",
-        "apps/small/src/build-small.ts"
+        "apps/nixie/src/{code,files,loop,notebook,sandboxes}/**"
       ],
       "rules": { "nixie/assemble-once": "error" }
-    },
-    {
-      // The small distribution's install and start open the store.
-      "files": ["apps/small/src/**"],
-      "rules": {
-        "nixie/choose-in-start": [
-          "error",
-          {
-            "allow": ["apps/small/src/install-small.ts", "apps/small/src/start-small.ts"]
-          }
-        ]
-      }
     },
     {
       // each decodes or encodes a picture held in memory, and never reads or writes a file
@@ -504,23 +491,6 @@
         "modules/images/src/pictures/pad-png.ts"
       ],
       "rules": { "zgeoff/no-domain-io": ["error", { "allow": ["Bun.Image"] }] }
-    },
-    {
-      // the build of the small distribution reaches no file, process or network
-      "files": ["apps/small/src/{build-small,decide}.ts"],
-      "rules": {
-        "no-restricted-imports": [
-          "error",
-          {
-            "patterns": [
-              {
-                "group": ["node:*", "bun", "bun:*"],
-                "message": "the build reaches nothing outside; open files and connections in start-small.ts, and pass them in"
-              }
-            ]
-          }
-        ]
-      }
     },
     {
       // printed by bun run contract:operations, one entry per operation, so its length follows the
