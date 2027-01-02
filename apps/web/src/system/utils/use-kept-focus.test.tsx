@@ -160,3 +160,52 @@ test('it stays inside the part of the page that the control stood in', async () 
     expect(ctx.page.getByRole('button', { name: 'Rake' })).toHaveFocus();
   });
 });
+
+test('it gives the focus to the control that takes the place of the one that went', async () => {
+  const ctx = setupTest();
+  const shed = <button type="button">Shed</button>;
+
+  ctx.page.rerender(
+    <>
+      <p>
+        <button type="button">Dig</button>
+      </p>
+      {shed}
+    </>,
+  );
+
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Dig' }));
+
+  ctx.page.rerender(
+    <>
+      <p>
+        <a href="/plan">Plan</a>
+      </p>
+      {shed}
+    </>,
+  );
+
+  await waitFor(() => {
+    expect(ctx.page.getByRole('link', { name: 'Plan' })).toHaveFocus();
+  });
+});
+
+test("it gives the focus to the page's heading when the area holds no other control", async () => {
+  const ctx = setupTest();
+  const title = <h1>Beds</h1>;
+
+  ctx.page.rerender(
+    <>
+      {title}
+      <button type="button">Dig</button>
+    </>,
+  );
+
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Dig' }));
+
+  ctx.page.rerender(title);
+
+  await waitFor(() => {
+    expect(ctx.page.getByRole('heading', { name: 'Beds' })).toHaveFocus();
+  });
+});

@@ -1,9 +1,10 @@
 import { css } from '@heynixie/design-system/css';
 import { useLocation } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useKeptFocus } from '../../system/focus/use-kept-focus.ts';
+import { useRef } from 'react';
 import { BackLink } from '../../system/links/back-link.tsx';
 import { useItemOwners } from '../../system/owners/use-item-owners.ts';
+import { useKeptFocus } from '../../system/utils/use-kept-focus.ts';
 import { CallControls } from './call-controls.tsx';
 import { CallStatus } from './call-status.tsx';
 import { isCallShown } from './is-call-shown.ts';
@@ -35,7 +36,9 @@ export function CallBar(): ReactNode {
   const path = useLocation({ select: (location) => location.pathname });
   const linkThread = useThreadLink();
   const parentThreadID = snapshot.parentThreadID;
-  const keptFocus = useKeptFocus();
+  const area = useRef<HTMLDivElement>(null);
+
+  useKeptFocus(area);
 
   if (!isCallShown(snapshot.phase) || parentThreadID === null) {
     return null;
@@ -48,7 +51,7 @@ export function CallBar(): ReactNode {
   }
 
   return (
-    <div aria-label="Call in progress" className={bar} role="region" {...keptFocus}>
+    <div aria-label="Call in progress" className={bar} ref={area} role="region">
       {threadPath === undefined ? null : <BackLink to={threadPath} label="Back to the call" />}
       <div className={css({ flex: '1', minWidth: '0' })}>
         <BarStatus snapshot={snapshot} />

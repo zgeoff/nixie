@@ -6,11 +6,11 @@ import type { ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { useKeptFocus } from '../../system/focus/use-kept-focus.ts';
 import { InlineLink } from '../../system/links/inline-link.ts';
 import type { ThreadPanelProps } from '../../system/modules/types.ts';
 import { barPopoverStyles } from '../../system/shell/bar-popover-styles.ts';
 import { usePanelRoom } from '../../system/shell/use-panel-room.ts';
+import { useKeptFocus } from '../../system/utils/use-kept-focus.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { CurrentCall } from './current-call.tsx';
 import { isCallShown } from './is-call-shown.ts';
@@ -67,7 +67,9 @@ export function ThreadCalls(props: ThreadPanelProps): ReactNode {
   const session = useCallSession();
   const snapshot = useCallSnapshot(session);
   const running = read.data?.call ?? null;
-  const keptFocus = useKeptFocus();
+  const callRow = useRef<HTMLDivElement>(null);
+
+  useKeptFocus(callRow);
 
   if (ring !== null && running?.parentThreadID === threadID && running.callID !== ring) {
     setReplacedRing(linkedRing);
@@ -76,7 +78,7 @@ export function ThreadCalls(props: ThreadPanelProps): ReactNode {
 
   if (snapshot.phase !== 'idle' && snapshot.parentThreadID === threadID) {
     return (
-      <div className={row} {...keptFocus}>
+      <div className={row} ref={callRow}>
         <CurrentCall
           agentName={props.agents.find((agent) => agent.agentID === snapshot.agentID)?.name}
           onDismiss={() => {
