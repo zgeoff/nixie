@@ -53,7 +53,9 @@ export const renderOutputSchema = z.strictObject({
 });
 
 export const renderRefusalSchema = z.strictObject({
-  kind: z.enum(['unavailable', 'draft']),
+  // stale: the text changed after the version that the draft starts from. unknown-name: the draft
+  // names a part or a value that the prompt doesn't have.
+  kind: z.enum(['unavailable', 'draft', 'stale', 'unknown-name']),
   message: z.string(),
 });
 

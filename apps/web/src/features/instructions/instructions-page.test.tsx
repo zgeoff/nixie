@@ -478,6 +478,41 @@ test('it keeps the earlier preview when the new one fails, and asks again when y
   });
 });
 
+test('it says in words for you that the text changed elsewhere, and keeps the preview it had', async () => {
+  const ctx = setupTest();
+  const rendered = renderWithRouter(<InstructionsPage />, { nixie: ctx.nixie });
+
+  const edit = await rendered.findByRole('button', { name: 'Edit Persona' });
+
+  await rendered.findByText('Saved words');
+  await ctx.user.click(edit);
+  await ctx.user.type(rendered.getByRole('textbox'), 'Hum.');
+
+  ctx.stub.updateResult('instructions.render', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'stale', message: 'Read it again with instructions_read.' },
+    sentence: 'Read it again with instructions_read.',
+  });
+
+  ctx.stopTyping();
+
+  const words = await rendered.findByText(/^This text changed/u);
+
+  expect({
+    isAlert: words.closest('[role=alert]') !== null,
+    words: words.textContent,
+    retry: rendered.queryByRole('button', { name: 'Try again' }),
+    prompt: rendered.getByLabelText('Full system prompt').textContent,
+  }).toStrictEqual({
+    isAlert: true,
+    words:
+      'This text changed after you started to edit it, so the preview can’t show your draft. Your draft is kept. Press Save to choose whether it replaces the newer text.',
+    retry: null,
+    prompt: 'Saved words',
+  });
+});
+
 test('it keeps no forgotten words in the preview of a draft that failed', async () => {
   const ctx = setupTest();
 

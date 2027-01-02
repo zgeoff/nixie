@@ -14,6 +14,7 @@ import {
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
 import { ReadProblem } from '../../system/act/read-problem.tsx';
+import { describeDraftRefusal } from './describe-draft-refusal.ts';
 import { formatPartName } from './format-part-name.ts';
 import type { DraftPreviewOptions } from './use-draft-preview.ts';
 import { useDraftPreview } from './use-draft-preview.ts';
@@ -63,6 +64,7 @@ function PreviewContent(props: DraftPreviewOptions): ReactNode {
   const preview = useDraftPreview(props);
   const read = preview.read;
   const shown = preview.shown;
+  const refusal = read.isError ? describeDraftRefusal(read.error) : null;
 
   return (
     <>
@@ -89,9 +91,15 @@ function PreviewContent(props: DraftPreviewOptions): ReactNode {
       {read.isFetching ? (
         <Loading>{shown === null ? 'Rendering the prompt…' : 'Updating the preview…'}</Loading>
       ) : null}
-      <ReadProblem read={read}>
-        {shown === null ? 'The preview did not load.' : 'The preview did not update.'}
-      </ReadProblem>
+      {refusal === null ? (
+        <ReadProblem read={read}>
+          {shown === null ? 'The preview did not load.' : 'The preview did not update.'}
+        </ReadProblem>
+      ) : (
+        <div role="alert">
+          <Notice tone="yellow">{refusal}</Notice>
+        </div>
+      )}
       {shown === null ? null : <RenderedPrompt prompt={shown.prompt} />}
     </>
   );
