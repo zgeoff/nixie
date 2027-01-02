@@ -37,11 +37,9 @@ export async function answerQuestion(
   const heldAtMs = when.kind === 'held' ? when.atMs : null;
 
   const before = await area.context.read(async (ktx) => {
-    if ((await readQuestionAccess(ktx, area.context, answerer, answer.questionID)) !== 'answer') {
-      return;
-    }
+    const access = await readQuestionAccess(ktx, area.context, answerer, answer.questionID);
 
-    const row = await readQuestionRow(ktx, answer.questionID);
+    const row = access === 'answer' ? await readQuestionRow(ktx, answer.questionID) : undefined;
 
     return row === undefined
       ? undefined

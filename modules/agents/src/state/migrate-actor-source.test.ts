@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { z } from 'zod';
 import { identityClearSchema } from '../schema/identity-clear-schema.ts';
 import { MIGRATE_ACTOR_SOURCE } from './migrate-actor-source.ts';
 
@@ -8,9 +9,13 @@ test.each([
 ])('it preserves the actor and grant of a profile from the $actorSource', (example) => {
   const actorSource = example.actorSource;
 
-  const old = JSON.parse(
-    `{"actorID":"keeper","isOriginal":${String(example.original)},"clonedFrom":null,"lifetimeID":"grant","version":1}`,
-  );
+  const old = z
+    .record(z.string(), z.json())
+    .parse(
+      JSON.parse(
+        `{"actorID":"keeper","isOriginal":${String(example.original)},"clonedFrom":null,"lifetimeID":"grant","version":1}`,
+      ),
+    );
 
   const migrated = MIGRATE_ACTOR_SOURCE.up({ clear: old, payload: null });
 
