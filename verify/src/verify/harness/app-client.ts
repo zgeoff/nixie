@@ -25,7 +25,9 @@ export interface AppClient {
   readonly followEvents: (seq: number, signal: AbortSignal) => AsyncGenerator<FollowedEvent>;
 
   // the thread that the harness sends to, or null before it opened one
-  readonly readThreadID: () => string | null;
+  // It waits for a thread that the harness is opening, because nixie sends that thread's events
+  // before it answers.
+  readonly readThreadID: () => Promise<string | null>;
 
   // sends the file to the harness's thread with a message, and answers the file's ID
   readonly sendUpload: (file: File, text: string) => Promise<string>;
@@ -98,6 +100,9 @@ export async function createAppClient(
   // the thread that this harness opened, which the user reads as any other
   let ownThreadID: string | null = null;
 
+  // Resolves once no thread is being opened.
+  let opening = Promise.resolve();
+
   const readThread = (threadID: string, beforeMessageID?: string) => {
     const input = {
       threadID,
@@ -110,16 +115,23 @@ export async function createAppClient(
   const createThread = async (message: string, files?: string[]) => {
     const clientActionID = crypto.randomUUID();
     const input = { message, ...(files === undefined ? {} : { files }) };
+    const answered = Promise.withResolvers<void>();
 
-    const created = await withSession((client) =>
-      client.act('conversation.create-thread', input, { clientActionID }),
-    );
+    opening = answered.promise;
 
-    const receipt = requireDone(created);
+    try {
+      const created = await withSession((client) =>
+        client.act('conversation.create-thread', input, { clientActionID }),
+      );
 
-    ownThreadID = receipt.threadID;
+      const receipt = requireDone(created);
 
-    return receipt.messageID;
+      ownThreadID = receipt.threadID;
+
+      return receipt.messageID;
+    } finally {
+      answered.resolve();
+    }
   };
 
   const sendMessage = async (message: string, files?: string[]) => {
@@ -169,7 +181,11 @@ export async function createAppClient(
         }
       }
     },
-    readThreadID: () => ownThreadID,
+    readThreadID: async () => {
+      await opening;
+
+      return ownThreadID;
+    },
     sendUpload: async (file, text) => {
       const uploaded = await withSession((client) => client.uploadFile(file));
 

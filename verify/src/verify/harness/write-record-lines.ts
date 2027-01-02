@@ -18,7 +18,7 @@ export async function writeRecordLines(
   onLine: (line: string) => void,
 ): Promise<void> {
   for await (const event of app.followEvents(seen.sequence, signal)) {
-    const threadID = app.readThreadID();
+    const threadID = await app.readThreadID();
 
     if (event.threadID === threadID && event.inboxID !== null) {
       seen.inboxIDs.add(event.inboxID);

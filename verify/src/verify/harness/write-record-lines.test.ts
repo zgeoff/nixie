@@ -13,7 +13,7 @@ function setupTest(events: readonly FollowedEvent[]) {
       }
     },
     readMessageText: (messageID: string) => Promise.resolve(`words of ${messageID}`),
-    readThreadID: () => 'fence',
+    readThreadID: () => Promise.resolve('fence'),
   };
 
   return {
