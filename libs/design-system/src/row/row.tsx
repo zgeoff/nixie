@@ -66,6 +66,7 @@ const titleStyles = cva({
       textAlign: 'start',
       textDecorationColor: 'borderStrong',
       textUnderlineOffset: '4px',
+      _phone: { minHeight: '0' },
       _touch: { minHeight: '0' },
       _after: { content: '""', position: 'absolute' },
       _hoverable: {

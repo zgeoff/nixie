@@ -13,6 +13,7 @@ import type { ReactNode } from 'react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ShownTime } from '../../../system/shell/shown-time.tsx';
 import { formatOutsideText } from '../../../system/text/format-outside-text.ts';
+import { ReplyWords } from '../../../system/text/reply-words.tsx';
 import { toMessageAnchor } from '../to-message-anchor.ts';
 import { pickToolTone } from '../turns/pick-tool-tone.ts';
 import { ToolItem } from '../turns/tool-item.tsx';
@@ -304,7 +305,9 @@ export function ReplyInspector(props: ReplyInspectorProps): ReactNode {
       ) : (
         <div>
           {message?.state === 'present' && message.text !== '' ? (
-            <p className={words}>{formatOutsideText(message.text)}</p>
+            <p className={words}>
+              <ReplyWords text={formatOutsideText(message.text)} />
+            </p>
           ) : null}
           <List density="compact" key={entry.messageID}>
             {entry.shown.map((part) => {

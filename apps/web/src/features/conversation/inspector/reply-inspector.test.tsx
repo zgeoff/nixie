@@ -65,7 +65,7 @@ function setupTest() {
             author: { kind: 'sender', sender: 'assistant' },
             atMs: 1_800_000_002_000,
             state: 'present',
-            text: 'The bed is still damp.',
+            text: 'The bed is **still** damp.',
           },
         ]}
         revision={undefined}
