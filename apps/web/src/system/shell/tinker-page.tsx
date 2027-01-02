@@ -1,42 +1,32 @@
-import { SearchField, SlippedCard } from '@heynixie/design-system';
-import { css, cx } from '@heynixie/design-system/css';
+import {
+  List,
+  ListHeading,
+  Note,
+  Page,
+  PageHeader,
+  Row,
+  SearchField,
+  SearchToolbar,
+  SlippedCard,
+  Stack,
+} from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { buildNavigation } from './build-navigation.ts';
-import { pageStyles } from './page-styles.ts';
 
-const search = css({
-  position: 'sticky',
-  top: '0',
-  zIndex: '1',
-  backgroundColor: 'canvas',
-  paddingBlock: '2',
-  marginBlock: '-2',
-  '@media (max-height: 35rem)': { position: 'static' },
+const groupsGrid = css({
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,18rem),1fr))',
+  gap: '6',
+  paddingInlineEnd: 'slipX',
+  paddingBottom: 'slipY',
 });
 
-const group = css({
-  listStyleType: 'none',
-  paddingBlock: '1',
-  paddingInline: '4',
-  '& > li + li': { borderTopWidth: '1px', borderColor: 'border.hairline' },
-});
-
-const link = css({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: '3',
-  paddingBlock: '2',
-  minHeight: '12',
-  scrollMarginBlockStart: '7rem',
-  textStyle: 'menuPlace',
-  '& svg': { flexShrink: 0, color: 'text.muted' },
-  _focusVisible: { outlineOffset: '0', borderRadius: 'md' },
-  _hover: { color: 'link' },
-});
+// the line under the last row would double the edge of the card
+const groupCard = css({ paddingInline: '4', '& li:last-child': { borderBottomWidth: '0' } });
 
 export function TinkerPage(): ReactNode {
   const title = useRef<HTMLHeadingElement>(null);
@@ -57,73 +47,44 @@ export function TinkerPage(): ReactNode {
     matches.length === 0 ? 'No settings match your search. Try a group or service name.' : count;
 
   return (
-    <main className={pageStyles.page}>
-      <h1 ref={title} className={cx(pageStyles.heading, css({ scrollMarginBlockStart: '6' }))}>
-        Tinker
-      </h1>
-      <div className={search}>
-        <SearchField
-          label="Find a setting or service"
-          words={query}
-          onSearch={(value) => {
-            setQuery(value);
-            title.current?.scrollIntoView({ block: 'nearest' });
-          }}
-        />
-        <p
-          role="status"
-          className={cx(pageStyles.muted, css({ '&:not(:empty)': { marginTop: '2' } }))}
-        >
-          {query.trim() === '' ? null : status}
-        </p>
-      </div>
-      <div
-        className={css({
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,18rem),1fr))',
-          gap: '6',
-          paddingInlineEnd: 'slipX',
-          paddingBottom: 'slipY',
-        })}
-      >
+    <Page>
+      <PageHeader title="Tinker" titleRef={title} />
+      <SearchToolbar
+        isSticky
+        search={
+          <Stack gap="tight">
+            <SearchField
+              label="Find a setting or service"
+              words={query}
+              onSearch={(value) => {
+                setQuery(value);
+                title.current?.scrollIntoView({ block: 'nearest' });
+              }}
+            />
+            <Note role="status">{query.trim() === '' ? null : status}</Note>
+          </Stack>
+        }
+      />
+      <div className={groupsGrid}>
         {groups.map(([name, entries]) => (
-          <section key={name}>
-            <h2
-              className={css({
-                textStyle: 'panelTitle',
-                paddingInlineStart: '2',
-                marginBlock: '2',
-              })}
-            >
-              {name}
-            </h2>
+          <Stack gap="tight" key={name}>
+            <ListHeading size="group" title={name} />
             <SlippedCard variant="panel">
-              <ul aria-label={name} className={group}>
-                {entries?.map((entry) => (
-                  <li key={entry.to}>
-                    <Link className={link} to={entry.to}>
-                      {entry.label}
-                      <svg
-                        aria-hidden="true"
-                        width="16"
-                        height="16"
-                        viewBox="0 0 16 16"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="m6 4 4 4-4 4" />
-                      </svg>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <div className={groupCard}>
+                <List aria-label={name} density="compact">
+                  {entries?.map((entry) => (
+                    <Row
+                      key={entry.to}
+                      linkArea="row"
+                      title={<Link to={entry.to}>{entry.label}</Link>}
+                    />
+                  ))}
+                </List>
+              </div>
             </SlippedCard>
-          </section>
+          </Stack>
         ))}
       </div>
-    </main>
+    </Page>
   );
 }

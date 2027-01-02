@@ -1,4 +1,4 @@
-import { Pressable } from '@heynixie/design-system';
+import { ErrorNote, Inline, Loading, Note, Pressable } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CatchBoundary } from '@tanstack/react-router';
@@ -9,7 +9,6 @@ import type { WebModule } from '../modules/types.ts';
 import { AccessPanel } from '../session/access-panel.tsx';
 import { pickSessionFailure } from '../session/pick-session-failure.ts';
 import { SignOutDialog } from '../session/sign-out-dialog.tsx';
-import { pageStyles } from '../shell/page-styles.ts';
 import type { NixieClient } from '../types.ts';
 import { MESSAGE_PREFIX } from '../unsent/constants.ts';
 import { removeUnsentMessages } from '../unsent/remove-unsent-messages.ts';
@@ -118,7 +117,7 @@ function LockProgress(props: Pick<LockCoverProps, 'state'>): ReactNode {
   const state = props.state;
 
   if (state.kind === 'covered') {
-    return <p role="status">Locking…</p>;
+    return <Loading>Locking…</Loading>;
   }
 
   return state.isOnItsWay ? (
@@ -201,7 +200,7 @@ function CoverActions(props: CoverActionsProps): ReactNode {
 
   return (
     <>
-      <div className={css({ display: 'flex', flexWrap: 'wrap', gap: '3', alignItems: 'center' })}>
+      <Inline>
         {canOpen ? (
           <Pressable
             label="Open with your passkey"
@@ -214,18 +213,17 @@ function CoverActions(props: CoverActionsProps): ReactNode {
             }}
           />
         ) : null}
-        <button
+        <Pressable
           aria-busy={isSigningOut}
-          className={pageStyles.button}
           disabled={isSigningOut}
+          kind="plain"
+          label="Sign out"
           onClick={() => {
             setMessage(null);
             setAsking(true);
           }}
-          type="button"
-        >
-          Sign out
-        </button>
+          size="medium"
+        />
         {isAsking ? (
           <SignOutDialog
             lost={lost}
@@ -237,14 +235,20 @@ function CoverActions(props: CoverActionsProps): ReactNode {
               void signOut();
             }}
           >
-            {message === null ? null : <p role="alert">{message}</p>}
+            <CoverProblem message={message} />
           </SignOutDialog>
         ) : null}
-      </div>
-      <p className={pageStyles.muted}>
-        Lost your passkey? Sign out and enrol this browser again with a new code.
-      </p>
-      {message === null || isAsking ? null : <p role="alert">{message}</p>}
+      </Inline>
+      <Note>Lost your passkey? Sign out and enrol this browser again with a new code.</Note>
+      {isAsking ? null : <CoverProblem message={message} />}
     </>
   );
+}
+
+interface CoverProblemProps {
+  readonly message: string | null;
+}
+
+function CoverProblem(props: CoverProblemProps): ReactNode {
+  return props.message === null ? null : <ErrorNote>{props.message}</ErrorNote>;
 }

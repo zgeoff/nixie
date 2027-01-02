@@ -1,4 +1,4 @@
-import { Disclosure } from '@heynixie/design-system';
+import { Disclosure, TextArea } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { P, match } from 'ts-pattern';
@@ -44,16 +44,6 @@ const frame = css({
   borderWidth: '1px',
   height: '20rem',
   width: '100%',
-});
-
-const editor = css({
-  backgroundColor: 'canvas',
-  borderColor: 'borderStrong',
-  borderRadius: 'md',
-  borderWidth: '1px',
-  minHeight: '16',
-  padding: '2',
-  width: 'full',
 });
 
 // One line of a card. HTML shows in a frame that runs nothing, loads nothing and has no origin, and a
@@ -118,9 +108,9 @@ export function QuestionField(props: QuestionFieldProps): ReactNode {
       props.draft === null ? (
         <FoldedValue field={field} />
       ) : (
-        <textarea
-          aria-label={field.label}
-          className={editor}
+        <TextArea
+          label={field.label}
+          labelPlacement="hidden"
           onChange={(event) => {
             props.onDraft(event.target.value);
           }}
@@ -130,9 +120,9 @@ export function QuestionField(props: QuestionFieldProps): ReactNode {
       ),
     )
     .with({ edit: P.nonNullable }, (field) => (
-      <textarea
-        aria-label={field.label}
-        className={editor}
+      <TextArea
+        label={field.label}
+        labelPlacement="hidden"
         onChange={(event) => {
           props.onDraft(event.target.value);
         }}

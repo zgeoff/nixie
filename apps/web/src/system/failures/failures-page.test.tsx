@@ -60,15 +60,15 @@ test('it says what each kind of failure means for you', async () => {
   expect(rendered.queryByText('nixie keeps trying.')).toBeNull();
 
   expect(rows.map((row) => row.textContent)).toStrictEqual([
-    expect.stringMatching(/kernel\.due.*Retrying.*the disk is full.*2027.*2 failures/u),
+    expect.stringMatching(/kernel\.due.*Retrying.*2027.*2 failures.*the disk is full/u),
     expect.stringMatching(
-      /courier\.mail.*Waiting to send.*the rules were busy.*will check your rules again\..*2027/u,
+      /courier\.mail.*Waiting to send.*2027.*the rules were busy.*will check your rules again\./u,
     ),
     expect.stringMatching(
-      /garden-beds.*Stopped.*the index is full.*misses anything newer until nixie restarts.*2027/u,
+      /garden-beds.*Stopped.*2027.*the index is full.*misses anything newer until nixie restarts/u,
     ),
-    expect.stringMatching(/garden-map.*Incomplete.*missing tile.*rebuilds the list.*2027/u),
-    expect.stringMatching(/garden-export.*Failed.*missing file.*does not try it again.*2027/u),
+    expect.stringMatching(/garden-map.*Incomplete.*2027.*missing tile.*rebuilds the list/u),
+    expect.stringMatching(/garden-export.*Failed.*2027.*missing file.*does not try it again/u),
   ]);
 });
 
@@ -137,15 +137,14 @@ test('it lists each refused place, apart from what fails, with the work it stopp
 
   const places = await rendered.findByRole('list', { name: 'Refused places' });
 
-  expect(rendered.queryByText('Nothing keeps failing.')).toBeNull();
+  expect(rendered.queryByText('Nothing keeps failing')).toBeNull();
 
   const rows = within(places).getAllByRole('listitem');
 
   const lines = rows.map((row) => ({
     place: within(row).getByRole('heading').textContent,
-    facts: within(row)
-      .getAllByRole('paragraph')
-      .map((part) => part.textContent),
+    facts: within(row).getByText(/Since/u).textContent,
+    reason: within(row).getByRole('paragraph').textContent,
   }));
 
   const times = rows.map((row) => row.querySelector('time')?.dateTime);
@@ -155,14 +154,13 @@ test('it lists each refused place, apart from what fails, with the work it stopp
     lines: [
       {
         place: 'https://north.example',
-        facts: ['no rule covers it', expect.stringMatching(/^courier\.poll · Since .*2027/u)],
+        facts: expect.stringMatching(/^courier\.poll · Since .*2027/u),
+        reason: 'no rule covers it',
       },
       {
         place: 'https://south.example',
-        facts: [
-          'the rules gave no answer',
-          expect.stringMatching(/^ferry\.listen · Since .*2027/u),
-        ],
+        facts: expect.stringMatching(/^ferry\.listen · Since .*2027/u),
+        reason: 'the rules gave no answer',
       },
     ],
     times: ['2027-01-15T08:00:00.000Z', '2027-01-15T09:00:00.000Z'],
@@ -265,12 +263,12 @@ test('it refreshes the list after a failed read without showing a false all clea
 
   const alert = await page.findByRole('alert');
 
-  expect(page.queryByText('Nothing keeps failing.')).toBeNull();
+  expect(page.queryByText('Nothing keeps failing')).toBeNull();
 
   stub.updateValue('kernel.status', empty);
 
-  await user.click(within(alert).getByRole('button', { name: 'Load it again' }));
-  await page.findByText('Nothing keeps failing.');
+  await user.click(page.getByRole('button', { name: 'Try again' }));
+  await page.findByText('Nothing keeps failing');
 
   expect(alert).not.toBeInTheDocument();
 });

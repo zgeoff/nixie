@@ -1,4 +1,4 @@
-import { MoreButton } from '@heynixie/design-system';
+import { MoreButton, Pressable } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import type { ReactNode, Ref } from 'react';
 import { createPortal } from 'react-dom';
@@ -13,28 +13,7 @@ interface ShellToolsProps {
   readonly buttonRef: Ref<HTMLButtonElement>;
 }
 
-const sessionButton = css({
-  anchorName: '--session-tools',
-  color: 'text',
-  backgroundColor: 'surface',
-  minWidth: '40px',
-  minHeight: '40px',
-});
-
-const menuButton = css({
-  backgroundColor: 'surface',
-  borderRadius: 'full',
-  fontFamily: 'name',
-  fontWeight: 'semibold',
-  minHeight: '9',
-  _hover: { backgroundColor: 'slip' },
-  cursor: 'pointer',
-  flexShrink: '0',
-  _disabled: { cursor: 'default', opacity: 0.5 },
-  fontSize: 'sm',
-  paddingBlock: '1',
-  paddingInline: '3',
-});
+const sessionButton = css({ anchorName: '--session-tools' });
 
 export function ShellTools(props: ShellToolsProps): ReactNode {
   const menuTrigger = {
@@ -52,9 +31,7 @@ export function ShellTools(props: ShellToolsProps): ReactNode {
       {props.label === 'Session controls' ? (
         <MoreButton {...menuTrigger} className={sessionButton} />
       ) : (
-        <button {...menuTrigger} type="button" className={menuButton}>
-          Menu
-        </button>
+        <Pressable {...menuTrigger} kind="quiet" label="Menu" size="small" />
       )}
     </>
   );

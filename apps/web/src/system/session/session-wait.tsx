@@ -1,6 +1,5 @@
-import { Pressable } from '@heynixie/design-system';
+import { Note, Pressable } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { pageStyles } from '../shell/page-styles.ts';
 import { AccessPanel } from './access-panel.tsx';
 
 export interface SessionWaitProps {
@@ -15,16 +14,16 @@ export function SessionWait(props: SessionWaitProps): ReactNode {
     <main>
       <AccessPanel heading="Waiting for nixie">
         <p role="alert">{props.text}</p>
-        <p id="session-retry" className={pageStyles.muted}>
-          This browser stays signed in and tries again by itself.
-        </p>
-        <Pressable
-          aria-describedby="session-retry"
-          size="medium"
-          kind="sky"
-          label="Try now"
-          onClick={props.onRetry}
-        />
+        <Note id="session-retry">This browser stays signed in and tries again by itself.</Note>
+        <div>
+          <Pressable
+            aria-describedby="session-retry"
+            size="medium"
+            kind="sky"
+            label="Try now"
+            onClick={props.onRetry}
+          />
+        </div>
       </AccessPanel>
     </main>
   );

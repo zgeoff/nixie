@@ -1,11 +1,11 @@
 import { Pressable } from '@heynixie/design-system';
 import { css, cva } from '@heynixie/design-system/css';
-import { Link, useLocation } from '@tanstack/react-router';
+import { useLocation } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { use, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { PressLink } from '../links/press-link.ts';
 import type { WebModule } from '../modules/types.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
-import { pageStyles } from '../shell/page-styles.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { collectPopupCards } from './collect-popup-cards.ts';
 import { isCardOnPage } from './is-card-on-page.ts';
@@ -156,9 +156,13 @@ export function QuestionPopup(props: QuestionPopupProps): ReactNode {
     <div className={anchor({ isFullWindow: props.isFullWindow === true })}>
       <aside ref={panel} aria-label="Approval" className={popup({ isOwnPage })}>
         <div className={bar}>
-          <Link className={pageStyles.sectionLink} to="/approvals">
-            {othersCount === 0 ? 'Approvals' : `Approvals (${String(othersCount)} more)`}
-          </Link>
+          <PressLink
+            arrow
+            kind="quiet"
+            label={othersCount === 0 ? 'Approvals' : `Approvals (${String(othersCount)} more)`}
+            size="small"
+            to="/approvals"
+          />
           <Pressable
             size="small"
             kind="plain"

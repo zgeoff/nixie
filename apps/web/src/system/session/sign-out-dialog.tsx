@@ -1,7 +1,5 @@
-import { ConfirmButtons, ConfirmationDialog } from '@heynixie/design-system';
+import { ConfirmDialog } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { useId } from 'react';
-import { pageStyles } from '../shell/page-styles.ts';
 import { describeLostMessages } from '../unsent/describe-lost-messages.ts';
 
 interface SignOutDialogProps {
@@ -13,26 +11,21 @@ interface SignOutDialogProps {
 }
 
 export function SignOutDialog(props: SignOutDialogProps): ReactNode {
-  const id = useId();
   const remove = props.lost === 1 ? 'Sign out and remove it' : 'Sign out and remove them';
 
   return (
-    <ConfirmationDialog heading="Sign out" onDismiss={props.pending ? null : props.onCancel}>
-      <div aria-label="Sign out" className={pageStyles.stack} role="group">
-        <p id={id} role="status">
-          {props.lost === 0 ? 'Sign out of this browser?' : describeLostMessages(props.lost)}
-        </p>
-        {props.children}
-        <ConfirmButtons
-          cancelLabel="Stay signed in"
-          confirmLabel={props.lost === 0 ? 'Sign out now' : remove}
-          confirmDescriptionID={id}
-          pending={props.pending}
-          disabled={props.pending}
-          onCancel={props.onCancel}
-          onConfirm={props.onConfirm}
-        />
-      </div>
-    </ConfirmationDialog>
+    <ConfirmDialog
+      cancelLabel="Stay signed in"
+      confirmLabel={props.lost === 0 ? 'Sign out now' : remove}
+      heading="Sign out"
+      isPending={props.pending}
+      onCancel={props.onCancel}
+      onConfirm={props.onConfirm}
+      status={props.children}
+    >
+      <p role="status">
+        {props.lost === 0 ? 'Sign out of this browser?' : describeLostMessages(props.lost)}
+      </p>
+    </ConfirmDialog>
   );
 }

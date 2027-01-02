@@ -1,10 +1,9 @@
-import { PictureBlock, Pressable, SlippedCard } from '@heynixie/design-system';
+import { Dialog, MoreButton, PictureBlock, Pressable, SlippedCard } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useId, useRef, useState } from 'react';
+import { PressLink } from '../links/press-link.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
-import { pageStyles } from './page-styles.ts';
 import { useWideWindow } from './use-wide-window.ts';
 
 export function AgentWindow(): ReactNode {
@@ -21,41 +20,29 @@ function WorkWindow(props: WorkWindowProps): ReactNode {
   const id = useId();
   const [visible, setVisible] = useState(false);
   const popover = useRef<HTMLDivElement>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
 
   const close = (): void => {
     popover.current?.hidePopover();
-    dialog.current?.close();
     setVisible(false);
   };
 
   return (
     <>
-      <button
-        type="button"
-        aria-label="Show what nixie is doing"
-        title="Show what nixie is doing"
+      <MoreButton
         aria-expanded={visible}
         aria-haspopup="dialog"
-        popoverTarget={props.desktop ? id : undefined}
-        className={css({
-          cursor: 'pointer',
-          padding: '2',
-          anchorName: '--live-work',
-          borderRadius: 'xl',
-          _expanded: { backgroundColor: 'bg.slip' },
-          _hover: { backgroundColor: 'surface' },
-        })}
+        aria-label="Show what nixie is doing"
+        className={css({ anchorName: '--live-work', minWidth: '52px' })}
         onClick={() => {
-          if (dialog.current) {
+          if (!props.desktop) {
             setVisible(true);
-
-            dialog.current.showModal();
           }
         }}
+        popoverTarget={props.desktop ? id : undefined}
+        title="Show what nixie is doing"
       >
         <Stack />
-      </button>
+      </MoreButton>
       {props.desktop ? (
         <div
           id={id}
@@ -88,31 +75,28 @@ function WorkWindow(props: WorkWindowProps): ReactNode {
         >
           {visible ? <AgentPanel onClose={close} /> : null}
         </div>
-      ) : (
-        <dialog
-          aria-label="What nixie is doing"
-          ref={dialog}
-          className={css({
-            backgroundColor: 'transparent',
-            paddingRight: 'slipX',
-            paddingBottom: 'slipY',
-            width: 'min(24rem,92vw)',
-            margin: 'auto',
-            maxHeight: '85dvh',
-            _backdrop: { backgroundColor: 'scrim' },
-          })}
-          onClose={() => {
-            setVisible(false);
-          }}
-          onClick={(event) => {
-            if (event.target === event.currentTarget) {
-              close();
-            }
-          }}
+      ) : null}
+      {!props.desktop && visible ? (
+        <Dialog
+          footer={
+            <>
+              <PressLink
+                arrow
+                kind="plain"
+                label="See all activity"
+                onClick={close}
+                size="medium"
+                to="/activity"
+              />
+              <Pressable kind="plain" label="Close" onClick={close} size="medium" />
+            </>
+          }
+          heading="What nixie is doing"
+          onDismiss={close}
         >
-          {visible ? <AgentPanel onClose={close} /> : null}
-        </dialog>
-      )}
+          <Glances onLeave={close} />
+        </Dialog>
+      ) : null}
     </>
   );
 }
@@ -153,22 +137,11 @@ const card = css({
   overflowWrap: 'anywhere',
 });
 
-const content = css({
-  paddingInline: '4',
+const scroller = css({
   overflowY: 'auto',
   overscrollBehavior: 'contain',
+  paddingInline: '4',
   scrollbarWidth: 'thin',
-  '& > *': { paddingBlock: '3' },
-  '& > * + *': { borderTopWidth: '1px', borderColor: 'border.hairline' },
-  '& > section > div:has(> h3)': {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: '2',
-    flexWrap: 'wrap',
-    marginBottom: '2',
-  },
-  '& h3': { textStyle: 'menuPlace' },
 });
 
 interface AgentPanelProps {
@@ -176,20 +149,9 @@ interface AgentPanelProps {
 }
 
 function AgentPanel(props: AgentPanelProps): ReactNode {
-  const modules = useWebModules().toSorted(
-    (left, right) => (left.glanceOrder ?? 0) - (right.glanceOrder ?? 0),
-  );
-
   return (
     <SlippedCard variant="panel">
-      <div
-        className={card}
-        onClick={(event) => {
-          if (event.target instanceof Element && event.target.closest('a')) {
-            props.onClose();
-          }
-        }}
-      >
+      <div className={card}>
         <div
           className={css({
             display: 'flex',
@@ -225,8 +187,8 @@ function AgentPanel(props: AgentPanelProps): ReactNode {
             onClick={props.onClose}
           />
         </div>
-        <div className={content}>
-          {modules.map((module) => (module.Glance ? <module.Glance key={module.name} /> : null))}
+        <div className={scroller}>
+          <Glances onLeave={props.onClose} />
         </div>
         <div
           className={css({
@@ -238,11 +200,54 @@ function AgentPanel(props: AgentPanelProps): ReactNode {
             paddingInline: '4',
           })}
         >
-          <Link className={pageStyles.sectionLink} to="/activity">
-            See all activity
-          </Link>
+          <PressLink
+            arrow
+            kind="plain"
+            label="See all activity"
+            onClick={props.onClose}
+            size="small"
+            to="/activity"
+          />
         </div>
       </div>
     </SlippedCard>
+  );
+}
+
+const glances = css({
+  '& > *': { paddingBlock: '3' },
+  '& > * + *': { borderTopWidth: '1px', borderColor: 'border.hairline' },
+  '& > section > div:has(> h3)': {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '2',
+    flexWrap: 'wrap',
+    marginBottom: '2',
+  },
+  '& h3': { textStyle: 'menuPlace' },
+});
+
+interface GlancesProps {
+  // told when you follow a link to another page
+  readonly onLeave: () => void;
+}
+
+function Glances(props: GlancesProps): ReactNode {
+  const modules = useWebModules().toSorted(
+    (left, right) => (left.glanceOrder ?? 0) - (right.glanceOrder ?? 0),
+  );
+
+  return (
+    <div
+      className={glances}
+      onClick={(event) => {
+        if (event.target instanceof Element && event.target.closest('a')) {
+          props.onLeave();
+        }
+      }}
+    >
+      {modules.map((module) => (module.Glance ? <module.Glance key={module.name} /> : null))}
+    </div>
   );
 }

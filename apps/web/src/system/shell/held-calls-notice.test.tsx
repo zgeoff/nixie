@@ -37,8 +37,8 @@ test('it counts a question you put off only from the moment it returns, with no 
     now: rendered.getByRole('status').textContent,
     reads: stub.calls.length,
   }).toStrictEqual({
-    early: '1 action waits for your approval. Answer in Approvals',
-    now: '2 actions wait for your approval. Answer in Approvals',
+    early: '1 action waits for your approval.',
+    now: '2 actions wait for your approval.',
     reads: 1,
   });
 });

@@ -1,8 +1,14 @@
-import { Pressable, TextAction, TextField } from '@heynixie/design-system';
+import {
+  Inline,
+  ListHeading,
+  Loading,
+  Pressable,
+  TextAction,
+  TextField,
+} from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
-import { pageStyles } from '../shell/page-styles.ts';
 import { useEachMinute } from '../utils/use-each-minute.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { useNixieZone } from '../utils/use-nixie-zone.ts';
@@ -84,9 +90,7 @@ export function QuestionLaterMenu(props: QuestionLaterMenuProps): ReactNode {
     return (
       <>
         {button}
-        <p className={pageStyles.muted} aria-live="polite">
-          Loading the time zone…
-        </p>
+        <Loading>Loading the time zone…</Loading>
       </>
     );
   }
@@ -116,10 +120,10 @@ export function QuestionLaterMenu(props: QuestionLaterMenuProps): ReactNode {
           }
         }}
       >
-        <p className={css({ textStyle: 'panelTitle' })}>When should nixie ask again?</p>
+        <ListHeading level={3} size="group" title="When should nixie ask again?" />
         {props.children}
         {offered.length === 0 ? null : (
-          <div className={pageStyles.actions}>
+          <Inline>
             {offered.map((later) => (
               <Pressable
                 kind="plain"
@@ -132,7 +136,7 @@ export function QuestionLaterMenu(props: QuestionLaterMenuProps): ReactNode {
                 label={later.label}
               />
             ))}
-          </div>
+          </Inline>
         )}
         <TextField
           label={`Custom time (${zone})`}
@@ -152,7 +156,7 @@ export function QuestionLaterMenu(props: QuestionLaterMenuProps): ReactNode {
                   : 'Pick a time from 1 minute to 30 days ahead, before any deadline.',
               })}
         />
-        <div className={pageStyles.actions}>
+        <div>
           <Pressable
             kind="sky"
             size="small"

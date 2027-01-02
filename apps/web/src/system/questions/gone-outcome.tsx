@@ -1,6 +1,5 @@
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { pageStyles } from '../shell/page-styles.ts';
+import { InlineLink } from '../links/inline-link.ts';
 import { AnsweredFrom } from './answered-from.tsx';
 import { formatAnswer } from './format-answer.ts';
 import { formatClosedState } from './format-closed-state.ts';
@@ -38,9 +37,7 @@ export function GoneOutcome(props: GoneOutcomeProps): ReactNode {
           <AnsweredFrom state={state} />
         </>
       )}{' '}
-      <Link className={pageStyles.link} to="/activity">
-        See Activity for how it ended.
-      </Link>
+      <InlineLink to="/activity">See Activity for how it ended.</InlineLink>
     </p>
   );
 }

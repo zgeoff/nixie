@@ -4,7 +4,7 @@ import { userEvent } from '@testing-library/user-event';
 import { ClippedText } from './clipped-text.tsx';
 
 test('it shows a text of 600 characters whole, with no button', () => {
-  const rendered = render(<ClippedText text={'x'.repeat(600)} />);
+  const rendered = render(<ClippedText label="Result" text={'x'.repeat(600)} />);
 
   expect(rendered.getByText('x'.repeat(600))).toBeVisible();
   expect(rendered.queryByRole('button')).toBeNull();
@@ -12,7 +12,7 @@ test('it shows a text of 600 characters whole, with no button', () => {
 
 test('it cuts a longer text to 600 characters, and shows the rest when you ask', async () => {
   const user = userEvent.setup();
-  const rendered = render(<ClippedText text={`${'x'.repeat(4805)}the end`} />);
+  const rendered = render(<ClippedText label="Result" text={`${'x'.repeat(4805)}the end`} />);
   const clipped = rendered.container.querySelector('pre')?.textContent;
 
   await user.click(rendered.getByRole('button', { name: 'Show all 4,812 characters' }));
@@ -28,7 +28,7 @@ test('it cuts a longer text to 600 characters, and shows the rest when you ask',
 
 test('it cuts an opened text again from a button above it', async () => {
   const user = userEvent.setup();
-  const rendered = render(<ClippedText text={`${'x'.repeat(2000)}the end`} />);
+  const rendered = render(<ClippedText label="Result" text={`${'x'.repeat(2000)}the end`} />);
 
   await user.click(rendered.getByRole('button', { name: 'Show all 2,007 characters' }));
 

@@ -2,7 +2,7 @@ import { Switch } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { describePressError } from '../errors/describe-press-error.ts';
+import { PressError } from '../act/press-error.tsx';
 
 export interface SystemSwitchProps {
   readonly isSystem: boolean;
@@ -38,9 +38,7 @@ export function SystemSwitch(props: SystemSwitchProps): ReactNode {
         />
         <span>{label}</span>
       </label>
-      {mark.isError ? (
-        <p role="alert">{describePressError('Sharing did not change.', mark.error)}</p>
-      ) : null}
+      <PressError error={mark.error}>Sharing did not change.</PressError>
     </div>
   );
 }

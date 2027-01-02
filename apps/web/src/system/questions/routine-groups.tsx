@@ -1,8 +1,7 @@
-import { css } from '@heynixie/design-system/css';
+import { ListHeading, Stack } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import type { SubjectRef } from '../modules/types.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
-import { pageStyles } from '../shell/page-styles.ts';
 import { useSubjectNames } from '../subjects/use-subject-names.ts';
 import { formatSentenceStart } from '../utils/format-sentence-start.ts';
 import { pickQuestionGroup } from './pick-question-group.ts';
@@ -15,39 +14,37 @@ export interface RoutineGroupsProps {
   readonly renderCard: (card: PageCard) => ReactNode;
 }
 
-const column = css({ display: 'flex', flexDirection: 'column', gap: '3' });
-
 export function RoutineGroups(props: RoutineGroupsProps): ReactNode {
   const modules = useWebModules();
   const groups = Map.groupBy(props.cards, (card) => pickQuestionGroup(modules, card.question));
 
   return props.cards.length === 0 ? null : (
-    <div aria-label="No passkey needed" className={column} role="group">
-      <h2 className={pageStyles.subheading}>No passkey needed</h2>
-      {props.children}
-      {[...groups].map(([group, cards]) => {
-        const source =
-          cards[0] === undefined ? null : pickQuestionSource(modules, cards[0].question);
+    <div aria-label="No passkey needed" role="group">
+      <Stack>
+        <ListHeading title="No passkey needed" />
+        {props.children}
+        {[...groups].map(([group, cards]) => {
+          const source =
+            cards[0] === undefined ? null : pickQuestionSource(modules, cards[0].question);
 
-        return (
-          <div className={column} key={group}>
-            {source === null ? null : (
-              <h3 className={pageStyles.muted}>
-                <SourceName source={source} />
-              </h3>
-            )}
-            {cards.map((card) => props.renderCard(card))}
-          </div>
-        );
-      })}
+          return (
+            <Stack key={group}>
+              {source === null ? null : <SourceHeading source={source} />}
+              {cards.map((card) => props.renderCard(card))}
+            </Stack>
+          );
+        })}
+      </Stack>
     </div>
   );
 }
 
-interface SourceNameProps {
+interface SourceHeadingProps {
   readonly source: SubjectRef;
 }
 
-function SourceName(props: SourceNameProps): ReactNode {
-  return formatSentenceStart(useSubjectNames([props.source]).join(''));
+function SourceHeading(props: SourceHeadingProps): ReactNode {
+  const name = formatSentenceStart(useSubjectNames([props.source]).join(''));
+
+  return <ListHeading level={3} size="label" title={name} />;
 }

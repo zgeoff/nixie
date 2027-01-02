@@ -70,7 +70,20 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
     );
 
   const enrol = async (code: string): Promise<void> => {
-    await view.click('input[autocomplete=one-time-code]');
+    // A late font can move the field from under the click, and the code is then typed nowhere.
+    await waitFor(
+      async () => {
+        await view.click('input[autocomplete=one-time-code]');
+
+        const isReady: unknown = await view.evaluate(
+          "document.activeElement?.matches('input[autocomplete=one-time-code]') === true",
+        );
+
+        expect(isReady).toBe(true);
+      },
+      { label: 'the code field' },
+    );
+
     await view.type(code);
     await view.press('Enter');
   };
@@ -399,7 +412,7 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
       await addScript(`(() => {
         globalThis.wasPressable = false;
         const look = () => {
-          globalThis.wasPressable ||= [...document.querySelectorAll('button')].some((b) => b.textContent === ${JSON.stringify(label)} && !b.disabled);
+          globalThis.wasPressable ||= [...document.querySelectorAll('button')].some((b) => (b.getAttribute('aria-label') ?? b.textContent) === ${JSON.stringify(label)} && !b.disabled);
           requestAnimationFrame(look);
         };
         requestAnimationFrame(look);
@@ -440,7 +453,7 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
       await waitFor(
         async () => {
           const isOn: unknown = await view.evaluate(
-            `[...document.querySelectorAll('button')].some((b) => b.textContent === ${JSON.stringify(label)} && !b.disabled)`,
+            `[...document.querySelectorAll('button')].some((b) => (b.getAttribute('aria-label') ?? b.textContent) === ${JSON.stringify(label)} && !b.disabled)`,
           );
 
           expect(isOn).toBe(true);

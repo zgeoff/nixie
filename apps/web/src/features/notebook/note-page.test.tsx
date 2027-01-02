@@ -520,7 +520,7 @@ test('it asks what a forget takes, then forgets the version you were asked about
   await user.click(ask);
   await user.click(rendered.getByRole('menuitem', { name: 'Forget this note' }));
 
-  const question = rendered.getByRole('group', { name: 'Forget this note' });
+  const question = rendered.getByRole('dialog', { name: 'Forget this note?' });
   const forget = within(question).getByRole('button', { name: 'Forget for good' });
 
   await waitFor(() => {
@@ -539,7 +539,7 @@ test('it asks what a forget takes, then forgets the version you were asked about
     forgot: stub.calls.find((call) => call.operation === 'notebook.forget')?.input,
   }).toStrictEqual({
     asked:
-      'Forget “Spare key” for good? It goes with its 3 versions and its 1 link. You are looking at version 1, and every version goes. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Restoring an older backup can bring it back. Delete older backups to prevent that.Forget for goodKeep',
+      'Forget this note?Forget “Spare key” for good? It goes with its 3 versions and its 1 link. You are looking at version 1, and every version goes. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Restoring an older backup can bring it back. Delete older backups to prevent that.Forget for goodKeep',
     status: 'The note is forgotten.',
     forgot: { noteID: 'note-1', version: 3 },
   });

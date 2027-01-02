@@ -976,7 +976,7 @@ test.each([
 
   await user.click(button);
 
-  expect(rendered.getByRole('group', { name: 'Forget run' })).toHaveTextContent(
+  expect(rendered.getByRole('dialog', { name: 'Forget run?' })).toHaveTextContent(
     'Saved files and tool results stay.',
   );
 

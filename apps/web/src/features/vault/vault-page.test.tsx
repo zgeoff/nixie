@@ -835,7 +835,7 @@ test.each([
   await userEvent.click(shown.rows.getByRole('button', { name: 'Actions for Tide shop' }));
   await userEvent.click(shown.rows.getByRole('menuitem', { name: 'Forget' }));
 
-  expect(shown.rows.getByRole('group', { name: 'Forget this entry' })).toHaveTextContent(
+  expect(shown.rows.getByRole('dialog', { name: 'Forget this entry?' })).toHaveTextContent(
     row.question,
   );
 });

@@ -1,4 +1,4 @@
-import { Disclosure } from '@heynixie/design-system';
+import { Disclosure, Dot, Inline, Note } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -29,8 +29,6 @@ export interface CardIntroProps {
   readonly isWaiting: boolean;
 }
 
-const meta = css({ color: 'text.muted', textStyle: 'note' });
-
 const dates = css({
   textStyle: 'note',
   display: 'flex',
@@ -40,23 +38,6 @@ const dates = css({
   '& > div': { display: 'grid', minWidth: '0', gap: '0.5' },
   '& dt': { textStyle: 'noteStrong' },
   '& time': { color: 'text.muted', fontVariantNumeric: 'tabular-nums' },
-});
-
-const mark = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  textStyle: 'tapLabel',
-  gap: '2',
-  _before: {
-    content: '""',
-    width: '12px',
-    height: '12px',
-    borderWidth: 'picture',
-    borderColor: 'border.block',
-    borderRadius: '4px',
-    backgroundColor: 'bright.pink',
-    transform: 'rotate(-7deg)',
-  },
 });
 
 // Why nixie asks, who asked, what it came from and how long the card has left.
@@ -84,7 +65,10 @@ export function CardIntro(props: CardIntroProps): ReactNode {
   return (
     <div className={css({ display: 'grid', gap: '2.5', minWidth: '0' })}>
       {isKindKnown && reason.kind === 'ruling' && !isRoutineQuestion(question) ? (
-        <p className={mark}>{needsTap ? 'Needs your tap' : asks}</p>
+        <Inline gap="tight">
+          <Dot tone="pink" />
+          <p className={css({ textStyle: 'tapLabel' })}>{needsTap ? 'Needs your tap' : asks}</p>
+        </Inline>
       ) : null}
       <p className={css({ textStyle: 'reason' })}>
         {formatSentenceStart(formatQuestionReason(reason))}
@@ -127,13 +111,16 @@ export function CardIntro(props: CardIntroProps): ReactNode {
       </Disclosure>
       <SendChecks reason={question.reason} />
       {props.isDescribed ? null : (
-        <p className={meta}>The details of this action are gone, so nixie can only reject it.</p>
+        <Note>The details of this action are gone, so nixie can only reject it.</Note>
       )}
       {names.credits.length === 0 ? null : (
-        <p className={meta}>Asked because of {names.credits.join(', ')}.</p>
+        <Note>Asked because of {names.credits.join(', ')}.</Note>
       )}
       {failedConditions.length === 0 ? null : (
-        <ul aria-label="Conditions that failed" className={meta}>
+        <ul
+          aria-label="Conditions that failed"
+          className={css({ color: 'text.muted', textStyle: 'note' })}
+        >
           {failedConditions.map((failed, index) => (
             <li key={index}>
               The condition of the rule <code>{failed.rule}</code> failed with the error{' '}

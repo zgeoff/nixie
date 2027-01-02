@@ -1,5 +1,4 @@
-import { Pressable } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { ErrorNote, Pressable, SelectionBar } from '@heynixie/design-system';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationKey } from '../act/build-operation-query.ts';
@@ -15,8 +14,6 @@ import { isDoneOutcome } from './is-done-outcome.ts';
 import { openApprovedSignIn } from './open-approved-sign-in.ts';
 import type { PageAnswer } from './pick-question-cards.ts';
 import type { AnswerResult, Question } from './types.ts';
-
-const wide = css({ flexBasis: 'full', fontSize: 'sm' });
 
 // An answer that ran nothing, with why.
 export interface IdleAnswer {
@@ -94,48 +91,46 @@ export function ApproveRoutine(props: ApproveRoutineProps): ReactNode {
   return (
     <>
       {props.waitingCount > 1 || selected.length > 0 || approve.isPending ? (
-        <div
-          className={css({
-            display: 'flex',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '2',
-            paddingBlock: '1',
-            '& > button': { minWidth: 'max-content' },
-          })}
+        <SelectionBar
+          busy={approve.isPending}
+          clearLabel="Clear selection"
+          onClear={
+            selected.length === 0
+              ? undefined
+              : () => {
+                  props.onSelectAll([]);
+                }
+          }
+          title={selected.length === 0 ? 'None selected' : `${selected.length} selected`}
         >
           <Pressable
-            kind="plain"
-            size="small"
-            label={allSelected ? 'Clear selection' : `Select all ${props.questions.length}`}
             disabled={
-              props.isDisabled || approve.isPending || (!allSelected && props.questions.length < 2)
+              props.isDisabled || approve.isPending || allSelected || props.questions.length < 2
             }
+            kind="plain"
+            label={`Select all ${props.questions.length}`}
             onClick={() => {
-              const next = allSelected ? [] : props.questions;
-
-              props.onSelectAll(next);
+              props.onSelectAll(props.questions);
             }}
+            size="small"
           />
           <Pressable
-            kind="sky"
-            size="small"
-            label={
-              selected.length === 0 ? 'Approve selected' : `Approve selected (${selected.length})`
-            }
             disabled={props.isDisabled || approve.isPending || selected.length === 0}
+            kind="sky"
+            label="Approve selected"
             onClick={() => {
               approve.mutate(selected);
             }}
+            size="small"
           />
-        </div>
+        </SelectionBar>
       ) : null}
       <PressWait press={press} />
       {approve.isError ? (
-        <p className={wide} role="alert">
+        <ErrorNote>
           nixie did not answer, so some of these may still wait. Check each action before you
           approve it again.
-        </p>
+        </ErrorNote>
       ) : null}
     </>
   );
