@@ -348,7 +348,23 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const workingLine = buildNixieWorkingLine(parts, {
     readToolUses: (wired, query) => running.readToolUses(wired, query),
     readWaitingQuestions: needs.readWaitingQuestions,
-    readPersona: instructing.readPersona,
+    readPersona: async (wired, inboxID) => {
+      const participant = await inboxes.readParticipation(wired, inboxID);
+
+      if (participant === null) {
+        return '';
+      }
+
+      const profile = await prompts.ports.readProfile(wired, null, participant.agentID);
+
+      if (profile === null) {
+        return '';
+      }
+
+      const texts = await instructing.readAgentTexts(wired, profile);
+
+      return texts.persona ?? '';
+    },
     listFeatures: reach.listFeatures,
   });
 

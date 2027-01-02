@@ -119,11 +119,13 @@ interface CodingHostWithRows extends CodingHost {
 export async function startCodingHostWithRows(
   options: CodingHostOptions = {},
 ): Promise<CodingHostWithRows> {
-  const kernelPorts = createKernelPorts();
+  let kernelPorts: ReturnType<typeof createKernelPorts>;
   const outside = createStandInService();
   const limit = { rounds: 2 };
 
   const createParts = () => {
+    kernelPorts = createKernelPorts();
+
     const bench = buildBench({ runStep: () => Promise.resolve() });
     const secretsService = secrets.create({ alsoKnown: new Set() });
 
@@ -149,7 +151,9 @@ export async function startCodingHostWithRows(
   const judged: OpenCard[] = [];
 
   const testHost = await startTestHost({
-    ports: kernelPorts,
+    get ports() {
+      return kernelPorts;
+    },
     features: [first.coding.feature, first.bench.feature],
     services: [first.secretsService, first.threading],
     actors: [{ id: 'owner', label: 'Owner' }, HELPER],

@@ -48,6 +48,18 @@ async function setupTest() {
       you.act('models.choose', {
         small: { provider: 'shed', model: 'orchard-small', effort: 'low' },
       }),
+    chooseAnotherDefault: async () => {
+      const added = await you.act('agents.create', {
+        name: 'Reed',
+        persona: 'You chart the stars.',
+      });
+
+      invariant(added.kind === 'done');
+
+      const chosen = await you.act('agents.choose-default', { agentID: added.value.agentID });
+
+      invariant(chosen.kind === 'done');
+    },
     writePersona: (text: string) =>
       you.act('instructions.edit', { prompt: 'persona', version: null, body: text }),
     post: async (text: string) => {
@@ -68,13 +80,14 @@ async function setupTest() {
   };
 }
 
-test('it writes a line in a long turn of the conversation, in the voice of the persona, on the model for small requests', async () => {
+test('it uses the working agent’s persona on the small model after a default change', async () => {
   const ctx = await setupTest();
 
   const gate = Promise.withResolvers<void>();
 
   await ctx.chooseSmallModel();
   await ctx.writePersona('You speak like a gardener.');
+  await ctx.chooseAnotherDefault();
 
   ctx.script(
     { toolUses: [{ name: 'notebook_list', input: {} }] },

@@ -44,6 +44,32 @@ test('it shows an item to its own agent alone, until it is marked system', async
   ]);
 });
 
+test('it refuses an agent a move of a system item the user made', async () => {
+  const ctx = await setupTest();
+
+  const item = await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      text: 'Store paint in the cellar.',
+      subject: 'owner',
+      isSystem: true,
+    }),
+  );
+
+  const moved = await ctx.assistant.act('memory.move-topic', {
+    items: [item.itemID],
+    to: { topic: 'Workshop', subject: 'owner' },
+  });
+
+  expect(moved).toMatchObject({
+    kind: 'refused',
+    refusal: {
+      kind: 'not-own',
+      message: `You can move only items you made. You did not make ${item.shortID}, so nothing moved.`,
+    },
+  });
+});
+
 test('it keeps an item system from the start when it is remembered as system', async () => {
   const ctx = await setupTest();
 
@@ -59,20 +85,32 @@ test('it keeps an item system from the start when it is remembered as system', a
   expect(found).toMatchObject({ items: [{ agentID: 'juniper', isSystem: true }] });
 });
 
-test('it gives items the user made to the original agent, and none of them as system', async () => {
+test('it gives neither agent an item the user wrote until the user marks it system', async () => {
   const ctx = await setupTest();
 
-  await ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' });
+  const item = await readDoneValue(
+    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' }),
+  );
 
-  const original = await readDoneValue(ctx.assistant.act('memory.recall', {}));
+  const personal = await readDoneValue(ctx.owner.act('memory.recall', {}));
+  const first = await readDoneValue(ctx.assistant.act('memory.recall', {}));
   const other = await readDoneValue(ctx.juniper.act('memory.recall', {}));
 
-  expect([original, other]).toStrictEqual([
-    expect.objectContaining({
-      items: [expect.objectContaining({ agentID: 'assistant', isSystem: false })],
-    }),
-    expect.objectContaining({ items: [] }),
-  ]);
+  await ctx.owner.act('memory.mark-system', {
+    items: [{ itemID: item.itemID, version: item.version }],
+    isSystem: true,
+  });
+
+  const shared = await readDoneValue(ctx.assistant.act('memory.recall', {}));
+  const alsoShared = await readDoneValue(ctx.juniper.act('memory.recall', {}));
+
+  expect({ personal, first, other, shared, alsoShared }).toMatchObject({
+    personal: { items: [{ agentID: null, isSystem: false }] },
+    first: { items: [] },
+    other: { items: [] },
+    shared: { items: [{ agentID: null, isSystem: true }] },
+    alsoShared: { items: [{ agentID: null, isSystem: true }] },
+  });
 });
 
 test('it lists only the system items or one agent items when asked', async () => {

@@ -30,7 +30,9 @@ test('it has the policy judge a topic as the call spells it, and files the fact 
 
   const fact = { ...ctx.labels, subject: 'owner' as const };
 
-  await readDoneValue(ctx.owner.act('memory.remember', { ...fact, text: 'Runs', topic: 'Health' }));
+  await readDoneValue(
+    ctx.owner.act('memory.remember', { ...fact, isSystem: true, text: 'Runs', topic: 'Health' }),
+  );
 
   const joined = await readDoneValue(
     ctx.assistant.act('memory.remember', { ...fact, text: 'Naps', topic: 'HEALTH' }),

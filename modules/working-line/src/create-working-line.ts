@@ -70,7 +70,7 @@ export function createWorkingLine(options: WorkingLineOptions) {
       const query = { threadID: turn.threadID, turn: 'open', limit: CALLS_READ } as const;
 
       const read = await options.readToolUses(tx.wired, query);
-      const persona = await options.readPersona(tx.wired);
+      const persona = await options.readPersona(tx.wired, turn.threadID);
 
       return { read, persona };
     });

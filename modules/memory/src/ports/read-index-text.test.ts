@@ -19,7 +19,14 @@ async function setupTest(options: Pick<MemoryHostOptions, 'index'> = {}) {
     ...ctx,
     remember: (text: string, gist: string, topic = ctx.labels.topic) =>
       readDoneValue(
-        ctx.owner.act('memory.remember', { ...ctx.labels, topic, text, gist, subject: 'owner' }),
+        ctx.owner.act('memory.remember', {
+          ...ctx.labels,
+          isSystem: true,
+          topic,
+          text,
+          gist,
+          subject: 'owner',
+        }),
       ),
     readOpeningBlocks: () =>
       readContext(

@@ -23,7 +23,7 @@ export interface WorkingLineOptions {
   ) => Promise<readonly { readonly cause: readonly SubjectRef[] }[]>;
 
   // Empty when there is none.
-  readonly readPersona: (wired: WiredRead) => Promise<string>;
+  readonly readPersona: (wired: WiredRead, threadID: string) => Promise<string>;
   readonly watchers: {
     // How many pages show the thread.
     readonly read: (threadID: string) => number;

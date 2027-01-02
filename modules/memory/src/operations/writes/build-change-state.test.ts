@@ -13,6 +13,7 @@ test('it takes a retired item out of search and lists, and keeps it for a recall
   const written = await readDoneValue(
     ctx.owner.act('memory.remember', {
       ...ctx.labels,
+      isSystem: true,
       text: 'Waters the ferns every Tuesday',
       subject: 'owner',
     }),
@@ -38,6 +39,7 @@ test('it brings a restored item back into search', async () => {
   const written = await readDoneValue(
     ctx.owner.act('memory.remember', {
       ...ctx.labels,
+      isSystem: true,
       text: 'Waters the ferns every Tuesday',
       subject: 'owner',
     }),

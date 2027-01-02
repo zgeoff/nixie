@@ -68,6 +68,7 @@ test("it brings back the text before an assistant's edit as a new version with t
   const owned = await readDoneValue(
     ctx.owner.act('memory.remember', {
       ...ctx.labels,
+      isSystem: true,
       text: 'Lives on Elm Street',
       subject: 'owner',
     }),
@@ -212,6 +213,7 @@ test('it restores the earlier words and citations on undo and keeps them after r
   const written = await readDoneValue(
     ctx.owner.act('memory.remember', {
       ...ctx.labels,
+      isSystem: true,
       text: 'Keeps the ledger on the bottom shelf',
       subject: 'owner',
       sourceIDs: [kept],
@@ -292,6 +294,7 @@ test.each([
     const fact = await readDoneValue(
       ctx.owner.act('memory.remember', {
         ...ctx.labels,
+        isSystem: true,
         text: 'Answers too long',
         subject: row.from,
       }),
@@ -323,6 +326,7 @@ test('it tells the rules of one subject when the conversation undoes an edit tha
   const fact = await readDoneValue(
     ctx.owner.act('memory.remember', {
       ...ctx.labels,
+      isSystem: true,
       text: 'Cycles to work',
       subject: 'owner',
     }),
@@ -345,6 +349,7 @@ test("it moves a fact back to the assistant itself on the user's own undo", asyn
   const fact = await readDoneValue(
     ctx.owner.act('memory.remember', {
       ...ctx.labels,
+      isSystem: true,
       text: 'Answers too long',
       subject: 'self',
     }),
@@ -406,6 +411,7 @@ test('it restores an item whose end time passed since the assistant retired it, 
   const written = await readDoneValue(
     ctx.owner.act('memory.remember', {
       ...ctx.labels,
+      isSystem: true,
       text: 'Is in Lisbon this week',
       subject: 'owner',
       until: 1_060_000,

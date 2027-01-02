@@ -8,6 +8,7 @@ async function setupTest() {
   const item = await readDoneValue(
     host.owner.act('memory.remember', {
       ...host.labels,
+      isSystem: true,
       text: 'The greenhouse vent opens at nine',
       gist: 'greenhouse vent hours',
       subject: 'owner',

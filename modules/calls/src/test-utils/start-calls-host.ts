@@ -52,7 +52,7 @@ interface World {
 // Calls on the real kernel, threads, asks and secrets, with a speech service, a record of
 // the costs and notifications that the test plays.
 export async function startCallsHost() {
-  const kernelPorts = createKernelPorts();
+  let kernelPorts: ReturnType<typeof createKernelPorts>;
   const speech = createScriptedSpeech();
   const paid = createTestPaid();
   const summaries = buildScriptedProvider();
@@ -80,6 +80,8 @@ export async function startCallsHost() {
   };
 
   const createParts = () => {
+    kernelPorts = createKernelPorts();
+
     const garden = buildTestGarden();
 
     const calls = createCalls({
@@ -237,7 +239,9 @@ export async function startCallsHost() {
   const running = {
     ...first,
     host: await startTestHost({
-      ports: kernelPorts,
+      get ports() {
+        return kernelPorts;
+      },
       features: first.features,
       services: first.services,
       actors: [

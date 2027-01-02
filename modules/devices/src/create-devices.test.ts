@@ -49,7 +49,7 @@ async function setupTest() {
     services: [device],
     actors: [
       owner,
-      { id: 'system/sign-in', label: 'sign-in' },
+      { id: 'sign-in', label: 'sign-in' },
       { id: 'screen', label: 'Screen' },
       { id: 'reader', label: 'Reader' },
     ],
@@ -141,7 +141,7 @@ async function setupTest() {
       device.waitForClose({ sessionID, until: 'ended', signal }),
     lapse: () => testHost.runWorker('devices.lapse'),
     signInCapability: () =>
-      testHost.host.capability({ id: 'system/sign-in', label: 'sign-in' }, ['devices.enrol'], {
+      testHost.host.capability({ id: 'sign-in', label: 'sign-in' }, ['devices.enrol'], {
         transport: 'http',
       }),
 

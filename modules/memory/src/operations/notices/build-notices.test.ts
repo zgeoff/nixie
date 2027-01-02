@@ -56,7 +56,12 @@ test('it gives a notice for each kind of change the assistant makes, newest firs
   const ctx = await setupTest();
 
   const written = await readDoneValue(
-    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' }),
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      isSystem: true,
+      text: 'Likes rain',
+      subject: 'owner',
+    }),
   );
 
   await ctx.assistant.act('memory.edit', {
@@ -169,7 +174,11 @@ test('it names the topics of a move in a one-off task, however many moves other 
 
   const task = `tasks/${crypto.randomUUID()}/${crypto.randomUUID()}`;
 
-  await ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' });
+  await ctx.assistant.act('memory.remember', {
+    ...ctx.labels,
+    text: 'Likes rain',
+    subject: 'owner',
+  });
 
   await ctx.inThread(task).act('memory.move-topic', {
     from: { topic: 'Misc', subject: 'owner' },
@@ -237,6 +246,7 @@ test('it gives one notice when the assistant restores an item whose end time pas
   const written = await readDoneValue(
     ctx.owner.act('memory.remember', {
       ...ctx.labels,
+      isSystem: true,
       text: 'Is in Lisbon this week',
       subject: 'owner',
       until: 1_060_000,
@@ -258,7 +268,7 @@ test('it names the topic of a move as memory spells it', async () => {
   const ctx = await setupTest();
 
   await readDoneValue(
-    ctx.owner.act('memory.remember', {
+    ctx.assistant.act('memory.remember', {
       ...ctx.labels,
       topic: 'Town',
       text: 'The market is on Fridays',
@@ -267,7 +277,7 @@ test('it names the topic of a move as memory spells it', async () => {
   );
 
   await readDoneValue(
-    ctx.owner.act('memory.remember', {
+    ctx.assistant.act('memory.remember', {
       ...ctx.labels,
       topic: 'Places',
       text: 'The cafe opens at eight',
@@ -284,7 +294,13 @@ test('it names the topic of a move as memory spells it', async () => {
 
   const listed = await readDoneValue(ctx.owner.act('memory.notices', {}));
 
-  expect(listed.notices).toMatchObject([
+  expect(listed.notices.map((notice) => notice.change)).toStrictEqual([
+    'moved',
+    'remembered',
+    'remembered',
+  ]);
+
+  expect(listed.notices.slice(0, 1)).toMatchObject([
     { change: 'moved', items: 1, topics: { from: 'places', to: 'Town' } },
   ]);
 });

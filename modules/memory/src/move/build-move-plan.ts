@@ -104,7 +104,7 @@ function pickMovedRows(rows: readonly LabelRow[], input: MoveTopicInput): Chosen
     ? { kind: 'chosen', rows: chosen }
     : refusePlan(
         'not-own',
-        `Another agent made item ${other.shortID}, so only that agent can move it. Nothing moved.`,
+        `You can move only items you made. You did not make ${other.shortID}, so nothing moved.`,
       );
 }
 

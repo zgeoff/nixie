@@ -11,7 +11,12 @@ test('it points the assistant at a note for a text that is too long, and not you
   const ctx = await setupTest();
 
   const written = await readDoneValue(
-    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' }),
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      isSystem: true,
+      text: 'Likes rain',
+      subject: 'owner',
+    }),
   );
 
   const long = { itemID: written.itemID, version: 1, text: 'x'.repeat(2001) };
@@ -42,6 +47,7 @@ test('it writes a new version that keeps the fields the edit leaves out, and mar
   const written = await readDoneValue(
     ctx.owner.act('memory.remember', {
       ...ctx.labels,
+      isSystem: true,
       text: 'Lives on Elm Street',
       subject: 'owner',
       topic: 'home',
@@ -144,6 +150,7 @@ test('it searches the new text of an edited item and not the old', async () => {
   const written = await readDoneValue(
     ctx.owner.act('memory.remember', {
       ...ctx.labels,
+      isSystem: true,
       text: 'Lives on Elm Street',
       subject: 'owner',
     }),
@@ -169,6 +176,7 @@ test('it closes the second of two held edits made from the same version once the
   const written = await readDoneValue(
     ctx.owner.act('memory.remember', {
       ...ctx.labels,
+      isSystem: true,
       text: 'Lives on Elm Street',
       subject: 'owner',
     }),
@@ -203,6 +211,7 @@ test('it asks nobody about an edit from a version that is no longer current', as
   const written = await readDoneValue(
     ctx.owner.act('memory.remember', {
       ...ctx.labels,
+      isSystem: true,
       text: 'Lives on Elm Street',
       subject: 'owner',
     }),
@@ -232,6 +241,7 @@ test('it leaves an edit open after a cited source is forgotten', async () => {
   const written = await readDoneValue(
     ctx.owner.act('memory.remember', {
       ...ctx.labels,
+      isSystem: true,
       text: 'Lives on Elm Street',
       subject: 'owner',
     }),
@@ -576,7 +586,12 @@ test('it stops calling a fact the words of the user once an edit adds a source t
   const ctx = await setupTest();
 
   const written = await readDoneValue(
-    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' }),
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      isSystem: true,
+      text: 'Likes rain',
+      subject: 'owner',
+    }),
   );
 
   await readDoneValue(
@@ -656,7 +671,12 @@ test('it judges a merge over all the sources the item then has, whatever was sai
   );
 
   const joined = await readDoneValue(
-    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes fog', subject: 'owner' }),
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      isSystem: true,
+      text: 'Likes fog',
+      subject: 'owner',
+    }),
   );
 
   await readDoneValue(

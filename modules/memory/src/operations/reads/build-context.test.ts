@@ -14,6 +14,7 @@ async function setupTest(options: MemoryHostOptions = {}) {
       readDoneValue(
         host.owner.act('memory.remember', {
           ...host.labels,
+          isSystem: true,
           text,
           subject: 'owner',
           triggers: [...triggers],
@@ -53,6 +54,7 @@ test('it scrubs a stored gist using the secrets known when the index is read', a
   await readDoneValue(
     ctx.owner.act('memory.remember', {
       ...ctx.labels,
+      isSystem: true,
       subject: 'owner',
       text: 'The notebook is in the shed.',
       gist: 'Shed entry tag brass-cress-24',
