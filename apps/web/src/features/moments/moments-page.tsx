@@ -91,7 +91,9 @@ export function MomentsPage(props: MomentsPageProps): ReactNode {
       ) : null}
       {found.isPending ? <Loading>Loading the moments…</Loading> : null}
       {found.isFetchNextPageError ? null : (
-        <ReadProblem read={found}>The moments did not load.</ReadProblem>
+        <ReadProblem read={found} showsEarlier={found.data === undefined && rows.length > 0}>
+          The moments did not load.
+        </ReadProblem>
       )}
       {hasNone && !hasFilter ? (
         <Empty>No moments yet. Ask nixie to keep a part of your conversation.</Empty>

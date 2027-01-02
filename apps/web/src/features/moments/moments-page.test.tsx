@@ -244,7 +244,7 @@ test('it keeps the last moments when a new search fails', async () => {
   await ctx.user.type(rendered.getByRole('searchbox', { name: 'Words' }), 's{Enter}');
 
   await expect(rendered.findByRole('alert')).resolves.toHaveTextContent(
-    /^The moments did not load\./u,
+    'The moments did not load. These are still the earlier results.',
   );
 
   expect(row).toBeVisible();
