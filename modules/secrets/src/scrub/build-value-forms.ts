@@ -22,7 +22,7 @@ export function buildValueForms(
     return [{ pattern: buildLonePattern(value), parts: [], maxLength: 0, isEncoded: false, mark }];
   }
 
-  const digits = value.replaceAll(/[ -]/gu, '');
+  const digits = value.replaceAll(/[\s-]/gu, '');
 
   // each spelling of a number, because base64 hides the marks between the digits
   if (/^\d{12,19}$/u.test(digits)) {

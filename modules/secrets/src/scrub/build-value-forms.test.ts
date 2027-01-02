@@ -115,6 +115,12 @@ test.each([
   expect(scrubbed).toContain('[secret removed]');
 });
 
+test('it finds the bare digits of a number stored with no-break spaces', () => {
+  const stored = ['4000', '0012', '3456', '7899'].join('\u00A0');
+
+  expect(scrubText('card 4000001234567899', buildValueForms(stored))).toBe('card [secret removed]');
+});
+
 test.each([
   { name: 'rounds', digits: '6200001234567890123' },
   { name: 'strips of leading zeros', digits: '0012345678901234' },
