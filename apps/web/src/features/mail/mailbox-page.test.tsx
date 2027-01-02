@@ -449,6 +449,31 @@ test('it keeps the address you typed when it can no longer read the mailbox', as
   expect(rendered.queryByDisplayValue('pear@mail.example')).toBeInTheDocument();
 });
 
+test('it keeps the last mail, with no way to forget it, when a new search fails', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('mail.list', { mails: [buildMockListedMail()], next: null });
+
+  const rendered = ctx.renderPage();
+
+  const row = await rendered.findByRole('listitem', { name: 'Mail: Saturday' });
+
+  ctx.updateResult('mail.list', { kind: 'unreachable', operation: 'mail.list' });
+
+  await ctx.user.type(
+    rendered.getByRole('searchbox', { name: 'Search subject and message' }),
+    'pebble{Enter}',
+  );
+
+  const alert = await rendered.findByRole('alert');
+
+  await ctx.user.click(within(row).getByRole('button', { name: /^Actions for /u }));
+
+  expect(alert).toHaveTextContent('The mail did not load.');
+  expect(row).toBeVisible();
+  expect(rendered.getByRole('menuitem', { name: 'Forget' })).toBeDisabled();
+});
+
 test('it searches unread mail as you type and keeps the words when you switch to sent mail', async () => {
   const ctx = setupTest();
   const rendered = ctx.renderPage();

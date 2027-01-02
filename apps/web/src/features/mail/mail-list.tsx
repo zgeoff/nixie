@@ -17,6 +17,7 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { buildSearchOptions } from '../../system/act/build-search-options.ts';
 import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { runRead } from '../../system/act/run-read.ts';
+import { useKeptMatches } from '../../system/act/use-kept-matches.ts';
 import { useListSearch } from '../../system/act/use-list-search.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
@@ -95,7 +96,11 @@ export function MailList(): ReactNode {
   };
 
   const isSearching = search.isTyping || listed.isPlaceholderData;
-  const mails = (listed.data?.pages ?? []).flatMap((page) => page.mails);
+  const matches = useKeptMatches(listed, box);
+
+  // A forget couldn't take a mail out of the list that a failed search keeps.
+  const isKept = listed.data === undefined;
+  const mails = (matches?.pages ?? []).flatMap((page) => page.mails);
   const isConfirming = mails.some((mail) => mail.mailID === forgetting);
   const noMail = isUnread ? 'No unread mail.' : words.empty;
   const noMatches = isUnread ? 'No matches in unread mail.' : `No matches in ${box} mail.`;
@@ -148,7 +153,7 @@ export function MailList(): ReactNode {
               mail={mail}
               isForgetting={mail.mailID === forgetting}
               onForgetChange={setForgetting}
-              isDisabled={isConfirming || isSearching}
+              isDisabled={isConfirming || isSearching || isKept}
               onForgotten={() => {
                 setDidForget(true);
                 void dropForgotten(mail.mailID);

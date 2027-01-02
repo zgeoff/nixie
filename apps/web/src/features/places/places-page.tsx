@@ -19,6 +19,7 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { buildSearchOptions } from '../../system/act/build-search-options.ts';
 import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { runRead } from '../../system/act/run-read.ts';
+import { useKeptMatches } from '../../system/act/use-kept-matches.ts';
 import { useListSearch } from '../../system/act/use-list-search.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
@@ -78,7 +79,7 @@ export function PlacesPage(): ReactNode {
 
   const isFailed = listed.isError && !listed.isFetchNextPageError && !isMissingCursor;
   const isUpdating = isCatchingUp || listed.isRefetching || listed.isPlaceholderData;
-  const pages = listed.data?.pages ?? [];
+  const pages = useKeptMatches(listed)?.pages ?? [];
   const places = sortPlaces(pages.flatMap((page) => page.places));
   const total = pages.at(-1)?.total ?? 0;
   const isEmpty = listed.isSuccess && !listed.isPlaceholderData && total === 0;
@@ -147,7 +148,7 @@ export function PlacesPage(): ReactNode {
       <List aria-busy={listed.isPlaceholderData} aria-label="Places">
         {places.map((place) => (
           <PlaceRow
-            isOff={isUpdating || listed.isRefetchError || isMissingCursor || search.isTyping}
+            isOff={isUpdating || isFailed || isMissingCursor || search.isTyping}
             key={place.placeID ?? `own ${place.place ?? ''}`}
             place={place}
           />

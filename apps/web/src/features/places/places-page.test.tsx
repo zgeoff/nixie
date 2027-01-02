@@ -1067,6 +1067,26 @@ test('it keeps matching places visible but prevents changes while the new search
   });
 });
 
+test('it keeps the last places, with every change off, when a new search fails', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('places.list', { places: [buildMockListedPlace()], total: 1, nextAfter: null });
+
+  const rendered = render(<PlacesPage />, { nixie: ctx.nixie });
+
+  const row = await rendered.findByRole('listitem', { name: 'seeds.example' });
+
+  ctx.updateResult('places.list', { kind: 'unreachable', operation: 'places.list' });
+
+  await ctx.user.type(rendered.getByRole('searchbox', { name: 'Search places' }), 'tools{Enter}');
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The places did not load.');
+  expect(row).toBeVisible();
+  expect(within(row).getByRole('button', { name: 'Edit seeds.example' })).toBeDisabled();
+});
+
 test('it keeps the place editor open on a press outside once you change the status', async () => {
   const ctx = setupTest();
 
