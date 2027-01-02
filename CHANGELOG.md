@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.224.0](https://github.com/zgeoff/nixie/compare/v0.223.0...v0.224.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* nixie tells you what it can't do until it is fixed, such as use a Google account whose sign-in ended, with a line on every page and one notice. A turn that gives up in any thread counts too, and its line opens that thread. A broken Google account, a server's changed tools and a held schedule no longer post to the original conversation. An agent hears of platform issues only when its thread has a trigger for them, so ask one to watch for platform issues if you want that. nixie ignores the setting google_break_notice (NIXIE_GOOGLE_BREAK_NOTICE) and warns about it, so remove it.
+
+### Features
+
+* tell you about platform issues, and any agent that asks ([#3198](https://github.com/zgeoff/nixie/issues/3198)) ([40b48d2](https://github.com/zgeoff/nixie/commit/40b48d26f0c59534c397a07a5a07074208e2b7d6))
+
 ## [0.223.0](https://github.com/zgeoff/nixie/compare/v0.222.0...v0.223.0) (2027-01-02)
 
 
