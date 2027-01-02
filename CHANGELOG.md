@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.225.0](https://github.com/zgeoff/nixie/compare/v0.224.0...v0.225.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* taps on a page, computer take-overs and mandates no longer tell the original conversation. A tap goes to the thread that placed the page or, when you placed it, to the thread that published the widget. When you watch or take over the computer, the thread that asked you hears, or else the thread that used the computer last. A mandate tells the thread that proposed it. When no thread caused the news, no thread gets a message.
+
+### Features
+
+* send news back to the thread that caused it ([#3202](https://github.com/zgeoff/nixie/issues/3202)) ([5e2422b](https://github.com/zgeoff/nixie/commit/5e2422bae11642c654861a4fcf3c93a37207cb3c))
+
 ## [0.224.0](https://github.com/zgeoff/nixie/compare/v0.223.0...v0.224.0) (2027-01-02)
 
 
