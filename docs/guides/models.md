@@ -24,10 +24,10 @@ conversation on the account you choose.
 
 3. Press **Connect** and pick the provider. Give the account a name that distinguishes it from
    others, such as **Illustrations**.
-4. Sign in. Use your passkey when prompted.
+4. Complete the sign-in. Use your passkey when prompted.
 
-   - For a ChatGPT plan, press **Get a code**. Keep the page open. Open the address in another tab
-     or on another device, sign in and enter the code.
+   - For a ChatGPT plan, press **Get a code**. Keep the setup page open. Open the address in another
+     tab or on another device, sign in and enter the code.
    - For a key or token, paste it in the field named for it. If it expires, enter its last day.
      Press **Connect**. Keep the key out of messages because the conversation keeps what you send.
 
@@ -56,8 +56,8 @@ and what each use sends. Under **Uses**, you can turn each one on or off by itse
 | Send a whole audio file to answer a question about it   | **Recordings**     |
 | Send microphone audio and context during a call         | **Live speech**    |
 
-Turning off **Recordings** leaves **Pictures** alone. When you turn a use off, nixie stops the work
-that needs it. It can’t take back data the provider received.
+When you turn a use off, nixie stops the work that needs it. For example, if you turn off
+**Recordings**, **Pictures** stays on. nixie can’t take back data the provider received.
 
 ## Choose what runs on it
 

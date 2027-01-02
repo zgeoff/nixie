@@ -20,8 +20,8 @@ If you have an xAI account in nixie, open **Call settings** and start at step 5.
 3. In Tinker, open **Model providers**. Press **Connect** and pick **xAI**. Name the account, paste
    the key and press **Connect**.
 4. Tick **Allow live speech**, choose a **Live speech model** and press **Save**.
-5. On **Call settings**, select the account and choose a voice. If the **Live speech for** switch
-   with its name is off, turn it on.
+5. On **Call settings**, select the account and choose a voice. If the account's **Live speech for**
+   switch is off, turn it on.
 6. In **Dollars a minute**, enter the rate for that model from
    [xAI's prices](https://docs.x.ai/developers/pricing). Press **Save**.
 
@@ -57,7 +57,7 @@ report repeats those words, forget the report in the thread too.
 
 A ring reaches you as a notice, also while nixie is open, so [turn on notices](notices.md) in the
 browser you want it on. Press the notice to open the thread of the agent that rang you, and press
-"Answer". In "Call settings", choose how long a ring waits. Then press "Save".
+"Answer". Under "Settings" on "Call settings", choose how long a ring waits. Then press "Save".
 
 You can still receive rings during [quiet hours](notices.md#set-quiet-hours). To silence incoming
 calls on all devices, open "Session controls" and turn on "Do not disturb". You can also change this

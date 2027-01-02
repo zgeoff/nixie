@@ -25,8 +25,8 @@ question.
    question.
 
 To stop sending audio, turn off the account's **Recordings for** switch. Other permitted uses keep
-working. If nixie uploaded a temporary copy before then, it can still ask Google to delete that copy
-while the account stays connected.
+working. If nixie uploaded a temporary copy before you turned recordings off, it can still ask
+Google to delete that copy while the account stays connected.
 
 The default prices assume 32 input tokens per second of audio and 3,000 per prompt. nixie requests
 at most 500 output tokens per answer.
@@ -34,7 +34,7 @@ at most 500 output tokens per answer.
 To update the prices, multiply each token count by
 [Google's rate](https://aistudio.google.com/docs/pricing) per million tokens and divide by one
 million. Enter the audio cost per second and the combined prompt and answer cost per question in
-dollars. Press "Save".
+dollars. Press "Save" below the prices.
 
 ## Ask about a recording
 

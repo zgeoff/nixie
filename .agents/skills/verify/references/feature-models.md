@@ -15,7 +15,7 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   ticked. After a failure the user can retry the unfinished step.
 - replace: on an account, "Replace the API key", "Replace the token" or "Sign in again" keeps the
   account and its permissions if the replacement succeeds.
-- stop: turning off a use's switch ends only that permission. "Disconnect" retires the account after
+- stop: turn off a use's switch to end only that permission. "Disconnect" retires the account after
   a confirmation.
 - choose: under "Default models", pick a model, its account and its effort for "Conversation" and
   "Working updates". Choose a short or long prompt cache. A model that can use a specific upstream
@@ -33,8 +33,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 ## How a user reaches it
 
 - Open "Model providers" in Tinker or "Models" in Friends.
-- Pick an account on [Recordings](feature-recordings.md) or [Call settings](feature-calls.md) to
-  turn that one use on or off there.
+- On [Drawing settings](feature-images.md), [Recordings](feature-recordings.md) or
+  [Call settings](feature-calls.md), turn that one use on or off for an account in use there.
 
 ## How to drive it
 
@@ -74,14 +74,14 @@ enable it with `models_allow` in `action script-reply --tool-calls`. Use the acc
 [approval card](feature-approvals.md).
 
 While the card waits, open the first account on `/model-providers`. Press "Replace the API key" and
-cancel. Queue a reply for the turn that closing the card starts. Replace the key and tick "This is
-the same account". Check the old card with `bun verify proposals --tool models.allow` and check the
-other account's permissions.
+cancel. Queue a reply for the turn that closing the card starts. Replace the key and confirm "This
+is the same account". Check the old card with `bun verify proposals --tool models.allow` and check
+the other account's permissions.
 
 ### Choose an account and model
 
 On `/models`, press `ArrowDown` on "Model" in "Conversation" by its ref. Choose "Account" by ref and
-press "Save" in the same form. With the use off for that account, read the line that says so. For
+press "Save" in the same form. With the use off for that account, check the hint on "Account". For
 the "Test model", skip the account. To check activity lines, choose a small model, allow activity
 lines and send a tool request with `--hold-seconds 14 --working-line 'Reading the notes'` on
 `action script-reply`. Try again with "Working updates" off.

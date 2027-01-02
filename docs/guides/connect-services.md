@@ -78,8 +78,8 @@ tool from the next turn. To change keys, press "Replace the key".
    Venice account. A ChatGPT plan doesn’t include the OpenAI API.
 2. If the account is missing, press **Connect** and pick the provider. Name the account, paste the
    API key and press **Connect**.
-3. Check what pictures send to the provider, then tick **Allow pictures** and press **Save**. For an
-   account you already had, open it and turn on **Pictures**.
+3. Check what nixie sends to the provider for pictures, then tick **Allow pictures** and press
+   **Save**. For an account you already had, open it and turn on **Pictures**.
 4. Open **Drawing settings**. To use a model on the list, press **Edit** beside it, choose the
    account and press **Save**. For a different model, press **Add model**, choose the account, find
    the model and press **Add**. Some models only draw from words or only edit. Check **Generate**
