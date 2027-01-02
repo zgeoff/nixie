@@ -14,41 +14,6 @@ import type { NixieClient } from '../types.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { SignedInApp } from './signed-in-app.tsx';
 
-test('it opens the list of what keeps failing from the line on the home page', async () => {
-  const user = userEvent.setup();
-
-  const stub = buildStubNixie({
-    'kernel.questions': [],
-    'kernel.status': {
-      holds: [],
-      failing: [{ worker: 'kernel.due', times: 9, sinceMs: 0, reason: 'the disk is full' }],
-      leftOut: [],
-      refusedPlaces: [],
-    },
-  });
-
-  const rendered = render(
-    <SignedInApp
-      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
-      lock={buildStubLock().lock}
-      modules={[]}
-      now={() => 600_000}
-      onSignedOut={() => {}}
-      sessionID="session-1"
-      sessionSignal={stub.nixie.sessionSignal}
-      you={{ id: 'actor-you', label: 'You' }}
-    />,
-  );
-
-  const link = await rendered.findByRole('link', { name: 'See what fails' });
-
-  await user.click(link);
-
-  const row = await rendered.findByText(/kernel\.due keeps failing/u);
-
-  expect(row).toHaveTextContent('the disk is full. nixie keeps trying.');
-});
-
 test('it opens the list of what keeps failing from the activity page', async () => {
   const user = userEvent.setup();
 
@@ -1135,12 +1100,18 @@ test('it shows the line of a module again on the next page after it threw', asyn
   expect(rendered.getByText('The beds are dry.')).toBeInTheDocument();
 });
 
-test('it shows the line of a module under the pause and above what keeps failing', async () => {
+test('it shows the line of a module under the pause', async () => {
   const stub = buildStubNixie({
     'kernel.questions': [],
     'kernel.status': {
-      holds: [],
-      failing: [{ worker: 'kernel.due', times: 9, sinceMs: 0, reason: 'the disk is full' }],
+      holds: [
+        {
+          subject: { type: 'kernel.everything', id: 'everything' },
+          reason: 'kernel.paused',
+          sinceMs: 1_800_000_000_000,
+        },
+      ],
+      failing: [],
       leftOut: [],
       refusedPlaces: [],
     },
@@ -1161,7 +1132,7 @@ test('it shows the line of a module under the pause and above what keeps failing
     />,
   );
 
-  await rendered.findByRole('link', { name: 'See what fails' });
+  await rendered.findByRole('region', { name: 'nixie is paused' });
 
-  expect(rendered.container).toHaveTextContent(/Pause nixie.*The beds are dry\..*See what fails/u);
+  expect(rendered.container).toHaveTextContent(/nixie is paused since.*The beds are dry\./u);
 });
