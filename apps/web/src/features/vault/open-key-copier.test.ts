@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import type { PromptEnd } from '../../system/passkeys/types.ts';
+import { writePasskeyAdd } from '../../system/passkeys/write-passkey-add.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { pickField } from '../../system/utils/pick-field.ts';
 import { createLockKeyPair } from './cipher/create-lock-key-pair.ts';
@@ -8,7 +9,6 @@ import { deriveWrapKey } from './cipher/derive-wrap-key.ts';
 import { openLockCopy } from './cipher/open-lock-copy.ts';
 import { createLockCopy } from './create-lock-copy.ts';
 import { openKeyCopier } from './open-key-copier.ts';
-import { writePasskeyAdd } from './write-passkey-add.ts';
 
 // Locks that the desk's passkey opens, and a browser that adds a phone's passkey.
 async function setupTest() {
@@ -95,10 +95,14 @@ async function setupTest() {
     making,
     prompts,
     add: () =>
-      writePasskeyAdd(nixie, null, () => {
-        prompts.push('press');
+      writePasskeyAdd(nixie, {
+        label: null,
+        openKeyCopier,
+        waitForPress: () => {
+          prompts.push('press');
 
-        return Promise.resolve('continue');
+          return Promise.resolve('continue');
+        },
       }),
   };
 }

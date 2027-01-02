@@ -685,7 +685,7 @@ test('it has a passkey you have allow the new one when you leave the code blank'
       addWithPasskey: (label) => {
         labels.push(label);
 
-        return Promise.resolve({ kind: 'added' });
+        return Promise.resolve({ kind: 'added', passkeyID: 'passkey-1' });
       },
     });
   });
@@ -763,7 +763,10 @@ test('it asks for the press the browser wants, and goes back to the form when yo
     alert: 'No passkey was added.',
   });
 
-  expect(rendered.getByRole('button', { name: 'Add with a passkey' })).toBeEnabled();
+  const again = rendered.getByRole('button', { name: 'Add with a passkey' });
+
+  expect(again).toBeEnabled();
+  expect(again).toHaveFocus();
 });
 
 test('it asks for a code once nixie takes the passkey only in place of the others', async () => {
@@ -791,6 +794,44 @@ test('it asks for a code once nixie takes the passkey only in place of the other
   );
 });
 
+test('it says nothing of a next step while it reads one, and closes when there is none', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.show(false);
+  const step = Promise.withResolvers<null>();
+  const pending: Promise<string>[] = [];
+
+  act(() => {
+    const request = ctx.desk.request({
+      code: null,
+      label: null,
+      addWithPasskey: () => Promise.resolve({ kind: 'added', passkeyID: 'passkey-1' }),
+      readNextStep: () => step.promise,
+    });
+
+    pending.push(request);
+  });
+
+  const add = await rendered.findByRole('button', { name: 'Add with a passkey' });
+
+  await userEvent.click(add);
+
+  const dialog = rendered.getByRole('dialog', { name: 'Add a passkey' });
+
+  expect(dialog).toHaveTextContent('Adding your passkey…');
+
+  const answers = await act(() => {
+    step.resolve(null);
+
+    return Promise.all(pending);
+  });
+
+  expect(answers).toStrictEqual(['added']);
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('dialog')).toBeNull();
+  });
+});
+
 test('it goes on to the next step of the page that asked, in the same dialog', async () => {
   const ctx = setupTest();
 
@@ -804,12 +845,13 @@ test('it goes on to the next step of the page that asked, in the same dialog', a
     const request = ctx.desk.request({
       code: null,
       label: null,
-      addWithPasskey: () => Promise.resolve({ kind: 'added' }),
-      renderNextStep: (onDone) => (
-        <button onClick={onDone} type="button">
-          Open the shed with it
-        </button>
-      ),
+      addWithPasskey: () => Promise.resolve({ kind: 'added', passkeyID: 'passkey-1' }),
+      readNextStep: (_passkeyID, onDone) =>
+        Promise.resolve(
+          <button onClick={onDone} type="button">
+            Open the shed with it
+          </button>,
+        ),
     });
 
     pending.push(request);

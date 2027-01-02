@@ -7,18 +7,20 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { readPasskeyNote } from './read-passkey-note.tsx';
 
 interface PasskeyNextStepProps {
+  readonly passkeyID: string;
   readonly onDone: () => void;
 }
 
-// What to do with a passkey that Vault added. It is done at once when the passkey opens your locks.
+// What to do with a passkey that Vault added, when the first read of your locks failed. It is done once
+// a later read finds that the passkey opens them.
 export function PasskeyNextStep(props: PasskeyNextStepProps): ReactNode {
   const nixie = useNixieClient();
   const onDone = props.onDone;
 
   // read again for each passkey, because an older answer leaves it out
   const step = useQuery({
-    queryKey: ['vault.passkey-next-step'],
-    queryFn: () => readPasskeyNote(nixie),
+    queryKey: ['vault.passkey-next-step', props.passkeyID],
+    queryFn: () => readPasskeyNote(nixie, props.passkeyID),
     gcTime: 0,
   });
 

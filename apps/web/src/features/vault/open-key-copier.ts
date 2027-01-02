@@ -1,20 +1,8 @@
-import type { ContractInputs } from '@heynixie/contract';
 import { runRead } from '../../system/act/run-read.ts';
-import type { AnsweredPrompt, AskedTap } from '../../system/passkeys/types.ts';
+import type { AnsweredPrompt, AskedTap, KeyCopier } from '../../system/passkeys/types.ts';
 import type { NixieClient } from '../../system/types.ts';
 import { createLockCopy } from './create-lock-copy.ts';
 import { openPasskeyCopy } from './open-passkey-copy.ts';
-
-type KeyCopy = NonNullable<ContractInputs['session']['finishPasskey']['keyCopy']>;
-
-// Holds the private half of the locks until a new passkey has its own copy.
-export interface KeyCopier {
-  // null when the new passkey can take no copy as it is made.
-  readonly createCopy: (made: AnsweredPrompt) => Promise<KeyCopy | null>;
-
-  // Overwrites the key.
-  readonly close: () => void;
-}
 
 // Gives a new passkey its own copy of the locks' private half, when the passkey that allows it holds
 // one. The tap that allows it opens the copy, so the add takes no more prompts.

@@ -9,22 +9,25 @@ import {
   Stack,
 } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
+import { toSettledResult } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { PressLink } from '../../system/links/press-link.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { buildPasskeysQuery } from '../../system/passkeys/build-passkeys-query.ts';
+import { writePasskeyAdd } from '../../system/passkeys/write-passkey-add.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { buildLockViewQuery } from './build-lock-view-query.ts';
 import { LockChangeStatus } from './lock-change-status.tsx';
+import { openKeyCopier } from './open-key-copier.ts';
 import { PasskeyAccessForm } from './passkey-access-form.tsx';
 import { PasskeyNextStep } from './passkey-next-step.tsx';
+import { readPasskeyNote } from './read-passkey-note.tsx';
 import { RecoveryCode } from './recovery-code.tsx';
 import type { NamedPasskey, VaultModuleOptions } from './types.ts';
 import { useLockChange } from './use-lock-change.ts';
 import { writeLockSetUp } from './write-lock-set-up.ts';
-import { writePasskeyAdd } from './write-passkey-add.ts';
 import { writeRecoveryCode } from './write-recovery-code.ts';
 
 // Sets up what lets your passkeys alone open a secret, and gives each passkey its copy of the key.
@@ -63,8 +66,17 @@ export function LockedSecrets(props: VaultModuleOptions): ReactNode {
         : nixie.passkeys.request({
             code: null,
             label: null,
-            addWithPasskey: (label, waitForPress) => writePasskeyAdd(nixie, label, waitForPress),
-            renderNextStep: (onDone) => <PasskeyNextStep onDone={onDone} />,
+            addWithPasskey: (label, waitForPress) =>
+              writePasskeyAdd(nixie, { label, waitForPress, openKeyCopier }),
+            readNextStep: async (passkeyID, onDone) => {
+              const step = await toSettledResult(readPasskeyNote(nixie, passkeyID));
+
+              return step.status === 'fulfilled' ? (
+                step.value
+              ) : (
+                <PasskeyNextStep onDone={onDone} passkeyID={passkeyID} />
+              );
+            },
           }));
 
       return null;

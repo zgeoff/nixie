@@ -498,8 +498,8 @@ export interface WebModule<Feature extends string> {
   // Opens what this module keeps locked, when the tap of a press allows it. One module at most.
   readonly tapOpener?: TapOpener;
 
-  // What you may do next, once this browser added a passkey. null for nothing.
-  readonly readPasskeyNote?: (nixie: NixieClient) => Promise<ReactNode>;
+  // What you may do next, once this browser added the passkey. null for nothing.
+  readonly readPasskeyNote?: (nixie: NixieClient, passkeyID: string) => Promise<ReactNode>;
 
   readonly useThreadAgents?: () => ThreadAgentsRead;
   readonly AccountControls?: ComponentType<AccountControlsProps>;

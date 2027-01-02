@@ -1,12 +1,12 @@
 import { expect, mock, test } from 'bun:test';
 import { act, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createPasskeyDesk } from '../../system/passkeys/create-passkey-desk.ts';
-import type { PasskeyAnswer } from '../../system/passkeys/create-passkey-desk.ts';
-import { PasskeyGate } from '../../system/passkeys/passkey-gate.tsx';
-import type { PromptEnd } from '../../system/passkeys/types.ts';
-import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
-import { render } from '../../system/test-utils/render.tsx';
+import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
+import { render } from '../test-utils/render.tsx';
+import { createPasskeyDesk } from './create-passkey-desk.ts';
+import type { PasskeyAnswer } from './create-passkey-desk.ts';
+import { PasskeyGate } from './passkey-gate.tsx';
+import type { PromptEnd } from './types.ts';
 import { writePasskeyAdd } from './write-passkey-add.ts';
 
 function setupTest() {
@@ -51,7 +51,7 @@ function setupTest() {
         const asked = desk.request({
           code: null,
           label: null,
-          addWithPasskey: (label, waitForPress) => writePasskeyAdd(nixie, label, waitForPress),
+          addWithPasskey: (label, waitForPress) => writePasskeyAdd(nixie, { label, waitForPress }),
         });
 
         const keepAnswer = async (): Promise<void> => {

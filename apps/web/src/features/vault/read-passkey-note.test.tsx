@@ -67,6 +67,7 @@ test('it lets a passkey added with a host code open your locked secrets, in the 
 
   const copies = [{ passkeyID: 'passkey-desk', copy }];
 
+  ctx.stub.updateAddedPasskey({ kind: 'added', passkeyID: 'passkey-fern', ended: [] });
   ctx.stub.updateValue('vault.add-lock-copy', { passkeyID: 'passkey-fern' });
 
   ctx.stub.updateValue('devices.list-passkeys', [
@@ -158,6 +159,7 @@ test('it lets a passkey added with a host code open your locked secrets, in the 
 test('it closes with no next step when the new passkey opens your locked secrets already', async () => {
   const ctx = setupTest();
 
+  ctx.stub.updateAddedPasskey({ kind: 'added', passkeyID: 'passkey-fern', ended: [] });
   ctx.stub.updateValue('devices.list-passkeys', [buildMockPasskey({ passkeyID: 'passkey-fern' })]);
 
   ctx.stub.updateValue('vault.read-lock', {
@@ -202,4 +204,82 @@ test('it closes with no note after a host code added a passkey, when you have no
   await waitFor(() => {
     expect(rendered.queryByRole('dialog')).toBeNull();
   });
+});
+
+test('it offers access to the passkey that this tab added, when another tab added one after it', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateAddedPasskey({ kind: 'added', passkeyID: 'passkey-fern', ended: [] });
+
+  ctx.stub.updateValue('devices.list-passkeys', [
+    buildMockPasskey({ passkeyID: 'passkey-desk', label: 'Desk key' }),
+    buildMockPasskey({ passkeyID: 'passkey-fern', label: 'Fern phone' }),
+    buildMockPasskey({ passkeyID: 'passkey-moss', label: 'Moss tablet' }),
+  ]);
+
+  ctx.stub.updateValue('vault.read-lock', {
+    isSetUp: true,
+    locked: 1,
+    lock: {
+      salt: 'c2FsdC1vZi10aGUtdmF1bHQ',
+      publicKey: 'cHVibGlj',
+      publicKeyDigest: 'digest-1',
+      copies: [{ passkeyID: 'passkey-desk', copy: 'Y29weQ' }],
+      recoveryCopy: 'cmVjb3Zlcnk',
+      recoveryVersion: 1,
+      locked: 1,
+    },
+  });
+
+  const rendered = ctx.show();
+
+  act(() => {
+    void ctx.desk.request();
+  });
+
+  const add = await rendered.findByRole('button', { name: 'Add a passkey' });
+
+  await userEvent.click(add);
+
+  const next = await rendered.findByRole('dialog', { name: 'Passkey added' });
+
+  expect(next).toHaveTextContent('Fern phone opens no locked secret yet.');
+});
+
+test('it offers no access when the passkey that this tab added has ended', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateAddedPasskey({ kind: 'added', passkeyID: 'passkey-fern', ended: [] });
+
+  ctx.stub.updateValue('devices.list-passkeys', [
+    buildMockPasskey({ passkeyID: 'passkey-fern', endedAtMs: 1_800_000_000_000 }),
+    buildMockPasskey({ passkeyID: 'passkey-moss', label: 'Moss tablet' }),
+  ]);
+
+  ctx.stub.updateValue('vault.read-lock', {
+    isSetUp: true,
+    locked: 1,
+    lock: {
+      salt: 'c2FsdC1vZi10aGUtdmF1bHQ',
+      publicKey: 'cHVibGlj',
+      publicKeyDigest: 'digest-1',
+      copies: [{ passkeyID: 'passkey-desk', copy: 'Y29weQ' }],
+      recoveryCopy: 'cmVjb3Zlcnk',
+      recoveryVersion: 1,
+      locked: 1,
+    },
+  });
+
+  const rendered = ctx.show();
+
+  const answer = await act(() => Promise.resolve({ waiting: ctx.desk.request() }));
+  const add = await rendered.findByRole('button', { name: 'Add a passkey' });
+
+  await userEvent.click(add);
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('dialog')).toBeNull();
+  });
+
+  await expect(answer.waiting).resolves.toBe('added');
 });

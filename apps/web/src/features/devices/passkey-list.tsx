@@ -4,9 +4,9 @@ import type { ReactNode } from 'react';
 import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { buildPasskeysQuery } from '../../system/passkeys/build-passkeys-query.ts';
 import type { AddWithPasskey } from '../../system/passkeys/types.ts';
+import { writePasskeyAdd } from '../../system/passkeys/write-passkey-add.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { PasskeyRow } from './passkey-row.tsx';
-import { writePasskeyAdd } from './write-passkey-add.ts';
 
 export function PasskeyList(): ReactNode {
   const nixie = useNixieClient();
@@ -18,7 +18,7 @@ export function PasskeyList(): ReactNode {
   const removed = passkeys.filter((passkey) => passkey.endedAtMs !== null);
 
   const addWithPasskey: AddWithPasskey = (label, waitForPress) =>
-    writePasskeyAdd(nixie, label, waitForPress);
+    writePasskeyAdd(nixie, { label, waitForPress });
 
   const add = useMutation({
     mutationFn: () =>

@@ -12,8 +12,9 @@ export interface TypedPasskey {
   // Left out when you have no passkey that can allow another. The code can then not stay empty.
   readonly addWithPasskey?: AddWithPasskey;
 
-  // what to do next with the new passkey, in the same dialog, in place of what the modules say
-  readonly renderNextStep?: (onDone: () => void) => ReactNode;
+  // what to do next with the new passkey, in the same dialog, in place of what the modules say, or null
+  // for nothing
+  readonly readNextStep?: (passkeyID: string, onDone: () => void) => Promise<ReactNode>;
 }
 
 const NOTHING_TYPED: TypedPasskey = { code: null, label: null };

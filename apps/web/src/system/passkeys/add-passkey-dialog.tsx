@@ -10,11 +10,12 @@ import {
   TickRow,
 } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { Fragment, createElement, useState } from 'react';
+import { Fragment, createElement, useEffect, useRef, useState } from 'react';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import type { PasskeyAnswer, TypedPasskey } from './create-passkey-desk.ts';
 import { readPasskeyNotes } from './read-passkey-notes.ts';
+import type { AddWithPasskey, PressChoice } from './types.ts';
 import { useAddPasskey } from './use-add-passkey.ts';
 import type { AddPasskey } from './use-add-passkey.ts';
 import { useAddWithPasskey } from './use-add-with-passkey.ts';
@@ -50,23 +51,37 @@ export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
     props.onEnd('added');
   };
 
-  const showNext = async (): Promise<void> => {
-    if (typed?.renderNextStep !== undefined) {
-      setNext(typed.renderNextStep(finish));
-
-      return;
+  const readNext = async (passkeyID: string): Promise<ReactNode> => {
+    if (typed?.readNextStep !== undefined) {
+      return typed.readNextStep(passkeyID, finish);
     }
 
-    const notes = await readPasskeyNotes(modules, nixie);
+    const notes = await readPasskeyNotes(modules, nixie, passkeyID);
 
-    if (notes.length === 0) {
+    return notes.length === 0 ? null : createElement(Fragment, null, ...notes);
+  };
+
+  const showNext = async (passkeyID: string): Promise<void> => {
+    const step = await readNext(passkeyID);
+
+    if (step === null) {
       finish();
     } else {
-      setNext(createElement(Fragment, null, ...notes));
+      setNext(step);
     }
   };
 
   const adding = useAddPasskey(nixie, typedCode, canAllow, showNext);
+  const name = useRef<HTMLInputElement>(null);
+  const hasAnswered = useRef(false);
+
+  // The button that answered an extra press is gone or off by then, and the focus with it.
+  useEffect(() => {
+    if (!approval.isPending && hasAnswered.current) {
+      hasAnswered.current = false;
+      name.current?.form?.querySelector<HTMLButtonElement>('button[type=submit]')?.focus();
+    }
+  }, [approval.isPending]);
 
   if (next !== null) {
     return (
@@ -101,6 +116,11 @@ export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
   const addLabel = usesPasskey ? 'Add with a passkey' : 'Add a passkey';
   const answer = approval.answer;
 
+  const answerPress = (choice: PressChoice): void => {
+    hasAnswered.current = true;
+    answer?.(choice);
+  };
+
   const submit = async (): Promise<void> => {
     if (addWithPasskey === undefined || !usesPasskey) {
       await adding.run({ code: code.trim(), label: label.trim() });
@@ -108,11 +128,19 @@ export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
       return;
     }
 
-    const end = await approval.run(addWithPasskey, label.trim());
+    const addAndShowNext: AddWithPasskey = async (given, waitForPress) => {
+      const added = await addWithPasskey(given, waitForPress);
 
-    if (end === 'added') {
-      await showNext();
-    } else if (end === 'needs-replace') {
+      if (added.kind === 'added') {
+        await showNext(added.passkeyID);
+      }
+
+      return added;
+    };
+
+    const end = await approval.run(addAndShowNext, label.trim());
+
+    if (end === 'needs-replace') {
       setNeedsReplace(true);
     }
   };
@@ -133,7 +161,7 @@ export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
         if (answer === null) {
           props.onEnd('left');
         } else {
-          answer('cancel');
+          answerPress('cancel');
         }
       }}
       onSubmit={() => {
@@ -151,7 +179,7 @@ export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
                 kind="sky"
                 label="Use your passkey"
                 onClick={() => {
-                  answer('continue');
+                  answerPress('continue');
                 }}
                 size="small"
               />
@@ -181,6 +209,7 @@ export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
         />
       ) : null}
       <TextField
+        ref={name}
         label="Name (optional)"
         maxLength={64}
         placeholder="My laptop"

@@ -70,7 +70,7 @@ export function useAddPasskey(
   isCodeOptional: boolean,
 
   // told once nixie stores the passkey, and waited for
-  onAdded: () => Promise<void>,
+  onAdded: (passkeyID: string) => Promise<void>,
 ): AddPasskey {
   const firstStep = isCodeOptional ? 'needs-code' : 'starting';
   const [step, setStep] = useState<AddStep>(firstStep);
@@ -221,7 +221,7 @@ export function useAddPasskey(
     setMade(false);
 
     if (answer.kind === 'added') {
-      await onAdded();
+      await onAdded(answer.passkeyID);
     } else {
       showRefusal(answer, SIGN_IN_CODE_SPENT);
     }

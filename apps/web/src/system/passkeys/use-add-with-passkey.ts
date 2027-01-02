@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import type { AddWithPasskey, AddWithPasskeyEnd, PressChoice } from './types.ts';
 
@@ -18,9 +18,27 @@ export function useAddWithPasskey(): PasskeyApproval {
   const [isPending, setPending] = useState(false);
   const [answer, setAnswer] = useState<((choice: PressChoice) => void) | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const isOpen = useRef(false);
+  const waiting = useRef<PromiseWithResolvers<PressChoice> | null>(null);
+
+  // An add that waits as the page goes ends, so it overwrites any key it holds.
+  useEffect(() => {
+    isOpen.current = true;
+
+    return () => {
+      isOpen.current = false;
+      waiting.current?.resolve('cancel');
+    };
+  }, []);
 
   const waitForPress = (): Promise<PressChoice> => {
+    if (!isOpen.current) {
+      return Promise.resolve('cancel');
+    }
+
     const press = Promise.withResolvers<PressChoice>();
+
+    waiting.current = press;
 
     setAnswer(() => (choice: PressChoice) => {
       setAnswer(null);

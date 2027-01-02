@@ -1,38 +1,52 @@
 import type { ContractOutputs } from '@heynixie/contract';
 import { P, match } from 'ts-pattern';
-import { describePasskeyRefusal } from '../../system/passkeys/describe-passkey-refusal.ts';
+import type { NixieClient } from '../types.ts';
+import { describePasskeyRefusal } from './describe-passkey-refusal.ts';
 import type {
   AddWithPasskeyEnd,
   AnsweredPrompt,
   AskedTap,
+  KeyCopier,
   PressChoice,
   PromptEnd,
-} from '../../system/passkeys/types.ts';
-import type { NixieClient } from '../../system/types.ts';
-import { openKeyCopier } from './open-key-copier.ts';
-import type { KeyCopier } from './open-key-copier.ts';
+} from './types.ts';
 
-// Adds a passkey that a tap of one you have allows, and gives it a copy of the locks' key when that one
-// holds a copy. The browser may want another press before it opens a sheet, which waitForPress asks for.
+export interface PasskeyAdd {
+  // null names the passkey after this browser
+  readonly label: string | null;
+  readonly waitForPress: () => Promise<PressChoice>;
+
+  // opens what gives the new passkey a copy of a key that the one you have holds, or null for no copy
+  readonly openKeyCopier?: (
+    nixie: NixieClient,
+    asked: AskedTap,
+    answered: AnsweredPrompt,
+  ) => Promise<KeyCopier | null>;
+}
+
+// Adds a passkey that a tap of one you have allows. The browser may want another press before it opens
+// a sheet, which waitForPress asks for.
 export async function writePasskeyAdd(
   nixie: NixieClient,
-
-  // null names the passkey after this browser
-  label: string | null,
-  waitForPress: () => Promise<PressChoice>,
+  add: PasskeyAdd,
 ): Promise<AddWithPasskeyEnd> {
+  const waitForPress = add.waitForPress;
+
   const tapped = await readTap(nixie, waitForPress);
 
   if (tapped.kind !== 'tapped') {
     return tapped;
   }
 
-  const copier = await openKeyCopier(nixie, tapped.asked, tapped.answered);
+  const openKeyCopier = add.openKeyCopier;
+
+  const copier =
+    openKeyCopier === undefined ? null : await openKeyCopier(nixie, tapped.asked, tapped.answered);
 
   try {
     return await writeAllowedPasskey(
       nixie,
-      { label, allowedBy: tapped.answered, copier },
+      { label: add.label, allowedBy: tapped.answered, copier },
       waitForPress,
     );
   } finally {
@@ -149,7 +163,9 @@ async function writeAllowedPasskey(
     ...(keyCopy === null ? {} : { keyCopy }),
   });
 
-  return added.kind === 'refused' ? pickRefusedEnd(added.why) : { kind: 'added' };
+  return added.kind === 'refused'
+    ? pickRefusedEnd(added.why)
+    : { kind: 'added', passkeyID: added.passkeyID };
 }
 
 type Refusal = Extract<ContractOutputs['session']['beginPasskey'], { kind: 'refused' }>['why'];

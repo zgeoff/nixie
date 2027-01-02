@@ -526,6 +526,7 @@ test.each([
   const desk = createPasskeyDesk();
   const old = ctx.buildPasskey('passkey-1', 'Shed laptop');
 
+  ctx.stub.updateAddedPasskey({ kind: 'added', passkeyID: 'passkey-2', ended: [] });
   ctx.stub.updateValue('devices.list-passkeys', [old]);
 
   ctx.stub.updateValue('vault.read-lock', {
@@ -592,4 +593,63 @@ test.each([
   expect(ctx.stub.passkeyAdds.begun).toStrictEqual([
     { by: { kind: 'tap', evidence: { id: 'fern' } }, endsOthers: false },
   ]);
+});
+
+test('it offers access to the passkey that Vault added, when another tab added one after it', async () => {
+  const ctx = setupTest();
+  const desk = createPasskeyDesk();
+  const old = ctx.buildPasskey('passkey-1', 'Shed laptop');
+
+  ctx.stub.updateAddedPasskey({ kind: 'added', passkeyID: 'passkey-2', ended: [] });
+  ctx.stub.updateValue('devices.list-passkeys', [old]);
+
+  ctx.stub.updateValue('vault.read-lock', {
+    lock: ctx.buildView(['passkey-1']),
+    isSetUp: true,
+    locked: 2,
+  });
+
+  const answered: PromptEnd = {
+    kind: 'answered',
+    response: { id: 'moss' },
+    credentialID: 'moss',
+    derived: null,
+  };
+
+  const nixie = {
+    ...ctx.stub.nixie,
+    passkeys: {
+      prompts: {
+        tap: () => Promise.resolve(answered),
+        makePasskey: () => Promise.resolve(answered),
+      },
+      request: desk.request,
+    },
+  };
+
+  const rendered = render(
+    <>
+      <LockedSecrets />
+      <PasskeyGate desk={desk} isNewlySignedIn={false} />
+    </>,
+    { nixie },
+  );
+
+  const add = await rendered.findByRole('button', { name: 'Add a passkey for Vault' });
+
+  await userEvent.click(add);
+
+  const allow = await rendered.findByRole('button', { name: 'Add with a passkey' });
+
+  ctx.stub.updateValue('devices.list-passkeys', [
+    old,
+    ctx.buildPasskey('passkey-2', 'Moss phone'),
+    ctx.buildPasskey('passkey-3', 'Fern tablet'),
+  ]);
+
+  await userEvent.click(allow);
+
+  const next = await rendered.findByRole('dialog', { name: 'Passkey added' });
+
+  expect(next).toHaveTextContent('Moss phone opens no locked secret yet.');
 });
