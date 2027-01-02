@@ -4,6 +4,7 @@ import {
   Inline,
   List,
   Loading,
+  Note,
   Row,
   SegmentedControl,
 } from '@heynixie/design-system';
@@ -17,7 +18,6 @@ import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { PERIOD_LABELS } from './constants.ts';
 import { CostFigure } from './cost-figure.tsx';
-import { noteStyles } from './note-styles.ts';
 import type { Period, Shown, ShownTool } from './types.ts';
 
 export interface ToolChargesProps {
@@ -60,7 +60,7 @@ export function ToolCharges(props: ToolChargesProps): ReactNode {
           unit="charge"
         />
       </Inline>
-      <p className={noteStyles}>Totals exclude credited charges. Weeks start on Monday.</p>
+      <Note>Totals exclude credited charges. Weeks start on Monday.</Note>
       {read.isPending ? <Loading>Loading the charges…</Loading> : null}
       <ReadProblem read={read}>
         {read.data === undefined

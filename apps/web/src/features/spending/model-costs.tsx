@@ -1,9 +1,8 @@
-import { Empty, Section } from '@heynixie/design-system';
+import { Empty, Note, Section } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { buildTotalDollars } from './build-total-dollars.ts';
 import { CostFigure } from './cost-figure.tsx';
-import { noteStyles } from './note-styles.ts';
 import { PeriodCosts } from './period-costs.tsx';
 import type { Shown, ShownModelCost } from './types.ts';
 
@@ -38,9 +37,9 @@ export function ModelCosts(props: ModelCostsProps): ReactNode {
 
   return (
     <Section title="Models">
-      <p className={noteStyles}>
+      <Note>
         Estimates use list prices. If your plan covers a request, you pay for the plan instead.
-      </p>
+      </Note>
       {byProvider.size === 0 ? <Empty>No model has run this month.</Empty> : null}
       {props.models.length > 1 ? (
         <PeriodCosts

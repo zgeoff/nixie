@@ -1,21 +1,10 @@
-import { css } from '@heynixie/design-system/css';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { InlineLink } from '../../system/links/inline-link.ts';
+import { PageNotice } from '../../system/shell/page-notice.tsx';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-
-const notice = css({
-  borderBottomWidth: '1px',
-  fontSize: 'sm',
-  marginInline: 'auto',
-  maxWidth: '3xl',
-  overflowWrap: 'anywhere',
-  paddingBlock: '2',
-  paddingInline: '4',
-  width: 'full',
-});
 
 // Says on every page what nixie can't do until it is fixed, each with a link to where to fix it.
 export function PlatformIssuesNotice(): ReactNode {
@@ -28,14 +17,16 @@ export function PlatformIssuesNotice(): ReactNode {
   }
 
   return (
-    <div className={notice} role="status">
-      <ul aria-label="Platform issues">
-        {issues.map((issue) => (
-          <li key={issue.issueID}>
-            <InlineLink to={issue.page}>{formatOutsideText(issue.text)}</InlineLink>
-          </li>
-        ))}
-      </ul>
+    <div role="status">
+      <PageNotice tone="yellow">
+        <ul aria-label="Platform issues">
+          {issues.map((issue) => (
+            <li key={issue.issueID}>
+              <InlineLink to={issue.page}>{formatOutsideText(issue.text)}</InlineLink>
+            </li>
+          ))}
+        </ul>
+      </PageNotice>
     </div>
   );
 }

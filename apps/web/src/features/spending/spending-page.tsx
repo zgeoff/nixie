@@ -2,6 +2,7 @@ import {
   Empty,
   List,
   Loading,
+  Note,
   Notice,
   Page,
   PageHeader,
@@ -20,7 +21,6 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { PERIOD_LABELS } from './constants.ts';
 import { formatDate } from './format-date.ts';
 import { ModelCosts } from './model-costs.tsx';
-import { noteStyles } from './note-styles.ts';
 import { pickDayReadInterval } from './pick-day-read-interval.ts';
 import { ToolCharges } from './tool-charges.tsx';
 import { ToolCosts } from './tool-costs.tsx';
@@ -161,10 +161,10 @@ function PaidTools(props: Pick<SpendingRead, 'shown' | 'tools'>): ReactNode {
         <Empty>You have no paid tools.</Empty>
       ) : (
         <>
-          <p className={noteStyles}>
+          <Note>
             Weeks start on Monday. Totals exclude credited charges. Set spending caps with your
             provider.
-          </p>
+          </Note>
           {hasTotal ? <ToolCosts tools={tools} label="All paid tools" shown={shown} total /> : null}
           <List>
             {tools.map((tool) => (

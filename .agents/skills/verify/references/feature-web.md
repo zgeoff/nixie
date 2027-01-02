@@ -42,7 +42,8 @@ nixie to wait a minute, save `limited-key`. Searches work with any other key:
 
 ```wringer
 bun verify browser goto /web-search
-bun verify browser type --label Key --value 'pear-pear-pear'
+bun verify browser click --role button --name 'Add a key'
+bun verify browser type --label 'Kagi API key' --value 'pear-pear-pear'
 bun verify browser click --role button --name 'Save the key'
 ```
 
@@ -95,7 +96,7 @@ To check a denied site, write a rule that refuses the harbour site, with the oth
 bun verify browser goto /rules/new
 bun verify browser type --role textbox --name Name --value 'no harbour'
 bun verify browser press End --role combobox --name 'What nixie does'
-bun verify browser type --role textbox --name 'Places, one a line, such as address sam@shop.example, or nowhere' --value 'host harbour.example'
+bun verify browser type --role textbox --name Places --value 'host harbour.example'
 bun verify browser type --role textbox --name Operation --value 'web.fetch'
 bun verify browser click --role button --name Test
 bun verify browser click --role button --name Save
