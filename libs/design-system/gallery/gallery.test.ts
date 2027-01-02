@@ -5,7 +5,6 @@ import { Glob } from 'bun';
 test('it has a section for every part that stays', async () => {
   // Each of these goes once its last caller moves to the part that replaces it.
   const leaving = new Set([
-    'ApprovalBar',
     'ConfirmButtons',
     'ConfirmationDialog',
     'ConnectionHeading',

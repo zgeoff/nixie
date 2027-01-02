@@ -29,13 +29,13 @@ test.each<[string, Field, string | null, RegExp]>([
     'words being edited',
     { label: 'Text', value: 'They came.', edit: { path: ['text'], kind: 'text' } },
     'They came today.',
-    /^<textarea aria-label="Text"[^>]*>They came today\.<\/textarea>$/u,
+    /<label[^>]*>Text<\/label>.*<textarea[^>]*>They came today\.<\/textarea>/u,
   ],
   [
     'a field that has only a form',
     { label: 'Code', edit: { path: ['code'], kind: 'text' } },
     null,
-    /^<textarea aria-label="Code"[^>]*><\/textarea>$/u,
+    /<label[^>]*>Code<\/label>.*<textarea[^>]*><\/textarea>/u,
   ],
   [
     'HTML as it will look',

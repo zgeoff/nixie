@@ -65,19 +65,19 @@ test('it says when what waits did not load, and loads it on a press', async () =
 
   const rendered = renderWithRouter(<QuestionsPage />, { nixie: ctx.nixie });
 
-  const again = await rendered.findByRole('button', { name: 'Load it again' });
+  const again = await rendered.findByRole('button', { name: 'Try again' });
 
   const alert = rendered.getByRole('alert').textContent;
-  const empty = rendered.queryByText('Nothing waits for your approval.');
+  const empty = rendered.queryByText('Nothing waits for your approval');
 
   ctx.stub.updateValue('kernel.questions', []);
 
   await ctx.user.click(again);
-  await rendered.findByText('Nothing waits for your approval.');
+  await rendered.findByText('Nothing waits for your approval');
 
   expect({ alert, empty, left: rendered.queryByRole('alert') }).toStrictEqual({
     alert:
-      'What waits for you did not load. nixie is stopping or has not started. Try again in a moment. Load it again',
+      'What waits for you did not load. nixie is stopping or has not started. Try again in a moment.',
     empty: null,
     left: null,
   });
@@ -155,7 +155,9 @@ test('it puts a card you answered after the one that waits', async () => {
   await ctx.user.click(approve);
   await rendered.findByText('Approved. nixie ran it.');
 
-  expect(rendered.getAllByRole('region').map((card) => card.textContent)).toStrictEqual([
+  expect(
+    rendered.getAllByRole('region', { name: /^Question/u }).map((card) => card.textContent),
+  ).toStrictEqual([
     expect.stringMatching(/^Water the bean bed/u),
     expect.stringMatching(/^Water the tomato bed.*Approved\. nixie ran it\.$/u),
   ]);
@@ -186,7 +188,7 @@ test('it answers the second question from its card after the first is answered e
     expect(rendered.getAllByRole('button', { name: 'Water' })).toHaveLength(2);
   });
 
-  const [card] = rendered.getAllByRole('region');
+  const [card] = rendered.getAllByRole('region', { name: /^Question/u });
 
   invariant(card !== undefined, 'the second card is there');
 
@@ -223,7 +225,7 @@ test('it keeps the card of a question that ended elsewhere, with no buttons and 
 
   expect({
     // this DOM lays nothing out, as in a tab that was never drawn, so no height is known to keep
-    height: rendered.getByRole('region').style.height,
+    height: rendered.getByRole('region', { name: /^Question/u }).style.height,
     words: ended.textContent,
     link: within(ended).getByRole('link').getAttribute('href'),
     buttons: rendered.queryAllByRole('button').map((button) => button.textContent),
@@ -270,7 +272,9 @@ test('it shows only what a read since the page opened holds, when you come back 
 
   await rendered.findByRole('button', { name: 'Water every bed' });
 
-  const cards = rendered.getAllByRole('region').map((card) => card.textContent);
+  const cards = rendered
+    .getAllByRole('region', { name: /^Question/u })
+    .map((card) => card.textContent);
 
   expect(cards).toStrictEqual([expect.stringMatching(/^Water every bed/u)]);
 });
@@ -289,7 +293,7 @@ test('it draws an open card again when it changes, with each changed line before
 
   await ctx.openCards(rendered);
 
-  const card = await rendered.findByRole('region');
+  const card = await rendered.findByRole('region', { name: /^Question/u });
 
   ctx.stub.updateValue('kernel.questions', [
     buildMockQuestion({
@@ -565,7 +569,7 @@ test('it shows no buttons, takes no more words and names no ending when a questi
 
   await rendered.findByText('Water the bean bed');
 
-  const [, card] = rendered.getAllByRole('region');
+  const [, card] = rendered.getAllByRole('region', { name: /^Question/u });
 
   invariant(card !== undefined, 'the answered card is there');
 
@@ -631,7 +635,7 @@ test('it keeps the buttons off until the names on the card and on the cards abov
   await ctx.openCards(rendered);
 
   const readEnabled = () =>
-    rendered.getAllByRole('region').map((card) =>
+    rendered.getAllByRole('region', { name: /^Question/u }).map((card) =>
       within(card)
         .getAllByRole('button')
         .slice(1)
@@ -698,7 +702,10 @@ test('it turns the buttons on once a name has failed, and shows it by its type a
     expect(approve).toBeEnabled();
   });
 
-  expect({ isOffWhileLoading, card: rendered.getByRole('region').textContent }).toStrictEqual({
+  expect({
+    isOffWhileLoading,
+    card: rendered.getByRole('region', { name: /^Question/u }).textContent,
+  }).toStrictEqual({
     isOffWhileLoading: true,
     card: expect.stringContaining('Source recordsgarden.bed bed-1'),
   });
@@ -721,7 +728,7 @@ test('it keeps the buttons off until it knows who asked', async () => {
   const approve = await rendered.findByRole('button', { name: 'Water' });
 
   const isOffWhileLoading = approve.hasAttribute('disabled');
-  const early = rendered.getByRole('region').textContent;
+  const early = rendered.getByRole('region', { name: /^Question/u }).textContent;
 
   gate.resolve();
 
@@ -780,12 +787,12 @@ test('it keeps the names a card showed when its buttons came on, when later read
   await ctx.openCards(rendered);
 
   await waitFor(() => {
-    expect(rendered.getAllByRole('region')[1]).toHaveTextContent(
+    expect(rendered.getAllByRole('region', { name: /^Question/u })[1]).toHaveTextContent(
       /The assistant asked for this.*the tomato bed by the south wall/u,
     );
   });
 
-  const [first] = rendered.getAllByRole('region');
+  const [first] = rendered.getAllByRole('region', { name: /^Question/u });
 
   expect(first).toHaveTextContent(/Asked by an unknown actor.*garden\.bed bed-1/u);
   expect(approve).toBeEnabled();
@@ -921,7 +928,9 @@ test.each(['threads.message', 'files.file', 'notebook.note', 'memory.item'])(
         timer.advance(burstQuietMs);
       });
 
-      expect(rendered.getByRole('region')).toHaveTextContent('Water the remaining bed');
+      expect(rendered.getByRole('region', { name: /^Question/u })).toHaveTextContent(
+        'Water the remaining bed',
+      );
     });
 
     expect(rendered.getByRole('textbox', { name: 'Bed' })).toHaveValue('Tomatoes and peas');
@@ -1006,7 +1015,7 @@ test('it keeps an answered question’s description, reason and credits after it
 
   expect(rendered.getByText('Tomatoes')).toBeVisible();
 
-  const text = rendered.getByRole('region').textContent;
+  const text = rendered.getByRole('region', { name: /^Question/u }).textContent;
 
   expect({
     hasSentence: text.includes('Water the tomato bed'),
@@ -1076,7 +1085,7 @@ test('it clears a changed drawing from the selected set and leaves new requests 
     expect(rendered.getAllByRole('checkbox', { checked: true })).toHaveLength(1);
   });
 
-  await ctx.user.click(rendered.getByRole('button', { name: 'Approve selected (1)' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Approve selected' }));
 
   await waitFor(() => {
     expect(ctx.readAnswers()).toStrictEqual([
@@ -1116,7 +1125,7 @@ test('it selects all requests with no passkey requirement before approving them,
   });
 
   await ctx.user.click(select);
-  await ctx.user.click(rendered.getByRole('button', { name: 'Approve selected (2)' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Approve selected' }));
 
   await waitFor(() => {
     expect(rendered.getAllByText('Approved. nixie ran it.')).toHaveLength(2);
@@ -1162,7 +1171,7 @@ test('it leaves a routine card out of a group approval while you choose when to 
   await ctx.user.click(rendered.getByRole('button', { name: 'Later' }));
   await ctx.user.type(rendered.getByRole('textbox', { name: 'Note (optional)' }), 'After lunch');
   await ctx.user.click(rendered.getByRole('button', { name: 'Select all 2' }));
-  await ctx.user.click(rendered.getByRole('button', { name: 'Approve selected (2)' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Approve selected' }));
 
   await waitFor(() => {
     expect(ctx.readAnswers()).toStrictEqual([
@@ -1285,7 +1294,7 @@ test('it lists a card you put off among those that wait once its time has passed
   await rendered.findByText('Water the bean bed');
 
   expect({
-    cards: rendered.getAllByRole('region').map((card) => card.textContent),
+    cards: rendered.getAllByRole('region', { name: /^Question/u }).map((card) => card.textContent),
     approvesBoth: rendered.queryByRole('button', { name: 'Select all 2' }) !== null,
   }).toStrictEqual({
     cards: [
@@ -1440,7 +1449,7 @@ test('it groups cards by their named subject and folds the cards you put off wit
 
   const parts = rendered.getAllByRole('group', { name: /.+/u }).map((part) => ({
     name: part.getAttribute('aria-label'),
-    cards: within(part).getAllByRole('region', { hidden: true }).length,
+    cards: within(part).getAllByRole('region', { hidden: true, name: /^Question/u }).length,
   }));
 
   expect({
@@ -1695,7 +1704,7 @@ test('it approves a routine card that comes while the page is open with the othe
   });
 
   await ctx.user.click(select);
-  await ctx.user.click(rendered.getByRole('button', { name: 'Approve selected (3)' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Approve selected' }));
 
   await waitFor(() => {
     expect(rendered.getAllByRole('status')).toHaveLength(3);
@@ -1733,7 +1742,7 @@ test('it locks the selected checkboxes until the group finishes', async () => {
 
   const gate = ctx.stub.hold('kernel.answer');
 
-  await ctx.user.click(rendered.getByRole('button', { name: 'Approve selected (2)' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Approve selected' }));
 
   const locked = ticks.map((tick) => tick.hasAttribute('disabled'));
 
@@ -1778,7 +1787,7 @@ test('it sends an answer for exactly the routine cards that stood there, when on
   const gate = ctx.stub.hold('kernel.answer');
 
   await ctx.user.click(select);
-  await ctx.user.click(rendered.getByRole('button', { name: 'Approve selected (2)' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Approve selected' }));
 
   ctx.stub.updateValue('kernel.questions', [
     ...first,
@@ -1788,7 +1797,7 @@ test('it sends an answer for exactly the routine cards that stood there, when on
   ctx.pushEvent('kernel.question-raised');
 
   await waitFor(() => {
-    expect(rendered.getAllByRole('region')).toHaveLength(3);
+    expect(rendered.getAllByRole('region', { name: /^Question/u })).toHaveLength(3);
   });
 
   gate.resolve();
@@ -1859,8 +1868,10 @@ test('it moves a card you put off here to those put off, and back to its part on
   const approveAll = await rendered.findByRole('button', { name: 'Select all 3' });
 
   expect({
-    cards: within(rendered.getByRole('group', { name: 'No passkey needed' })).getAllByRole('region')
-      .length,
+    cards: within(rendered.getByRole('group', { name: 'No passkey needed' })).getAllByRole(
+      'region',
+      { name: /^Question/u },
+    ).length,
     isPutOffShown: rendered.queryByRole('group', { name: 'Put off' }) !== null,
     approves: approveAll.textContent,
   }).toStrictEqual({ cards: 3, isPutOffShown: false, approves: 'Select all 3' });

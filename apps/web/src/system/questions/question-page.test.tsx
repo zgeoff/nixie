@@ -39,7 +39,7 @@ test('it shows a card that had closed before you opened the page, with no button
     nixie: ctx.stub.nixie,
   });
 
-  const ended = await rendered.findByRole('status');
+  const ended = await rendered.findByText(/^It was withdrawn/u);
 
   expect({
     words: ended.textContent,
@@ -79,7 +79,7 @@ test('it retries a failed approval link without leaving the page', async () => {
 
   ctx.stub.updateValue('kernel.questions', [buildMockQuestion({ id: 'question-7' })]);
 
-  await ctx.user.click(rendered.getByRole('button', { name: 'Load it again' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Try again' }));
 
   const choice = await rendered.findByRole('button', { name: 'Water' });
 

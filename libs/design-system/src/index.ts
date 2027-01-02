@@ -1,6 +1,5 @@
 export { ActionMenu } from './action-menu/action-menu.tsx';
 export { subscribeToDismissal } from './action-menu/subscribe-to-dismissal.ts';
-export { ApprovalBar } from './approval-bar/approval-bar.tsx';
 export { ApprovalCard } from './approval-card/approval-card.tsx';
 export { Badge } from './badge/badge.tsx';
 export { CodeBlock } from './code-block/code-block.tsx';

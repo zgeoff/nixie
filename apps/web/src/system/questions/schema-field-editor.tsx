@@ -1,9 +1,9 @@
-import { css } from '@heynixie/design-system/css';
+import { Loading, TextArea } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
-import { describeRequestError } from '../errors/describe-request-error.ts';
+import { ReadProblem } from '../act/read-problem.tsx';
 import { isSameValue } from '../utils/is-same-value.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { useNixieZone } from '../utils/use-nixie-zone.ts';
@@ -42,12 +42,10 @@ export function SchemaFieldEditor(props: SchemaFieldEditorProps): ReactNode {
     gcTime: 0,
   });
 
-  const failure = read.isError ? (
-    <p role="alert">This did not load. {describeRequestError(read.error)}</p>
-  ) : null;
+  const failure = <ReadProblem read={read}>This did not load.</ReadProblem>;
 
   if (read.data === undefined || zone === null) {
-    return failure ?? <p>Loading…</p>;
+    return read.isError ? failure : <Loading>Loading what you can change…</Loading>;
   }
 
   const input = read.data.input;
@@ -80,42 +78,29 @@ interface JSONValueFormProps extends SchemaFieldEditorProps {
   readonly value: unknown;
 }
 
-const box = css({
-  backgroundColor: 'canvas',
-  borderColor: 'borderStrong',
-  borderRadius: 'md',
-  borderWidth: '1px',
-  fontFamily: 'mono',
-  fontSize: 'xs',
-  padding: '2',
-  width: 'full',
-});
-
 function JSONValueForm(props: JSONValueFormProps): ReactNode {
   const [text, setText] = useState(() => pickStartText(props.draft, props.value));
   const draft = parseJSON(text);
 
   return (
-    <>
-      <textarea
-        aria-label={`${props.label}, as JSON`}
-        className={box}
-        onChange={(event) => {
-          const next = parseJSON(event.target.value);
-          const isSame = next.kind === 'built' && isSameValue(next.value, props.value);
-          const draftNow = isSame ? null : next;
+    <TextArea
+      error={draft.kind === 'invalid' ? draft.message : undefined}
+      font="code"
+      label={`${props.label}, as JSON`}
+      onChange={(event) => {
+        const next = parseJSON(event.target.value);
+        const isSame = next.kind === 'built' && isSameValue(next.value, props.value);
+        const draftNow = isSame ? null : next;
 
-          setText(event.target.value);
+        setText(event.target.value);
 
-          props.onDraft(draftNow);
-        }}
-        readOnly={props.isReadOnly}
-        rows={8}
-        spellCheck={false}
-        value={text}
-      />
-      {draft.kind === 'invalid' ? <p role="alert">{draft.message}</p> : null}
-    </>
+        props.onDraft(draftNow);
+      }}
+      readOnly={props.isReadOnly}
+      rows={8}
+      spellCheck={false}
+      value={text}
+    />
   );
 }
 

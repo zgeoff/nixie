@@ -1,3 +1,4 @@
+import { Notice } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
@@ -8,15 +9,8 @@ export interface DescriptionChangesProps {
   readonly isStale: boolean;
 }
 
-const changed = css({
-  backgroundColor: 'bg.raised',
-  borderRadius: 'panelField',
-  textStyle: 'noteStrong',
-  padding: '3',
-
-  // clear of the screen's edge, where a part of a pixel would be cut off
-  scrollMargin: '2',
-});
+// clear of the screen's edge, where a part of a pixel would be cut off
+const changed = css({ scrollMargin: '2' });
 
 const list = css({
   display: 'grid',
@@ -37,21 +31,27 @@ export function DescriptionChanges(props: DescriptionChangesProps): ReactNode {
   }, [props.isStale]);
 
   return (
-    <div aria-label="What changed" className={changed} ref={changedRef} role="alert">
-      <p>This changed after you opened it. Check it before you answer.</p>
-      {props.changes.length === 0 ? null : (
-        <dl className={list}>
-          {props.changes.map((change, index) => (
-            <div key={index}>
-              <dt>{change.label}</dt>
-              <dd>
-                Before: {change.before === null ? <em>nothing</em> : <del>{change.before}</del>}
-              </dd>
-              <dd>Now: {change.after === null ? <em>nothing</em> : <ins>{change.after}</ins>}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+    <div className={changed} ref={changedRef}>
+      <Notice tone="yellow">
+        <div aria-label="What changed" role="alert">
+          <p>This changed after you opened it. Check it before you answer.</p>
+          {props.changes.length === 0 ? null : (
+            <dl className={list}>
+              {props.changes.map((change, index) => (
+                <div key={index}>
+                  <dt>{change.label}</dt>
+                  <dd>
+                    Before: {change.before === null ? <em>nothing</em> : <del>{change.before}</del>}
+                  </dd>
+                  <dd>
+                    Now: {change.after === null ? <em>nothing</em> : <ins>{change.after}</ins>}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </div>
+      </Notice>
     </div>
   );
 }

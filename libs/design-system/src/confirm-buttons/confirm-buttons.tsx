@@ -10,7 +10,6 @@ export interface ConfirmButtonsProps extends Omit<
   readonly pending: boolean;
   readonly cancelLabel: string;
   readonly confirmLabel: string;
-  readonly confirmDescriptionID?: string;
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
 }
@@ -23,7 +22,6 @@ export function ConfirmButtons(props: ConfirmButtonsProps) {
     pending,
     cancelLabel,
     confirmLabel,
-    confirmDescriptionID,
     onCancel,
     onConfirm,
     onKeyDown,
@@ -47,7 +45,6 @@ export function ConfirmButtons(props: ConfirmButtonsProps) {
           disabled={disabled}
           kind="pink"
           label={confirmLabel}
-          aria-describedby={confirmDescriptionID}
           onClick={onConfirm}
           size="medium"
         />

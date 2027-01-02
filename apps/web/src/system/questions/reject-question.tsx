@@ -1,6 +1,5 @@
-import { ConfirmButtons, TextAction } from '@heynixie/design-system';
+import { ConfirmButtons, Stack, TextAction } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { pageStyles } from '../shell/page-styles.ts';
 
 interface RejectQuestionProps {
   readonly canCancelHeld: boolean;
@@ -26,7 +25,7 @@ export function RejectQuestion(props: RejectQuestionProps): ReactNode {
   }
 
   return (
-    <div className={pageStyles.stack}>
+    <Stack>
       {props.children}
       <ConfirmButtons
         disabled={props.disabled}
@@ -36,6 +35,6 @@ export function RejectQuestion(props: RejectQuestionProps): ReactNode {
         onConfirm={props.onConfirm}
         onCancel={props.onKeep}
       />
-    </div>
+    </Stack>
   );
 }
